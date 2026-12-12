@@ -1,210 +1,42 @@
 {
- "shot_1": [
-  37231,
-  "2431e64d6b30738da22764ab0862896a"
+ "shot_3": [
+  34305,
+  "2d8ce86bfce6f208cd3e43c43ed8221e"
  ],
- "shot_2": [
-  37231,
-  "cd2f9e39882237f28ead1868ca60dbcc"
+ "shot_4": [
+  34305,
+  "2f4b3af29234e1918ebae7229bad68bc"
  ],
- "smg_1": [
-  27618,
-  "03fa17a05ef33fb5635b153b163d20d9"
+ "smg_3": [
+  34305,
+  "5b2e168c2757e75d1835c93a3ec6b9d5"
  ],
- "smg_2": [
-  27618,
-  "7317c04bed0f1bffdf6eeb0ba60927d7"
+ "smg_4": [
+  34305,
+  "667fb1c0dd64efb9f0e0788ccae0e5cf"
  ],
- "shotgun_1": [
-  43918,
-  "cf8326f6ada1f7b4472e0a103c1ed75e"
- ],
- "shotgun_2": [
-  43918,
-  "5b1c7bb113b68fe2ad100ea39a4cd626"
- ],
- "explode_1": [
-  66070,
-  "997f6f4811b54fe596977a9799e45e33"
- ],
- "explode_2": [
-  66070,
-  "5f37caddb530480313d5a92a935c7ac2"
- ],
- "glass_1": [
-  37231,
-  "ee213433e1fddd2a3c60658e09816f53"
- ],
- "glass_2": [
-  37231,
-  "9d5b23a73061b644cbe1a59aedf35d3f"
- ],
- "punch_1": [
-  25946,
-  "3b56be7582ba9b1b4ad921d87aa9a4be"
- ],
- "punch_2": [
-  25946,
-  "6c9ba8bcfc5c81ad2cf6af6dcc59fb43"
- ],
- "swing_1": [
-  27618,
-  "ab1aed40774216ea661bc4500c49c18c"
- ],
- "swing_2": [
-  27618,
-  "955fbc26a194879778582aa604bf950c"
- ],
- "thud_1": [
-  25946,
-  "e03b0e877b20de72e3253c0ffa0008a4"
- ],
- "thud_2": [
-  25946,
-  "ffabff6b413762fb29ad19a0753f8be4"
- ],
- "ping_1": [
-  29289,
-  "bd21f5a16e19c356cc3cc5409f5d3e4f"
- ],
- "ping_2": [
-  29289,
-  "5d7e0f0c89721a0dfb5b1df43f5a3c90"
- ],
- "clang_1": [
-  32215,
-  "afbc6bea12ce36ebebc9d1f90993bb02"
- ],
- "clang_2": [
-  32215,
-  "daab0daa1578dc4c739e1e7597cd4638"
- ],
- "wood_1": [
-  32215,
-  "7423480fb826efc8664c203c3f670e2a"
- ],
- "wood_2": [
-  32215,
-  "1f08cc0f7506b7b534a5bb497451afe3"
- ],
- "scream_f_1": [
-  40156,
-  "d4d68fffc06850c22da9cfee088ae9e3"
- ],
- "scream_f_2": [
-  40156,
-  "4572bac4155e4669f8a165c8a76600be"
- ],
- "scream_m_1": [
-  37231,
-  "1b2dbe212ecbf4db04211e5e9c055433"
- ],
- "scream_m_2": [
-  37231,
-  "e2e79ba5b4ad16ed939c7a7fe4a5ec3f"
- ],
- "empty_1": [
-  25946,
-  "ba5e251e73abd3f4b23383f3b9a329e3"
- ],
- "pickup_1": [
-  27618,
-  "02247d267b5c8f890aa7ce72ec07be43"
- ],
- "pickup_2": [
-  27618,
-  "b720ce290fe200d61529a52e663d278f"
- ],
- "bag_1": [
-  29289,
-  "d68b384e16b98d5cb87c9daed788639d"
- ],
- "bag_2": [
-  29289,
-  "8915924e9428e2782c622f93651e4d2a"
- ],
- "busted_1": [
+ "thud_3": [
   30961,
-  "2e1bea4b43950fed717369f073cd87aa"
+  "0429e12acf71cdf124a8eb0c28ab7fa0"
  ],
- "busted_2": [
+ "thud_4": [
   30961,
-  "efe4db3a0cf13184fe58d402b22319d3"
+  "89136a02bc1d0bd67cdc53e52d0ae58f"
  ],
- "fire_1": [
-  40156,
-  "f897286215942f8c7475d60e4b1355b2"
+ "clang_3": [
+  37231,
+  "1a49909ebe08c4f8802ca3f369e5d2d2"
  ],
- "fire_2": [
-  40156,
-  "7119b96329d68844116a5181ba4688eb"
+ "clang_4": [
+  37231,
+  "2f0d754bd5b2d8869037eda90683b190"
  ],
- "amb_beach": [
-  338161,
-  "5181e4b274343242011d82ff294488fe"
+ "rifle_1": [
+  34305,
+  "9bc4472256186e00e7deb08329b377d5"
  ],
- "amb_port": [
-  338161,
-  "1817f24d7fcff758be7bbbfb47ec6a6b"
- ],
- "amb_market": [
-  338161,
-  "8f22ad80539be82daa14e0cbc9581481"
- ],
- "amb_club": [
-  338161,
-  "3c857167a725f27cd28b49e666d8315d"
- ],
- "burn": [
-  178083,
-  "49c6aa1e3a6bacf56e1a23ba096ad095"
- ],
- "alarm": [
-  114135,
-  "5618365f2c53a22560b7399038126677"
- ],
- "empty_2": [
-  25946,
-  "f0ad8a55b8a8a2134365c2ccee6eee5f"
- ],
- "cop1_1": [
-  46426,
-  "f6644ae713126884275dea059a765873"
- ],
- "cop1_2": [
-  52695,
-  "a7cec265b147a60119ca54b8b861fab6"
- ],
- "cop2_1": [
-  52695,
-  "aceb21ccb0fef63428aff00e16707de3"
- ],
- "cop2_2": [
-  51441,
-  "f48bf13776d1272461a8e2573bf6917e"
- ],
- "cop3_1": [
-  56457,
-  "5c40afb0aea88ad78af5270287e2d804"
- ],
- "cop3_2": [
-  53949,
-  "2c5578a6cb734557e7c0ffc000ef2f0f"
- ],
- "help_f_1": [
-  61890,
-  "287b95594af343116440efdfae63e92b"
- ],
- "help_f_2": [
-  53949,
-  "8d5b59fa17661385d1b902a8cbafe044"
- ],
- "help_f2_1": [
-  45172,
-  "3535ba645edbe46c0b90032352931e78"
- ],
- "help_f2_2": [
-  47680,
-  "569f065eb528a0f4130270154df6c3aa"
+ "rifle_2": [
+  34305,
+  "90a088f9fb3c87120b49c9affcc88e43"
  ]
 }
