@@ -1,0 +1,12 @@
+# Сайт игры на Render: статические файлы, сервер не нужен.
+services:
+  - type: web
+    name: palm-rush
+    runtime: static
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: public
+    pullRequestPreviewsEnabled: false
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: public, max-age=300

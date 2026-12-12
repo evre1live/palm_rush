@@ -1,0 +1,372 @@
+// Люди: фигурки из частей, все рисуются инстансами (десяток вызовов отрисовки на всех).
+import * as THREE from 'three';
+import { rng } from './geom.js';
+import { clips, sampleClip, blendPose, KEYS } from './folk.js';
+import { lightPatch } from './gfx.js';
+const NY = { on: false };
+
+// люди-модели: чем человек занят, пока стоит; какие суставы берёт на себя взмах рукой
+const IDLES = ['relax', 'look', 'fold', 'relax', 'talk', 'look'];
+const KI = Object.fromEntries(KEYS.map((k, i) => [k, i]));
+const WAVE = [KI.aR, KI.eR, KI.hR];
+const _q1 = new Float32Array(KEYS.length * 4), _q2 = new Float32Array(KEYS.length * 4), _q3 = new Float32Array(KEYS.length * 4), _h1 = new Float32Array(3), _h2 = new Float32Array(3), _h3 = new Float32Array(3);
+const _tint = [0, 0, 0, 0], _m2 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _q5 = new THREE.Quaternion(), _p2 = new THREE.Vector3();
+const ACC = ['hat', 'cap', 'bag', 'glasses', 'umb', 'santa', 'beard', 'gun'];
+const ARM_R = [KI.aR, KI.eR, KI.hR], ARM_L = [KI.aL, KI.eL, KI.hL], ARMS = [...ARM_R, ...ARM_L];
+const UMB = [0xff5a8a, 0x4fa8b8, 0xffc94a, 0xfff6ea, 0x3a4a6a, 0xe8503f, 0x8fd9bb, 0x9a6aa8];
+
+const SKIN = [0xf2c9a8, 0xe6b090, 0xd09a74, 0xb07a55, 0x8f5f42, 0x6e4630];
+const HAIR = [0x2a1c1c, 0x2a1c1c, 0x4a3024, 0x7a5030, 0xc9a050, 0xe8d090, 0xb8402a, 0xd9d2cc];
+const TOPS = [0xfff6ea, 0xff5a8a, 0x4fa8b8, 0xffc94a, 0x8fd9bb, 0xff7f66, 0x9a6aa8, 0x6f9fd0, 0xf5a8c8, 0x3f8f86, 0xfff0a0, 0xe8503f];
+const BOTS = [0x3a4a6a, 0xfff6ea, 0x8a6a4a, 0x2a2a3a, 0xd9c8a8, 0xff8fa8, 0x4f6fa8, 0x6a8f6a];
+
+export function randomLook(R, o = {}) {
+  const t = R();
+  const legs = o.legs || (t < 0.34 ? 'pants' : t < 0.7 ? 'shorts' : t < 0.86 ? 'skirt' : 'dress');
+  const top = o.top !== undefined ? o.top : R.pick(TOPS);
+  const hatR = R();
+  return {
+    skin: o.skin !== undefined ? o.skin : R.pick(SKIN), hair: o.hair !== undefined ? o.hair : R.pick(HAIR),
+    hairLong: o.hairLong !== undefined ? o.hairLong : (legs === 'skirt' || legs === 'dress' ? R() < 0.8 : R() < 0.12),
+    top, bottom: o.bottom !== undefined ? o.bottom : (legs === 'dress' ? top : R.pick(BOTS)), legs,
+    hat: o.hat !== undefined ? o.hat : (hatR < 0.12 ? 'straw' : hatR < 0.22 ? 'cap' : hatR < 0.25 ? 'fedora' : NY.on && hatR > 0.86 ? 'santa' : null), // в Новый год — колпаки
+    hatCol: o.hatCol !== undefined ? o.hatCol : R.pick([0xfff6ea, 0xe35d4f, 0x4f8fd0, 0x3a2a36, 0xffc94a]),
+    beard: !!o.beard,
+    glasses: o.glasses !== undefined ? o.glasses : R() < 0.22,
+    bag: o.bag !== undefined ? o.bag : (R() < 0.16 ? 'tote' : R() < 0.06 ? 'backpack' : null), bagCol: o.bagCol !== undefined ? o.bagCol : R.pick([0x8fd9bb, 0xff8fa8, 0xd9a070, 0x4f6fa8, 0xfff6ea, 0x62f0b4]),
+    sleeves: o.sleeves !== undefined ? o.sleeves : R() < 0.5, shoes: R.pick([0xfff6ea, 0x3a2a36, 0x8a5a40, 0xff8fa8]),
+    h: o.h || R.range(0.93, 1.06),
+    apron: o.apron !== undefined && o.apron !== null, cop: !!o.cop, beach: !!o.beach, cast: o.cast || null,
+    ...(o.cop ? { top: 0x9fc4ee, bottom: 0x26304a, hat: null, bag: null, legs: 'pants' } : null),
+    ...(o.hat === undefined && o.hatCol === undefined && NY.on && hatR > 0.86 ? { hatCol: hatR > 0.97 ? 0x3a8f5a : 0xd8283a } : null), // колпак — красный, изредка зелёный
+  };
+}
+// Кто кем выглядит. Вид человека (модель из Tripo) выбирается по описанию: форма — полицейский, фартук — продавец,
+// пляж — в купальном, платье и юбка — женщины, брюки — чаще костюм, шорты — парень или турист.
+export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop' };
+export function castOf(L) {
+  if (L.cast) return L.cast;
+  const pick = (L.h * 131.7 + ((L.top >>> 0) & 255) * 0.0137) % 1, fem = L.hairLong || L.legs === 'skirt' || L.legs === 'dress';
+  return L.cast = L.cop ? 'cop' : L.apron ? 'vendor' : L.beach ? (fem || pick > 0.56 ? 'beachF' : 'beachM') : L.legs === 'dress' ? 'lady' : fem ? 'girl'
+    : L.legs === 'pants' ? (pick < 0.55 ? 'suit' : 'guy') : pick < 0.36 ? 'tourist' : 'guy';
+}
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+
+function boxG(w, h, d, oy) { const g = new THREE.BoxGeometry(w, h, d); g.translate(0, oy, 0); return g; }
+
+export class People {
+  constructor(scene, max = 200) {
+    this.max = max; this.list = []; this.free = [];
+    this.scene = scene; this.types = []; this.folk = false; this.folkOk = true; this.folkShadow = true; this.shown = 0;
+    this.riders = []; this.clock = 0; // люди в машинах: водители и пассажиры
+    for (let i = max - 1; i >= 0; i--) this.free.push(i);
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); mat.onBeforeCompile = lightPatch; mat.customProgramCacheKey = () => 'peopleLm'; // ночью под фонарями светлее
+    const mk = (geo, n, cast) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = n; m.castShadow = !!cast; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 2; for (let i = 0; i < n; i++) m.setMatrixAt(i, ZERO); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, _c.set(0xffffff)); scene.add(m); return m; };
+    const brim = new THREE.CylinderGeometry(0.27, 0.29, 0.03, 10); const crown = new THREE.CylinderGeometry(0.13, 0.15, 0.12, 8); crown.translate(0, 0.07, 0);
+    const hatG = mergeGeo([brim, crown]);
+    const capG = mergeGeo([(() => { const g = new THREE.SphereGeometry(0.145, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2); return g; })(), (() => { const g = new THREE.BoxGeometry(0.2, 0.02, 0.16); g.translate(0, 0.01, 0.17); return g; })()]);
+    const skirtG = new THREE.CylinderGeometry(0.17, 0.3, 1, 8); skirtG.translate(0, -0.5, 0);
+    // новогодний колпак: красный конус с загнутой назад макушкой, белая опушка и помпон (aFur — белые части не красятся)
+    const santaG = (() => {
+      const cone = new THREE.CylinderGeometry(0.014, 0.148, 0.31, 8, 3, true); cone.translate(0, 0.185, 0); // попроще: у всех 420 мест людей рисуется колпак (у кого его нет — нулевого размера)
+      const P = cone.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), u = Math.max(0, (y - 0.03) / 0.31); P.setZ(i, P.getZ(i) - 0.2 * u * u); P.setY(i, y - 0.06 * u * u); }
+      cone.computeVertexNormals();
+      const brim = new THREE.TorusGeometry(0.146, 0.034, 4, 10); brim.rotateX(Math.PI / 2); brim.translate(0, 0.032, 0);
+      const pom = new THREE.SphereGeometry(0.046, 5, 3); pom.translate(0, 0.43, -0.2);
+      const parts = [[cone, 0], [brim, 1], [pom, 1]], g = mergeGeo(parts.map(q => q[0]));
+      const fur = []; for (const [q, f] of parts) { const n = (q.index ? q.index.count : q.attributes.position.count); for (let i = 0; i < n; i++) fur.push(f); }
+      g.setAttribute('aFur', new THREE.Float32BufferAttribute(fur, 1)); return g;
+    })();
+    const beardG = (() => { const g = new THREE.SphereGeometry(0.1, 6, 4, 0, Math.PI * 2, Math.PI * 0.25, Math.PI * 0.75); g.scale(1.02, 1.25, 0.7); return g; })();
+    const hairG = new THREE.SphereGeometry(0.15, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55); hairG.translate(0, 0.01, -0.012);
+    const hairBackG = boxG(0.26, 0.34, 0.1, -0.14); hairBackG.translate(0, 0, -0.1);
+    this.m = {
+      torso: mk(boxG(0.38, 0.56, 0.22, 0.28), max, true), legU: mk(boxG(0.15, 0.44, 0.17, -0.22), max * 2, true), legL: mk(mergeGeo([boxG(0.125, 0.4, 0.14, -0.2), (() => { const g = new THREE.BoxGeometry(0.13, 0.08, 0.24); g.translate(0, -0.4, 0.04); return g; })()]), max * 2, true),
+      armU: mk(boxG(0.11, 0.3, 0.12, -0.15), max * 2, false), armL: mk(boxG(0.09, 0.3, 0.1, -0.15), max * 2, false),
+      head: mk(new THREE.SphereGeometry(0.135, 9, 7), max, true), hair: mk(hairG, max, false), hairBack: mk(hairBackG, max, false),
+      hat: mk(hatG, max, false), cap: mk(capG, max, false), santa: mk(santaG, max, false), beard: mk(beardG, max, false), skirt: mk(skirtG, max, true), bag: mk(boxG(1, 1, 1, 0), max, true), glasses: mk(boxG(0.25, 0.05, 0.04, 0), max, false),
+      gun: mk((() => { const g = mergeGeo([(() => { const b = new THREE.BoxGeometry(0.05, 0.07, 0.3); b.translate(0, 0.02, 0.13); return b; })(), (() => { const b = new THREE.BoxGeometry(0.045, 0.14, 0.07); b.translate(0, -0.06, 0.0); return b; })()]); return g; })(), max, false),
+    };
+    // зонт: купол и трость; раскрывается у прохожих в дождь (только у людей-моделей)
+    { const dome = new THREE.ConeGeometry(0.66, 0.24, 10, 1, true); dome.translate(0, 0.86, 0); const stick = new THREE.CylinderGeometry(0.014, 0.014, 0.86, 5); stick.translate(0, 0.43, 0);
+      const tip = new THREE.CylinderGeometry(0.012, 0.012, 0.1, 4); tip.translate(0, 1.02, 0);
+      this.m.umb = mk(mergeGeo([dome, stick, tip]), max, true); this.m.umb.material = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); this.m.umb.visible = false; }
+    { const sm = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      sm.onBeforeCompile = (sh) => { lightPatch(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFur;').replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n vColor.xyz = mix(instanceColor.xyz, vec3(1.0), aFur);\n#endif'); };
+      sm.customProgramCacheKey = () => 'peopleSanta'; this.m.santa.material = sm; }
+    this.m.santa.visible = this.m.beard.visible = NY.on; // вне праздника — ни одного лишнего вызова отрисовки
+    this.rain = 0;
+    this.dirtyColors = true;
+  }
+  add(o = {}) {
+    if (!this.free.length) return null;
+    const idx = this.free.pop();
+    const R = rng((o.seed || (idx * 7919 + 13)) >>> 0);
+    const p = { idx, x: o.x || 0, y: o.y !== undefined ? o.y : 0.14, z: o.z || 0, a: o.a || 0, pose: o.pose || 'stand', phase: R() * 6.28, speed: 0, moving: false, look: o.look || randomLook(R, o), vis: true, hop: 0, tilt: 0, wave: 0, carry: 0, scale: 1, dirty: true, static: !!o.static, t: 0, act: null, actT: 0, gun: 0, fall: 0, sink: 0 };
+    this.list.push(p); this.colors(p);
+    return p;
+  }
+  remove(p) {
+    const i = this.list.indexOf(p); if (i < 0) return;
+    this.list.splice(i, 1); this.hide(p); this.free.push(p.idx);
+  }
+  hide(p) { const M = this.m, i = p.idx; for (const k of ['torso', 'head', 'hair', 'hairBack', 'hat', 'cap', 'skirt', 'bag', 'glasses', 'umb', 'santa', 'beard', 'gun']) { M[k].setMatrixAt(i, ZERO); M[k].instanceMatrix.needsUpdate = true; } for (const k of ['legU', 'legL', 'armU', 'armL']) { M[k].setMatrixAt(i * 2, ZERO); M[k].setMatrixAt(i * 2 + 1, ZERO); M[k].instanceMatrix.needsUpdate = true; } }
+  colors(p) {
+    const M = this.m, i = p.idx, L = p.look;
+    const set = (k, j, c) => M[k].setColorAt(j, _c.set(c));
+    set('torso', i, L.top); set('head', i, L.skin); set('hair', i, L.hair); set('hairBack', i, L.hair); set('hat', i, L.hat === 'fedora' ? 0x5a4a3a : 0xf2dca8); set('cap', i, L.hatCol); set('santa', i, L.hatCol); set('beard', i, 0xf6f4f0);
+    set('skirt', i, L.bottom); set('bag', i, L.bagCol); set('glasses', i, 0x2a2230); set('gun', i, 0x2a2630);
+    set('umb', i, UMB[(i * 7 + 3) % UMB.length]);
+    const short = L.legs === 'shorts' || L.legs === 'skirt' || L.legs === 'dress';
+    for (const j of [i * 2, i * 2 + 1]) { set('legU', j, L.legs === 'skirt' || L.legs === 'dress' ? L.skin : L.bottom); set('legL', j, short ? L.skin : L.bottom); set('armU', j, L.sleeves ? L.top : L.skin); set('armL', j, L.skin); }
+    for (const k in M) if (M[k].instanceColor) M[k].instanceColor.needsUpdate = true;
+  }
+  // обновить матрицы: неподвижные — один раз, остальные — каждый кадр
+  update(dt) {
+    const M = this.m; let any = false; this.clock += dt;
+    const folk = this.folk && this.folkOk;
+    this.bodies(!folk);
+    for (const p of this.list) {
+      if (folk) {
+        // человек-модель: здесь идёт только время движений, позу считает draw() — раз в кадр и только для тех, кто в кадре
+        if (!p.asFolk) { p.asFolk = true; this.hide(p); any = true; }
+        if (p.moving) p.phase += dt * (5.2 + p.speed * 3.4);
+        if (p.hop > 0) p.hop = Math.max(0, p.hop - dt * 2.6);
+        if (p.act) p.actT += dt;
+        this.animate(p, dt);
+        continue;
+      }
+      if (p.asFolk) { p.asFolk = false; p.dirty = true; }
+      if (p.act) p.actT += dt;
+      if (p.static && !p.dirty && !p.act && !p.fall) continue;
+      if (!p.vis) { if (p.dirty) { this.hide(p); p.dirty = false; } continue; }
+      any = true; p.dirty = false;
+      if (p.moving) p.phase += dt * (5.2 + p.speed * 3.4);
+      if (p.hop > 0) p.hop = Math.max(0, p.hop - dt * 2.6);
+      this.pose(p);
+    }
+    if (any) for (const k in M) M[k].instanceMatrix.needsUpdate = true;
+  }
+  // ---------- люди-модели ----------
+  // types — загруженные виды людей (FolkType); зовётся, когда пришли модели и клипы
+  setFolk(types) {
+    this.types = types.filter(Boolean); this.byCast = {};
+    for (const t of this.types) this.scene.add(t.mesh);
+    for (const k in CAST) this.byCast[k] = this.types.find(t => t.id === CAST[k]) || null;
+    this.folk = this.types.length > 0 && clips.ready;
+  }
+  // части фигурок (кроме шляп, очков и сумок) не рисуются вовсе, пока люди — модели: это два десятка вызовов отрисовки
+  bodies(on) { if (this.bodyOn === on) return; this.bodyOn = on; for (const k in this.m) if (!ACC.includes(k)) this.m[k].visible = on; }
+  // вид человека по его описанию; если нужная модель не пришла — парень или любая, какая есть
+  typeFor(L) { return this.byCast[castOf(L)] || this.byCast.guy || this.types[0]; }
+  typeOf(p) { return this.typeFor(p.look); }
+  // время движений одного человека: какой клип идёт, с какой скоростью, плавная смена
+  animate(p, dt) {
+    const L = clips.list, a = p.an || (p.an = { cur: null, t: 0, prev: null, pt: 0, w: 1, set: IDLES, idle: (p.idx * 5) % IDLES.length, left: 2 + (p.idx % 7), wave: 0, wt: 0 });
+    let c, rate = 1;
+    if (p.pose === 'sit') c = (p.idx % 3 ? L.sit : L.sit_talk) || L.sit;
+    else if (p.pose === 'lie') { c = L.relax; rate = 0; }
+    else if (p.moving && L.walk) {
+      // Походка и бег начинаются с одного и того же мига шага, поэтому смешиваются по фазе: до 1,5 м/с — шаг, к 2,9 м/с — бег,
+      // между ними — трусца (пассажир спешит к машине). Путь за цикл известен: фаза идёт так, чтобы стопа на земле не скользила;
+      // у коротких ног шаг мелкий, поэтому частоту шагов держим в разумных пределах — пусть лучше стопа чуть проскользнёт
+      const T = this.typeOf(p), k = L.run ? Math.min(1, Math.max(0, (p.speed - 1.5) / 1.4)) : 0; c = L.walk; a.run = k;
+      const path = (L.walk.stride + ((L.run ? L.run.stride : 0) - L.walk.stride) * k) * T.hipY * T.h * p.look.h, dur = L.walk.dur + ((L.run ? L.run.dur : 0) - L.walk.dur) * k;
+      rate = Math.min(1.5 + 0.2 * k, Math.max(0.55, p.speed * dur / Math.max(0.2, path))) * L.walk.dur / dur; // в секундах клипа походки
+    } else {
+      // стоит на месте: обычные движения ожидания или свой набор (p.acts — зрители концерта танцуют и хлопают)
+      const set = p.acts || IDLES; a.left -= dt;
+      if (a.set !== set) { a.set = set; a.idle = p.idx % set.length; a.left = 0.2 + (p.idx % 7) * 0.35; }
+      else if (a.left <= 0) { a.idle = (a.idle + 1 + (p.idx & 1)) % set.length; const n = L[set[a.idle]] || L.relax; a.left = n.loop ? 4 + (p.idx % 5) : n.dur - 0.4; }
+      c = L[set[a.idle]] || L.relax;
+    }
+    if (a.cur !== c) {
+      a.prev = a.cur; a.pt = a.t; a.w = a.cur ? 0 : 1; a.cur = c;
+      a.t = c === L.walk ? (p.phase % 6.283) / 6.283 * c.dur : c.loop || !a.prev ? ((p.idx * 0.377) % 1) * c.dur * (c.loop ? 1 : 0.5) : 0;
+      if (!c.loop) a.left = c.dur - a.t - 0.4;
+    }
+    a.t += dt * (p.fall > 0.3 ? 0 : rate);
+    if (a.w < 1) a.w = Math.min(1, a.w + dt * 4.5);
+    const wv = p.wave > 0 && !p.moving ? 1 : 0; a.wave += (wv - a.wave) * Math.min(1, dt * 7);
+    if (a.wave > 0.01) a.wt += dt; else a.wt = 0;
+  }
+  // раз в кадр: позы и места тех, кто в круге радиуса r вокруг точки (cx, cz), — в таблицы видов; остальные не рисуются
+  draw(cx, cz, r) {
+    const M = this.m, on = this.folk && this.folkOk;
+    for (const t of this.types) { t.begin(); t.mesh.castShadow = this.folkShadow; }
+    let acc = false, shown = 0, pax = 0;
+    const umb = on && this.rain > 0.2; if (M.umb.visible !== umb) { M.umb.visible = umb; for (const p of this.list) p.accOn = true; } this.umbOn = umb;
+    if (on) {
+      const r2 = r * r, wetOut = this.rain > 0.3; // в дождь на пляже не загорают
+      for (const p of this.list) {
+        const dx = p.x - cx, dz = p.z - cz;
+        if (p.inCar && p.ride) { if (this.poseRider(p.ride.host, p.ride.i, p.look, p.idx, cx, cz, r2)) { shown++; pax++; } }
+        if (!p.vis || !p.an || !p.an.cur || dx * dx + dz * dz > r2 || (wetOut && p.pose === 'lie') || !this.poseFolk(p)) { if (p.accOn) { p.accOn = false; for (const k of ACC) M[k].setMatrixAt(p.idx, ZERO); acc = true; } continue; }
+        shown++; if (p.look.hat || p.look.bag || p.look.glasses || p.look.beard || this.umbOn || p.gun || p.accOn) { p.accOn = true; acc = true; }
+      }
+      // люди в машинах: водители потока и своей машины
+      for (const rd of this.riders) if (rd.on && this.poseRider(rd.host, rd.i, rd.look, rd.ph, cx, cz, r2)) shown++;
+    }
+    for (const t of this.types) t.end();
+    if (acc) for (const k of ACC) M[k].instanceMatrix.needsUpdate = true;
+    this.shown = shown; this.shownPax = pax; // всего людей в кадре; из них пассажиров, сидящих в машине
+  }
+  // ---------- люди в машинах ----------
+  // host — машина: host.seat(i) → {x, z, cy, k} (место в осях кузова) и host.seatObj() → её кузов (Object3D)
+  addRider(host, i, o = {}) { const R = rng((o.seed || 4242 + this.riders.length * 31) >>> 0), rd = { host, i, look: o.look || randomLook(R, { ...o, hat: null, bag: null, glasses: false }), on: true, ph: R() * 20 }; this.riders.push(rd); return rd; }
+  removeRider(rd) { const i = this.riders.indexOf(rd); if (i >= 0) this.riders.splice(i, 1); }
+  // человек сидит в салоне: клип «сидит», таз — на подушке сиденья; водитель (место 0) держит руль
+  poseRider(host, i, look, ph, cx, cz, r2) {
+    const S = host.seat(i), CL = clips.list; if (!S || !CL.sit || !this.types.length) return false;
+    const ob = host.seatObj(); ob.updateWorldMatrix(true, false);
+    const e = ob.matrixWorld.elements, dx = e[12] - cx, dz = e[14] - cz; if (dx * dx + dz * dz > r2) return false;
+    const T = this.typeFor(look);
+    sampleClip(CL.sit, (this.clock + ph) * 0.6, _q1, _h1);
+    if (i === 0) {
+      // руки вперёд, к рулю; чуть покачиваются. Поворот вокруг оси «вправо-влево»: рука висит — 0, вперёд — −90°
+      const sw = Math.sin((this.clock + ph) * 1.7) * 0.05, up = -1.02, fore = -1.72;
+      for (const [A, E, Hn, sg] of [[KI.aL, KI.eL, KI.hL, 1], [KI.aR, KI.eR, KI.hR, -1]]) {
+        const a1 = up + sw * sg, a2 = fore - sw * sg;
+        _q1[A * 4] = Math.sin(a1 / 2); _q1[A * 4 + 1] = 0; _q1[A * 4 + 2] = 0; _q1[A * 4 + 3] = Math.cos(a1 / 2);
+        for (const J of [E, Hn]) { _q1[J * 4] = Math.sin(a2 / 2); _q1[J * 4 + 1] = 0; _q1[J * 4 + 2] = 0; _q1[J * 4 + 3] = Math.cos(a2 / 2); }
+      }
+    }
+    const sc = T.h * S.k;
+    // где окажется таз при этой позе (в осях человека) — и сдвиг, чтобы он лёг на подушку
+    const py = (T.rp[T.hips * 3 + 1] + _h1[1] * T.hipY) * sc, pz = (T.rp[T.hips * 3 + 2] + _h1[2] * T.hipY) * sc;
+    _m.compose(_p.set(S.x, S.cy + 0.1 * S.k - py, S.z - 0.06 - pz), _q.identity(), _s.set(sc, sc, sc)).premultiply(ob.matrixWorld);
+    _tint[0] = look.top; _tint[1] = look.bottom; _tint[2] = look.skin; _tint[3] = look.hair;
+    return T.put(_q1, _h1, _m, _tint) >= 0;
+  }
+  poseFolk(p) {
+    const T = this.typeOf(p), a = p.an, L = p.look, CL = clips.list;
+    let q = _q1, hip = _h1;
+    sampleClip(a.cur, a.t, _q1, _h1);
+    if (a.cur === CL.walk && a.run > 0.01 && CL.run) { sampleClip(CL.run, a.t / CL.walk.dur * CL.run.dur, _q3, _h3); blendPose(_q1, _h1, _q3, _h3, a.run); }
+    if (a.w < 1 && a.prev) { sampleClip(a.prev, a.pt, _q2, _h2); const w = a.w * a.w * (3 - 2 * a.w); blendPose(_q2, _h2, _q1, _h1, w); q = _q2; hip = _h2; }
+    if (a.wave > 0.01) {
+      // пассажир зовёт такси: правая рука поднята вверх и в сторону, предплечье качается. Суставы куклы заданы поворотами
+      // в осях человека, поэтому руку можно поставить прямо: поворот вокруг оси «вперёд» (рука висит — 0, вверх — 180°)
+      // (у игрушечных пропорций рука короче головы — поднятая прямо вверх прячется за голову, поэтому рука идёт в сторону)
+      const up = -2.1 + Math.sin(a.wt * 6.5) * 0.14, fore = up - 0.2 + Math.sin(a.wt * 6.5 + 0.7) * 0.62;
+      _q3.set(q); const A = KI.aR * 4, E = KI.eR * 4, Hn = KI.hR * 4;
+      _q3[A] = 0; _q3[A + 1] = 0; _q3[A + 2] = Math.sin(up / 2); _q3[A + 3] = Math.cos(up / 2);
+      _q3[E] = _q3[Hn] = 0; _q3[E + 1] = _q3[Hn + 1] = 0; _q3[E + 2] = _q3[Hn + 2] = Math.sin(fore / 2); _q3[E + 3] = _q3[Hn + 3] = Math.cos(fore / 2);
+      blendPose(q, hip, _q3, _h3, a.wave, WAVE);
+    }
+    if (p.act) { // бой: руки ставятся прямо, поворотами в осях человека (вокруг оси «вправо»: рука висит — 0, вперёд — −90°)
+      if (q !== _q3) { _q3.set(q); }
+      const setX = (j, a) => { const o = j * 4; _q3[o] = Math.sin(a / 2); _q3[o + 1] = 0; _q3[o + 2] = 0; _q3[o + 3] = Math.cos(a / 2); };
+      const setZ = (j, a) => { const o = j * 4; _q3[o] = 0; _q3[o + 1] = 0; _q3[o + 2] = Math.sin(a / 2); _q3[o + 3] = Math.cos(a / 2); };
+      let only = ARM_R;
+      if (p.act === 'aim') { const k = -1.5 + Math.max(0, 0.22 - p.actT * 2.2) * (p.kick || 0); for (const j of ARM_R) setX(j, k); if (p.gun > 1) { for (const j of ARM_L) setX(j, -1.25); only = ARMS; } }
+      else if (p.act === 'punch') { const t = Math.min(1, p.actT / 0.28), sw = t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6, R = (p.side || 0) ? ARM_L : ARM_R; setX(R[0], -0.3 - 1.3 * sw); setX(R[1], -1.9 + 0.5 * sw); setX(R[2], -1.9 + 0.5 * sw); only = R; }
+      else if (p.act === 'hands') { const w = Math.sin(p.actT * 9) * 0.05; for (const [A, sg] of [[ARM_R, -1], [ARM_L, 1]]) { setZ(A[0], sg * (2.5 + w)); setZ(A[1], sg * (2.75 + w)); setZ(A[2], sg * (2.75 + w)); } only = ARMS; }
+      else if (p.act === 'cower') { for (const [A, sg] of [[ARM_R, -1], [ARM_L, 1]]) { setX(A[0], -2.2); setX(A[1], -3.0 + sg * 0.1); setX(A[2], -3.0); } only = ARMS; }
+      if (q !== _q3) blendPose(q, hip, _q3, _h3, Math.min(1, p.actT * 9), only);
+    }
+    const sc = T.h * L.h * p.scale, lie = p.pose === 'lie';
+    // падение: человек валится на спину (fall 0…1), лежит и «тонет» в земле, когда его пора убрать (sink)
+    const fk = p.fall > 0 ? Math.min(1, p.fall) : 0, fe = fk * fk * (3 - 2 * fk);
+    const baseY = p.y + Math.sin(Math.min(1, p.hop) * Math.PI) * 0.45 + fe * 0.1 - (p.sink || 0);
+    _e.set(lie ? -Math.PI / 2 + 0.12 : p.tilt - fe * (Math.PI / 2 - 0.06), p.a, 0, 'YXZ'); _q.setFromEuler(_e);
+    _m.compose(_p.set(p.x, baseY, p.z), _q, _s.set(sc, sc, sc));
+    _tint[0] = L.top; _tint[1] = L.bottom; _tint[2] = L.skin; _tint[3] = L.hair;
+    const row = T.put(q, hip, _m, _tint);
+    if (row < 0) return false;
+    // шляпа, очки, сумка — прежние детали, надетые на кости модели
+    if (L.hat || L.bag || L.glasses || L.beard || p.accOn || this.umbOn || p.gun) {
+      const M = this.m, i = p.idx, H = T.head, hs = H.r * sc / 0.135;
+      // точка модели, привязанная к кости, → место детали в мире; upright — деталь не наклоняется вместе с костью; dy — ниже или выше
+      const on = (mesh, bone, x, y, z, sx, sy, sz, upright = false, dy = 0) => {
+        T.point(row, bone, x, y, z, _p2, _q4); _p2.applyMatrix4(_m); _p2.y += dy;
+        if (upright) _q5.copy(_q); else _q5.copy(_q).multiply(_q4);
+        mesh.setMatrixAt(i, _m2.compose(_p2, _q5, _s.set(sx, sy, sz)));
+      };
+      if (p.gun && p.act === 'aim' && !p.fall) { const b = T.kBoneHandR * 3, gl = p.gun > 1 ? 2.1 : 1; T.point(row, T.kBoneHandR, T.rp[b], T.rp[b + 1], T.rp[b + 2], _p2); _p2.applyMatrix4(_m); M.gun.setMatrixAt(i, _m2.compose(_p2.set(_p2.x + Math.sin(p.a) * 0.06, _p2.y + 0.02, _p2.z + Math.cos(p.a) * 0.06), _q, _s.set(1.1, 1.1, gl))); p.accOn = true; } else M.gun.setMatrixAt(i, ZERO);
+      if (L.hat === 'straw' || L.hat === 'fedora') { const k = L.hat === 'fedora' ? 0.8 : 1; on(M.hat, T.kBoneHead, H.c[0], H.y - H.r * 0.42, H.c[2], hs * k * 0.86, hs * 0.9, hs * k * 0.86); } else M.hat.setMatrixAt(i, ZERO);
+      if (L.hat === 'cap') on(M.cap, T.kBoneHead, H.c[0], H.y - H.r * 0.95, H.c[2] + H.r * 0.05, hs * 1.04, hs * 1.04, hs * 1.04); else M.cap.setMatrixAt(i, ZERO);
+      if (L.glasses) on(M.glasses, T.kBoneHead, H.c[0], H.eye, H.f - H.r * 0.06, hs * 0.74, hs * 0.8, hs * 0.5); else M.glasses.setMatrixAt(i, ZERO);
+      if (L.hat === 'santa') on(M.santa, T.kBoneHead, H.c[0], H.y - H.r * 0.9, H.c[2] + H.r * 0.04, hs * 1.06, hs * 1.06, hs * 1.06); else M.santa.setMatrixAt(i, ZERO);
+      if (L.beard) on(M.beard, T.kBoneHead, H.c[0], H.eye - H.r * 0.62, H.f - H.r * 0.42, hs * 1.05, hs * 1.05, hs * 1.05); else M.beard.setMatrixAt(i, ZERO);
+      if (L.bag === 'suitcase') { _p2.set(0.42 / sc, 0.36 / sc, 0.05 / sc).applyMatrix4(_m); M.bag.setMatrixAt(i, _m2.compose(_p2, _q, _s.set(0.36, 0.62, 0.24))); }
+      else if (L.bag === 'tote') { const b = T.kBoneHandL * 3; on(M.bag, T.kBoneHandL, T.rp[b], T.rp[b + 1], T.rp[b + 2], 0.1, 0.26, 0.3, true, -0.2); }
+      else if (L.bag === 'backpack') { const b = T.kBoneSpine * 3; on(M.bag, T.kBoneSpine, T.rp[b], T.rp[b + 1] - 0.03, T.back - 0.07 / sc, 0.3, 0.38, 0.14); }
+      else M.bag.setMatrixAt(i, ZERO);
+      // зонт в дождь — у трёх из пяти стоящих и идущих; держится над головой прямо, чуть вперёд
+      if (this.umbOn && !lie && p.pose !== 'sit' && (i * 3 + 1) % 5 < 3 && !(L.hat === 'straw')) { T.point(row, T.kBoneHead, H.c[0], H.c[1], H.c[2], _p2); _p2.applyMatrix4(_m); const us = 0.9 + ((i * 13) % 5) * 0.04; M.umb.setMatrixAt(i, _m2.compose(_p.set(_p2.x + Math.sin(p.a) * 0.12, _p2.y - 0.35 * us + H.r * sc * 0.4, _p2.z + Math.cos(p.a) * 0.12), _q, _s.set(us, us, us))); }
+      else M.umb.setMatrixAt(i, ZERO);
+    }
+    return true;
+  }
+  pose(p) {
+    const M = this.m, i = p.idx, L = p.look, sc = L.h * p.scale;
+    const cy = Math.cos(p.a), sy = Math.sin(p.a);
+    let tilt = p.tilt, baseY = p.y + Math.sin(Math.min(1, p.hop) * Math.PI) * 0.45;
+    let l1 = 0, l2 = 0, k1 = 0, k2 = 0, a1 = 0, a2 = 0, f1 = 0, f2 = 0, hipY = 0.86, lean = 0;
+    const ph = p.phase;
+    if (p.pose === 'sit') { l1 = l2 = -1.5; k1 = k2 = 1.5; hipY = 0.5; a1 = a2 = -0.5; f1 = f2 = -0.7; }
+    else if (p.pose === 'lie') { tilt = -Math.PI / 2 + 0.12; hipY = 0.86; a1 = 0.1; a2 = -0.1; baseY -= 0.0; }
+    else if (p.moving) {
+      const s = Math.sin(ph), amp = Math.min(0.75, 0.42 + p.speed * 0.12);
+      l1 = -s * amp; l2 = s * amp; k1 = Math.max(0, Math.cos(ph)) * 0.8 * amp; k2 = Math.max(0, -Math.cos(ph)) * 0.8 * amp;
+      a1 = s * amp * 0.8; a2 = -s * amp * 0.8; f1 = f2 = -0.25;
+      baseY += Math.abs(Math.cos(ph)) * 0.035; lean = Math.min(0.14, p.speed * 0.035);
+    } else { a1 = 0.04; a2 = -0.04; }
+    if (p.wave > 0) { a2 = -2.7 + Math.sin(p.t * 9) * 0.35; f2 = -0.3; }
+    if (p.carry) { a1 = 0.12; f1 = 0; }
+    if (p.act === 'aim') { a2 = -1.5; f2 = 0; if (p.gun > 1) { a1 = -1.25; f1 = -0.2; } }
+    else if (p.act === 'punch') { const t = Math.min(1, p.actT / 0.28), sw = t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6; a2 = -0.3 - 1.3 * sw; f2 = -1.4 + 1.2 * sw; }
+    else if (p.act === 'hands' || p.act === 'cower') { a1 = a2 = -2.9; f1 = f2 = -0.2; }
+    if (p.fall > 0) { const fk = Math.min(1, p.fall), fe = fk * fk * (3 - 2 * fk); tilt -= fe * (Math.PI / 2 - 0.06); baseY += fe * 0.1 - (p.sink || 0); l1 = l2 = k1 = k2 = 0; a1 = 0.2; a2 = -0.2; }
+    const put = (mesh, j, ox, oy, oz, ax, sx = 1, syy = 1, sz = 1) => {
+      const ct = Math.cos(tilt + lean), st = Math.sin(tilt + lean);
+      const y2 = oy * ct - oz * st, z2 = oy * st + oz * ct;
+      _p.set(p.x + (ox * cy + z2 * sy) * sc, baseY + y2 * sc, p.z + (-ox * sy + z2 * cy) * sc);
+      _e.set(tilt + lean + ax, p.a, 0, 'YXZ'); _q.setFromEuler(_e); _s.set(sx * sc, syy * sc, sz * sc);
+      mesh.setMatrixAt(j, _m.compose(_p, _q, _s));
+    };
+    const skirt = L.legs === 'skirt' || L.legs === 'dress';
+    put(M.torso, i, 0, hipY, 0, 0);
+    // ноги
+    const legs = [[-0.1, l1, k1], [0.1, l2, k2]];
+    for (let k = 0; k < 2; k++) {
+      const [lx, th, kn] = legs[k];
+      put(M.legU, i * 2 + k, lx, hipY, 0, th);
+      put(M.legL, i * 2 + k, lx, hipY - 0.44 * Math.cos(th), -0.44 * Math.sin(th), th + kn);
+    }
+    // руки
+    const arms = [[-0.245, a1, f1], [0.245, a2, f2]];
+    for (let k = 0; k < 2; k++) {
+      const [ax, th, fo] = arms[k], sh = hipY + 0.53;
+      put(M.armU, i * 2 + k, ax, sh, 0, th);
+      put(M.armL, i * 2 + k, ax, sh - 0.3 * Math.cos(th), -0.3 * Math.sin(th), th + fo);
+    }
+    const hy = hipY + 0.71;
+    put(M.head, i, 0, hy, 0.01, 0, 1, 1.08, 1);
+    put(M.hair, i, 0, hy + 0.005, 0, -0.12);
+    if (L.hairLong) put(M.hairBack, i, 0, hy + 0.06, 0, 0.05); else M.hairBack.setMatrixAt(i, ZERO);
+    if (L.hat === 'straw' || L.hat === 'fedora') put(M.hat, i, 0, hy + 0.1, 0, -0.08, L.hat === 'fedora' ? 0.8 : 1, 1, L.hat === 'fedora' ? 0.8 : 1); else M.hat.setMatrixAt(i, ZERO);
+    if (L.hat === 'cap') put(M.cap, i, 0, hy + 0.035, 0.0, -0.05); else M.cap.setMatrixAt(i, ZERO);
+    if (L.hat === 'santa') put(M.santa, i, 0, hy + 0.045, 0.0, -0.05); else M.santa.setMatrixAt(i, ZERO);
+    if (L.beard) put(M.beard, i, 0, hy - 0.035, 0.085, 0); else M.beard.setMatrixAt(i, ZERO);
+    if (L.glasses) put(M.glasses, i, 0, hy + 0.02, 0.118, 0); else M.glasses.setMatrixAt(i, ZERO);
+    if (skirt && p.pose !== 'lie') put(M.skirt, i, 0, hipY + 0.06, p.pose === 'sit' ? 0.12 : 0, p.pose === 'sit' ? -1.1 : 0, 1, L.legs === 'dress' ? 0.62 : 0.42, 1); else M.skirt.setMatrixAt(i, ZERO);
+    // сумка / чемодан / рюкзак
+    if (L.bag === 'suitcase') { put(M.bag, i, 0.42, 0.36, 0.05, 0, 0.36, 0.62, 0.24); }
+    else if (L.bag === 'tote') { const th = arms[0][1]; put(M.bag, i, -0.3, hipY + 0.53 - 0.62 * Math.cos(th) - 0.12, -0.62 * Math.sin(th), 0, 0.1, 0.26, 0.3); }
+    else if (L.bag === 'backpack') put(M.bag, i, 0, hipY + 0.2, -0.17, 0, 0.3, 0.38, 0.14);
+    else M.bag.setMatrixAt(i, ZERO);
+    if (p.gun && p.act === 'aim' && !p.fall) put(M.gun, i, 0.245, hipY + 0.53 - 0.02, 0.6, 0, 1.1, 1.1, p.gun > 1 ? 2.1 : 1); else M.gun.setMatrixAt(i, ZERO);
+  }
+}
+
+function mergeGeo(list) {
+  let n = 0; for (const g of list) n += (g.index ? g.index.count : g.attributes.position.count);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+  for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; pos.set(g.attributes.position.array, o); nor.set(g.attributes.normal.array, o); o += g.attributes.position.array.length; }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  return out;
+}

@@ -1,0 +1,133 @@
+// Интерфейс: загрузка, меню, HUD (как на концепте «Мост через залив»: деньги, звёзды, здоровье, радар, спидометр),
+// пауза с картой города, настройки, оружейная, реплики сюжета, сенсорное управление.
+import { WEAPONS, WORDER, ARMOR_PRICE, iconCanvas } from './combat.js';
+import { MISSIONS } from './missions.js';
+
+const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
+export const fmt$ = n => '$' + Math.round(n).toLocaleString('ru-RU').replace(/[  ]/g, ' ');
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5 1.3-7.1-5.2-5 7.1-.9z"/></svg>';
+const LOGO = '<span class="lg-palm">Palm</span><span class="lg-rush">RUSH</span>';
+
+export class UI {
+  constructor(root, H) {
+    this.root = root; this.H = H; this.toasts = []; this.hs = 1; this.touch = false; this.state = 'load'; this.money = -1; this.moneyShown = 0; this.zoneT = 0;
+    root.innerHTML = '';
+    root.append(
+      $(`<div id="s-load" class="scr on"><div class="logo big">${LOGO}</div><div class="sub">Неон-Бэй · 1986</div><div class="bar"><i id="ld-bar"></i></div><div id="ld-text">Заводим мотор…</div></div>`),
+      $(`<div id="s-menu" class="scr"><div class="m-box"><div class="logo big">${LOGO}</div><div class="sub">Неон-Бэй · 1986</div>
+        <div class="m-btns"><button class="btn pri" id="m-cont" data-a="cont">Продолжить</button><button class="btn pri" id="m-play" data-a="new">Новая игра</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="settings">Настройки</button></div>
+        <div class="m-foot">Угоняй. Грабь. Уходи от погони.</div></div></div>`),
+      $(`<div id="hud" class="off">
+        <div class="h-logo logo">${LOGO}</div>
+        <div class="h-stat"><div class="money" id="h-money">$0</div><div class="stars" id="h-stars">${STAR.repeat(5)}</div>
+          <div class="barrow"><svg class="ic" viewBox="0 0 24 24"><path d="M12 21C1 13 4 4 12 9c8-5 11 4 0 12z"/></svg><div class="segs" id="h-hp"><i></i></div></div>
+          <div class="barrow ar" id="h-arrow"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg><div class="segs" id="h-ar"><i></i></div></div>
+          <div class="wp" id="h-wp"><canvas id="h-wpi" width="64" height="64"></canvas><b id="h-wpn">Кулаки</b><span id="h-ammo"></span></div></div>
+        <div class="h-obj" id="h-obj"></div><div class="h-timer" id="h-timer"></div>
+        <div class="toasts" id="toasts"></div>
+        <div class="h-zone" id="h-zone"></div>
+        <div class="h-radar"><canvas id="minimap"></canvas><div class="h-clock" id="h-clock">19:00</div></div>
+        <div class="h-place" id="h-place"></div>
+        <div class="h-speed" id="h-speed"><b id="h-kmh">0</b><span>км/ч</span></div>
+        <div class="h-prog" id="h-prog"><span id="h-progt"></span><div><i id="h-progb"></i></div></div>
+        <div class="h-prompt" id="hint"></div>
+        <button class="pausebtn" data-a="pause" aria-label="Пауза"><i></i><i></i></button>
+        <div id="touch"><div id="stickzone"></div><div id="stickbase" class="rest"><div id="stickknob"></div></div>
+          <div class="tbs"><button id="tb-fire" class="tb big">Огонь</button><button id="tb-enter" class="tb">Сесть</button><button id="tb-use" class="tb">Дело</button><button id="tb-wpn" class="tb sm">Оружие</button>
+          <button id="tb-brake" class="tb car">Тормоз</button><button id="tb-hand" class="tb car sm">Ручник</button><button id="tb-horn" class="tb car sm">Сигнал</button></div></div>
+      </div>`),
+      $(`<div id="s-pause" class="scr dim"><div class="panel wide"><h2>Пауза</h2><div class="p-cols"><div class="p-map"><canvas id="bigmap" width="800" height="700"></canvas><div class="legend" id="legend"></div></div>
+        <div class="p-side"><div class="p-stats" id="p-stats"></div><button class="btn pri" data-a="resume">Продолжить</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="menu">В главное меню</button></div></div></div></div>`),
+      $(`<div id="s-set" class="scr dim"><div class="panel"><h2>Настройки</h2><div class="set" id="set-body"></div><button class="btn pri" data-a="back">Готово</button></div></div>`),
+      $(`<div id="s-help" class="scr dim"><div class="panel"><h2>Управление</h2><div class="help" id="help-body"></div><button class="btn pri" data-a="helpok">Понятно</button></div></div>`),
+      $(`<div id="s-shop" class="scr dim"><div class="panel"><h2>Оружейная «Калибр»</h2><div class="shop-money" id="shop-money"></div><div class="shop" id="shop-body"></div><button class="btn pri" data-a="shopclose">Уйти</button></div></div>`),
+      $(`<div id="s-story" class="scr"><div class="story"><div class="st-sub" id="st-sub"></div><div class="st-who" id="st-who"></div><div class="st-text" id="st-text"></div><div class="st-btns"><button class="btn" data-a="storyno">Позже</button><button class="btn pri" data-a="storyok">За дело</button></div></div></div>`),
+      $(`<div id="s-pass" class="scr"><div class="pass"><div class="ps-top" id="ps-top">Дело сделано</div><div class="ps-title" id="ps-title"></div><div class="ps-sum" id="ps-sum"></div><div class="ps-text" id="ps-text"></div><button class="btn pri" data-a="passok">Дальше</button></div></div>`),
+      $(`<div id="s-dead" class="scr"><div class="dead" id="dead-box"><b id="dead-title">ПОТРАЧЕНО</b><span id="dead-sub"></span></div></div>`),
+      $(`<div id="fade"></div>`),
+    );
+    root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (this.H[a]) this.H[a](b.dataset); });
+    root.addEventListener('input', (e) => { const b = e.target.closest('[data-opt]'); if (b && this.H.opt) this.H.opt(b.dataset.opt, b.type === 'checkbox' ? b.checked : b.value); });
+    this.stars = [...this.el('h-stars').children];
+    this.fitHud(); addEventListener('resize', () => this.fitHud());
+  }
+  el(id) { return document.getElementById(id); }
+  fitHud() { const w = innerWidth, h = innerHeight, s = Math.max(0.62, Math.min(1.25, Math.min(w / 1280, h / 720) * (this.touch ? 1.08 : 1))); this.hs = s; this.root.style.setProperty('--hs', s.toFixed(3)); this.root.classList.toggle('port', h > w); }
+  show(name) {
+    this.state = name; if (this.H.onShow) this.H.onShow(name);
+    for (const s of this.root.querySelectorAll('.scr')) s.classList.toggle('on', s.id === 's-' + name);
+    this.el('hud').classList.toggle('off', !(name === 'play' || name === 'pause' || name === 'story' || name === 'pass' || name === 'dead' || name === 'shop'));
+    this.el('hud').classList.toggle('quiet', name !== 'play');
+  }
+  loading(k, text) { this.el('ld-bar').style.width = Math.round(k * 100) + '%'; if (text) this.el('ld-text').textContent = text; }
+  menu(hasSave) { this.el('m-cont').style.display = hasSave ? '' : 'none'; this.el('m-play').classList.toggle('pri', !hasSave); this.show('menu'); }
+  setTouch(on) { this.touch = on; this.root.classList.toggle('touch', on); this.fitHud(); }
+  // ---- HUD ----
+  setMoney(n, instant) { this.money = n; if (instant) { this.moneyShown = n; this.el('h-money').textContent = fmt$(n); } }
+  setStars(n, searchK = 0, t = 0) { const blink = searchK > 0 && Math.sin(t * 9) > 0; this.stars.forEach((s, i) => { s.classList.toggle('on', i < n && !blink); s.classList.toggle('dim', i < n && blink); }); this.el('h-stars').classList.toggle('hot', n > 0); }
+  setHealth(h, a) { this.el('h-hp').firstElementChild.style.width = Math.max(0, Math.min(100, h)) + '%'; this.el('h-hp').classList.toggle('low', h < 30); this.el('h-arrow').style.display = a > 0 ? '' : 'none'; this.el('h-ar').firstElementChild.style.width = Math.max(0, Math.min(100, a)) + '%'; }
+  setWeapon(id, ammo) {
+    if (this._w !== id) { this._w = id; const c = this.el('h-wpi'), g = c.getContext('2d'); g.clearRect(0, 0, 64, 64); if (id !== 'fist') g.drawImage(iconCanvas(id, 64), 0, 0); else { g.drawImage(iconCanvas('bat', 64), 0, 0); g.clearRect(0, 0, 64, 64); g.fillStyle = '#ff8a3c'; g.beginPath(); g.arc(32, 32, 27, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.beginPath(); g.arc(32, 32, 25.5, 0, 7); g.stroke(); g.fillStyle = '#2a1a22'; g.beginPath(); g.roundRect(18, 22, 28, 24, 7); g.fill(); g.fillRect(18, 18, 6, 12); g.fillRect(25, 16, 6, 12); g.fillRect(32, 16, 6, 12); g.fillRect(39, 18, 6, 12); } this.el('h-wpn').textContent = WEAPONS[id].name; }
+    this.el('h-ammo').textContent = WEAPONS[id].melee ? '' : String(ammo);
+  }
+  setSpeed(kmh) { const e = this.el('h-speed'); e.classList.toggle('on', kmh != null); if (kmh != null) this.el('h-kmh').textContent = Math.round(kmh); }
+  setClock(min) { const h = Math.floor(min / 60) % 24, m = Math.floor(min % 60); this.el('h-clock').textContent = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
+  zone(name) { const e = this.el('h-zone'); e.textContent = name; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); }
+  place(text) { const e = this.el('h-place'); if (this._pl !== text) { this._pl = text; e.textContent = text || ''; } }
+  prompt(text) { const e = this.el('hint'); if (this._pr !== text) { this._pr = text; e.textContent = text || ''; e.classList.toggle('on', !!text); } }
+  progress(label, k) { const e = this.el('h-prog'); e.classList.toggle('on', label != null); if (label != null) { this.el('h-progt').textContent = label; this.el('h-progb').style.width = Math.round(Math.max(0, Math.min(1, k)) * 100) + '%'; } }
+  objective(text, flash) { const e = this.el('h-obj'); e.textContent = text || ''; e.classList.toggle('on', !!text); if (flash && text) { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } }
+  timer(sec) { const e = this.el('h-timer'); e.classList.toggle('on', sec != null); if (sec != null) { const s = Math.ceil(sec); e.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); e.classList.toggle('low', sec < 20); } }
+  toast(text, sec = 2.6, kind = '') {
+    if (this.toasts.some(t => t.text === text)) return;
+    const el = $(`<div class="toast ${kind}"></div>`); el.textContent = text; this.el('toasts').append(el);
+    this.toasts.push({ el, text, t: sec }); while (this.toasts.length > 3) { const o = this.toasts.shift(); o.el.remove(); }
+    requestAnimationFrame(() => el.classList.add('on'));
+  }
+  // всплывающая сумма у героя (деньги, урон)
+  pop(text, x, y, kind = '') { const el = $(`<div class="pop ${kind}"></div>`); el.textContent = text; el.style.left = x + 'px'; el.style.top = y + 'px'; this.el('hud').append(el); setTimeout(() => el.remove(), 1100); }
+  tick(dt) {
+    for (let i = this.toasts.length - 1; i >= 0; i--) { const t = this.toasts[i]; t.t -= dt; if (t.t <= 0) { t.el.classList.remove('on'); const e = t.el; setTimeout(() => e.remove(), 300); this.toasts.splice(i, 1); } }
+    if (this.moneyShown !== this.money) { const d = this.money - this.moneyShown, st = Math.sign(d) * Math.max(1, Math.ceil(Math.abs(d) * Math.min(1, dt * 7))); this.moneyShown = Math.abs(d) <= Math.abs(st) ? this.money : this.moneyShown + st; const e = this.el('h-money'); e.textContent = fmt$(this.moneyShown); e.classList.toggle('up', d > 0); e.classList.toggle('down', d < 0); } else { const e = this.el('h-money'); if (e.classList.contains('up') || e.classList.contains('down')) { e.classList.remove('up'); e.classList.remove('down'); } }
+  }
+  hurtFlash() { const h = this.el('hud'); h.classList.remove('hurt'); void h.offsetWidth; h.classList.add('hurt'); }
+  fade(on) { this.el('fade').classList.toggle('on', !!on); }
+  // ---- экраны ----
+  story(who, text, sub, ok, no) { this.el('st-who').textContent = who; this.el('st-text').textContent = '«' + text + '»'; this.el('st-sub').textContent = sub || ''; this._ok = ok; this._no = no; this.show('story'); }
+  passed(title, sum, text, final) { this.el('ps-top').textContent = final ? 'Сюжет пройден' : 'Дело сделано'; this.el('ps-title').textContent = '«' + title + '»'; this.el('ps-sum').textContent = '+' + fmt$(sum); this.el('ps-text').textContent = text ? '— ' + text : ''; this.show('pass'); }
+  dead(kind, sub) { const b = this.el('dead-box'); b.className = 'dead ' + kind; this.el('dead-title').textContent = kind === 'busted' ? 'ЗАДЕРЖАН' : 'ПОТРАЧЕНО'; this.el('dead-sub').textContent = sub || ''; this.show('dead'); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
+  pause(S, legend, stars) {
+    const st = S.stats, m = Math.min(S.mission, MISSIONS.length);
+    this.el('p-stats').innerHTML = `<div><span>Наличные</span><b>${fmt$(S.money)}</b></div><div><span>Сюжет</span><b>${m} из ${MISSIONS.length}</b></div><div><span>Налётов</span><b>${st.robs}</b></div><div><span>Добыча</span><b>${fmt$(st.loot)}</b></div><div><span>Угнано машин</span><b>${st.cars}</b></div><div><span>Сдано на экспорт</span><b>${st.exported}</b></div><div><span>Задержан / погиб</span><b>${st.busted} / ${st.wasted}</b></div><div><span>Розыск</span><b>${stars ? '★'.repeat(stars) : 'нет'}</b></div>`;
+    this.el('legend').innerHTML = legend.map(([c, l, n]) => `<span><i style="background:${c}">${l}</i>${n}</span>`).join('');
+    this.show('pause');
+  }
+  settings(S, quality) {
+    const q = [['auto', 'Авто'], ['high', 'Высокая'], ['mid', 'Средняя'], ['low', 'Низкая'], ['min', 'Минимум']];
+    this.el('set-body').innerHTML = `
+      <label><span>Графика${S.set.quality === 'auto' ? ` <em>(сейчас: ${({ high: 'высокая', mid: 'средняя', low: 'низкая', min: 'минимум' })[quality] || quality})</em>` : ''}</span><select data-opt="quality">${q.map(([v, n]) => `<option value="${v}" ${S.set.quality === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label><span>Масштаб камеры</span><input type="range" min="0.8" max="1.3" step="0.05" value="${S.set.zoom}" data-opt="zoom"></label>
+      <label><span>Музыка</span><input type="range" min="0" max="1" step="0.05" value="${S.set.music}" data-opt="music"></label>
+      <label><span>Звуки</span><input type="range" min="0" max="1" step="0.05" value="${S.set.sfx}" data-opt="sfx"></label>
+      <label class="chk"><span>Дождь</span><input type="checkbox" ${S.set.rain ? 'checked' : ''} data-opt="rain"></label>
+      <label class="chk"><span>Счётчик кадров</span><input type="checkbox" ${S.set.fps ? 'checked' : ''} data-opt="fps"></label>`;
+    this.show('set');
+  }
+  help(touch) {
+    const K = (k, t) => `<div><b>${k}</b><span>${t}</span></div>`;
+    this.el('help-body').innerHTML = touch
+      ? [K('Стик слева', 'идти и ехать; до упора — бег'), K('Огонь', 'удар или выстрел (цель берётся сама)'), K('Сесть / Выйти', 'сесть в машину рядом — или выкинуть водителя'), K('Дело', 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — ограбить'), K('Оружие', 'сменить оружие'), K('Тормоз, Ручник', 'за рулём: стик — «куда тянешь, туда едет»')].join('')
+      : [K('W A S D', 'идти; за рулём — газ, тормоз и руль'), K('Shift', 'бежать'), K('Мышь / Пробел', 'мышь — прицел, левая кнопка или Пробел — удар и выстрел; за рулём Пробел — ручник'), K('F', 'сесть в машину или выйти (чужую — угнать)'), K('E', 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — «кошелёк или жизнь»'), K('Q · Tab · 1–6', 'сменить оружие'), K('H · R', 'сигнал · следующая песня по радио'), K('M · Esc', 'карта и пауза')].join('');
+    this.show('help');
+  }
+  shop(S) {
+    this.el('shop-money').textContent = 'Наличные: ' + fmt$(S.money);
+    const rows = [];
+    for (const id of WORDER) { const W = WEAPONS[id]; if (!W.price) continue; const have = !!S.guns[id];
+      rows.push(`<div class="si"><img src="${iconCanvas(id, 96).toDataURL()}" alt=""><div><b>${W.name}</b><span>${W.melee ? 'Бьёт втрое сильнее кулака' : have ? `Патроны: ${S.ammo[id]} · ещё ${W.clip} шт.` : `С патронами: ${W.clip} шт.`}</span></div><button class="btn sm ${S.money >= (have && !W.melee ? W.ammoPrice : W.price) ? 'pri' : 'no'}" data-a="buy" data-id="${id}" ${have && W.melee ? 'disabled' : ''}>${have && W.melee ? 'Есть' : fmt$(have ? W.ammoPrice : W.price)}</button></div>`); }
+    rows.push(`<div class="si"><img src="${iconCanvas('armor', 96).toDataURL()}" alt=""><div><b>Бронежилет</b><span>${S.armor >= 100 ? 'Надет, целый' : 'Берёт на себя большую часть пуль'}</span></div><button class="btn sm ${S.money >= ARMOR_PRICE && S.armor < 100 ? 'pri' : 'no'}" data-a="buy" data-id="armor" ${S.armor >= 100 ? 'disabled' : ''}>${S.armor >= 100 ? 'Есть' : fmt$(ARMOR_PRICE)}</button></div>`);
+    this.el('shop-body').innerHTML = rows.join('');
+    if (this.state !== 'shop') this.show('shop');
+  }
+  setFps(f, q, sc) { let e = this.el('h-fps'); if (!e) { e = $('<div id="h-fps"></div>'); this.el('hud').append(e); } e.textContent = f == null ? '' : `${f} к/с · ${q}${sc < 1 ? ' · ' + Math.round(sc * 100) + '%' : ''}`; }
+}

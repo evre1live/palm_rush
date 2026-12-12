@@ -1,0 +1,251 @@
+// Проверки игры: запускает игру в Chrome без видеокарты и ведёт её шагами (sim) — без отрисовки, чтобы было быстро.
+// node test/run.mjs [часть имени проверки…]   — без параметров идут все
+import { launch, open } from './lib.mjs';
+const only = process.argv.slice(2);
+const b = await launch();
+const page = await open(b, { w: 1280, h: 720 });
+await page.waitForFunction(() => window.__dbg && window.__dbg.G.state !== 'load', null, { timeout: 240000 });
+let bad = 0, n = 0;
+const run = async (name, js) => {
+  if (only.length && !only.some(o => name.includes(o))) return;
+  n++;
+  try {
+    const r = await page.evaluate(`(async () => { const d = window.__dbg, g = d.game, h = g.hero, S = d.S, M = d.MAP; d.G.hold = true;
+      const ok = []; const eq = (c, t) => { ok.push([!!c, t]); };
+      const tp = (x, z, a = 0) => { if (h.car) g.leaveCar(true); h.place(x, z, a); g.cam.x = x; g.cam.z = z; };
+      const place = id => d.PLACES.find(p => p.id === id);
+      const fresh = () => { d.start(true); if (d.G.state === 'help') d.H.helpok(); g.police.off = false; g.god = false; g.auto = null; d.sim(0.2); };
+      const drive = (thr, steer = 0) => { g.auto = () => ({ thr, steer, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); };
+      // прохожий на открытом месте: рядом с ним (в dx метрах к востоку) свободно, других людей поблизости нет
+      const lone = (dx, skip = []) => g.peds.walkers.find(q => { if (q.cop || q.st !== 'walk' || q.path.beach || q.path.busy || skip.includes(q) || Math.hypot(q.p.x - h.x, q.p.z - h.z) < 30) return false; const x = q.p.x + dx, z = q.p.z, t = { x, z }; M.pushOut(t, 0.5);
+        return Math.hypot(t.x - x, t.z - z) < 0.01 && M.surface(x, z) !== 'water' && M.rayHit(x, z, q.p.x, q.p.z, true) >= 1 && !g.peds.walkers.some(o => o !== q && Math.hypot(o.p.x - q.p.x, o.p.z - q.p.z) < 7) && !g.traffic.cars.some(c => Math.hypot(c.x - x, c.z - z) < 12) && !g.vehicles.list.some(c => Math.hypot(c.x - x, c.z - z) < 8); });
+      const walk = (mx, mz, run = false, fire = false) => { g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx, mz, mag: (mx || mz) ? 1 : 0, fire, run }); };
+      ${js}
+      g.auto = null; return ok; })()`);
+    for (const [c, t] of r) { if (!c) bad++; console.log((c ? '  ok  ' : '  НЕТ ') + name + ': ' + t); }
+  } catch (e) { bad++; console.log('  ОШИБКА ' + name + ': ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+};
+
+await run('мир', `
+  eq(d.PLACES.length >= 30, 'мест игры ' + d.PLACES.length);
+  const badP = d.PLACES.filter(p => M.surface(p.x, p.z) === 'water').map(p => p.id);
+  eq(!badP.length, 'ни одно место не в воде ' + badP.join(','));
+  const svc = d.PLACES.filter(p => p.kind === 'spray' || p.kind === 'repair').map(p => p.id + ':' + M.surface(p.x, p.z));
+  eq(svc.every(s => s.endsWith(':road')), 'круги покраски и сервиса — на дороге: ' + svc.join(' '));
+  const st = g.vehicles.spots; eq(st.length > 40, 'мест стоянок ' + st.length + ', из них на площадках ' + st.filter(s => s.lot).length);
+  eq(st.filter(s => s.tag === 'dealer').length === 6, 'у автосалонов машин: ' + st.filter(s => s.tag === 'dealer').length);
+  eq(st.some(s => s.tag === 'hero') && st.some(s => s.tag === 'hq'), 'есть место машины героя у отеля и место у гаража');
+  eq(g.flams.length === 10, 'фламинго ' + g.flams.length);
+  eq(g.peds.walkers.length > 150 && d.people.free.length > 60, 'прохожих ' + g.peds.walkers.length + ', свободных мест людей ' + d.people.free.length);
+  eq(g.traffic.cars.length === 34 && g.traffic.cars.filter(c => c.cop).length === 3, 'машин потока 34, патрульных 3');
+`);
+
+await run('пешком', `
+  fresh(); const p = place('home'); eq(h.mode === 'foot' && Math.hypot(h.x - p.x, h.z - p.z) < 4, 'новая игра: герой у отеля');
+  eq(S.money === 60 && S.mission === 0 && h.weapon === 'fist', 'денег $60, заданий 0, в руках кулаки');
+  tp(M.BEACH.x0 + 12, 40); const x0 = h.x, z0 = h.z; walk(0, 1, true); d.sim(2); const d1 = Math.hypot(h.x - x0, h.z - z0);
+  eq(d1 > 9 && d1 < 11.5, 'бегом за 2 с — ' + d1.toFixed(1) + ' м'); walk(0, -1, false); d.sim(2); eq(Math.abs(Math.hypot(h.x - x0, h.z - z0) - d1 + 5) < 0.8, 'шагом — 2,5 м/с');
+  tp(M.BEACH.x0 + 14, 0); walk(1, 0, true); d.sim(6); eq(M.surface(h.x, h.z) !== 'water' && h.x > M.BEACH.x0 + 20, 'в воду пешком не зайти: остановился на x=' + h.x.toFixed(1) + ' (' + M.surface(h.x, h.z) + '), пляж от ' + M.BEACH.x0.toFixed(0));
+  const r = M.colliders.rects.find(q => q.tag === 'b' && q.x1 - q.x0 > 10 && q.z1 - q.z0 > 10 && M.surface(q.x0 - 3, (q.z0 + q.z1) / 2) !== 'water' && M.rayHit(q.x0 - 3, (q.z0 + q.z1) / 2, q.x0 - 0.5, (q.z0 + q.z1) / 2, false) >= 1);
+  tp(r.x0 - 3, (r.z0 + r.z1) / 2); walk(1, 0, true); d.sim(3); eq(h.x < r.x0, 'сквозь дом не пройти: x=' + h.x.toFixed(1) + ' при стене ' + r.x0.toFixed(1));
+  // дорогу у отеля перейти можно, машины перед героем встают
+  const p2 = place('home'); tp(p2.x + 6, p2.z); d.sim(12); eq(h.health === 100, 'стоит на дороге 12 с — машины не сбивают (здоровье ' + h.health + ')');
+`);
+
+await run('машины', `
+  fresh(); const V = g.vehicles; d.sim(0.5);
+  const sp = V.spots.filter(s => s.car && s.lot); eq(sp.length > 0, 'рядом с отелем на стоянках стоят машины: ' + sp.length + ' (всего настоящих ' + V.list.length + ')');
+  const c = sp[0].car; tp(c.x + Math.cos(c.a) * 1.6, c.z - Math.sin(c.a) * 1.6);
+  d.sim(0.1); g.hud(0.1); eq(!!g.carCand && !g.carCand.t, 'у стоящей машины есть подсказка «угнать»: ' + d.ui.el('hint').textContent);
+  g.enter(); eq(h.mode === 'car' && h.car === c && !h.p.vis, 'сел в машину со стоянки (' + c.kind + ')');
+  const x0 = c.x, z0 = c.z; drive(1); d.sim(2.5); eq(c.speed > 4, 'едет: ' + c.speed.toFixed(1) + ' м/с, проехал ' + Math.hypot(c.x - x0, c.z - z0).toFixed(1) + ' м');
+  drive(-1); d.sim(2.5); drive(0); d.sim(1.2); g.enter(); eq(h.mode === 'foot' && h.p.vis && !h.car, 'вышел из машины; стоит в ' + g.distCar(c, h.x, h.z).toFixed(2) + ' м от кузова');
+  // угон машины потока
+  const T = g.traffic, n0 = T.cars.length, w0 = g.peds.walkers.length, t = T.cars.find(q => !q.cop && q.st === 'edge');
+  tp(t.x + Math.cos(t.a) * 1.7, t.z - Math.sin(t.a) * 1.7); t.v = 0; g.hud(0.1);
+  eq(!!g.carCand && g.carCand.t, 'у машины потока — «выкинуть водителя»: ' + d.ui.el('hint').textContent);
+  const cars0 = S.stats.cars; g.enter();
+  eq(h.mode === 'car' && T.cars.length === n0 - 1 && S.stats.cars === cars0 + 1, 'угнал машину потока: в потоке ' + T.cars.length + ', за рулём ' + h.car.kind);
+  eq(g.peds.walkers.length === w0 + 1, 'водитель оказался на улице');
+  d.sim(8); eq(T.cars.length >= n0 - 1, 'поток пополняется: ' + T.cars.length);
+`);
+
+await run('бой', `
+  fresh(); g.police.off = true; const P = g.peds;
+  const w = lone(0.9);
+  tp(w.p.x + 0.9, w.p.z, -Math.PI / 2); w.brave = false; const hp0 = w.hp; walk(-1, 0, false, true); d.sim(0.15); g.auto = null;
+  eq(w.hp < hp0, 'удар кулаком: здоровье прохожего ' + hp0 + ' → ' + w.hp + ', состояние ' + w.st);
+  d.sim(0.5); eq(w.st === 'flee', 'побитый убегает (' + w.st + ')');
+  // пистолет
+  S.guns.pistol = 1; S.ammo.pistol = 20; g.cycle(1, 'pistol'); eq(h.weapon === 'pistol' && h.armed, 'пистолет в руках');
+  const w2 = lone(6, [w]);
+  tp(w2.p.x + 6, w2.p.z, -Math.PI / 2); const k0 = S.stats.kills, a0 = S.ammo.pistol; h.a = Math.atan2(w2.p.x - h.x, w2.p.z - h.z);
+  walk(0, 0, false, true); d.sim(1.6); g.auto = null;
+  eq(S.ammo.pistol < a0, 'патроны тратятся: ' + a0 + ' → ' + S.ammo.pistol);
+  eq(w2.st === 'down' && S.stats.kills === k0 + 1, 'прохожий застрелен (автоприцел): ' + w2.st);
+  const cash = g.pickups.list.find(i => i.kind === 'cash' && Math.hypot(i.x - w2.p.x, i.z - w2.p.z) < 1); eq(!!cash, 'из него выпали деньги: $' + (cash ? cash.val : 0));
+  const m0 = S.money; tp(cash.x, cash.z); d.sim(0.6); eq(S.money === m0 + cash.val, 'деньги подобраны: $' + m0 + ' → $' + S.money);
+  // грабёж прохожего
+  const w3 = lone(1.8, [w, w2]);
+  tp(w3.p.x + 1.8, w3.p.z, -Math.PI / 2); g.hud(0.1); eq(g.mugCand === w3, 'прохожий перед стволом: ' + d.ui.el('hint').textContent);
+  g.use(); d.sim(1.8); eq(w3.mugged, 'отдал кошелёк (состояние ' + w3.st + ')');
+  const c3 = g.pickups.list.find(i => i.kind === 'cash' && Math.hypot(i.x - w3.p.x, i.z - w3.p.z) < 3); eq(!!c3, 'кошелёк лежит на земле: $' + (c3 ? c3.val : 0));
+`);
+
+await run('розыск', `
+  fresh(); const P = g.police; g.god = true; d.sim(0.3);
+  P.atLeast(2); eq(P.stars === 2, 'две звезды');
+  let tHot = -1, tSeen = -1, tOut = -1, nb = S.stats.busted; for (let t = 0; t < 45 && S.stats.busted === nb; t += 0.5) { d.sim(0.5); if (tHot < 0 && g.traffic.cars.some(c => c.cop && c.hot)) tHot = t; if (tSeen < 0 && P.seen) tSeen = t; if (tOut < 0 && P.cops.length) tOut = t; }
+  eq(tHot >= 0 && tHot < 2, 'патрульные машины выехали сразу (' + tHot + ' с)');
+  eq(tSeen >= 0 && tSeen < 30, 'полиция нашла героя через ' + tSeen + ' с');
+  eq(tOut >= 0, 'полицейские вышли из машины через ' + tOut + ' с');
+  eq(S.stats.busted === nb + 1, 'стоял на месте — арестован'); d.sim(5.5); g.god = true;
+  // уход от погони: далеко и не на глазах
+  P.atLeast(1); P.met = true; tp(M.MAIN.x0 + 40, M.MAIN.z1 + 40); for (const a of [...P.cops]) P.dismiss(a); d.sim(14);
+  eq(P.stars === 0, 'скрылся — розыск снят (звёзд ' + P.stars + ', не видели ' + P.unseen.toFixed(1) + ' с)');
+  // арест
+  g.god = false; fresh(); P.atLeast(1); const ag = P.addCop(h.x + 1.2, h.z, 0, {}); const b0 = S.stats.busted; d.sim(2.5);
+  eq(S.stats.busted === b0 + 1 && h.down, 'полицейский рядом — арест');
+  d.sim(5); const pp = place('police'); eq(!h.down && Math.hypot(h.x - pp.x, h.z - pp.z) < 6 && P.stars === 0, 'после ареста — у участка, розыска нет');
+  // гибель
+  fresh(); S.money = 1000; h.health = 5; g.hurtHero(50, 0, 0); d.sim(0.1); eq(h.down && S.stats.wasted === 1, 'здоровье кончилось — «Потрачено»');
+  d.sim(5); const hp = place('hospital'); eq(!h.down && h.health === 100 && Math.hypot(h.x - hp.x, h.z - hp.z) < 6, 'очнулся у клиники'); eq(S.money === 900, 'счёт клиники: $1000 → $' + S.money);
+`);
+
+await run('стрельба полиции', `
+  fresh(); const P = g.police; P.atLeast(3); tp(M.BEACH.x0 + 12, 60); const ag = P.addCop(h.x, h.z + 9, Math.PI, {}); const hp0 = h.health; d.sim(12);
+  eq(h.health < hp0, 'на трёх звёздах полицейский стреляет: здоровье ' + hp0 + ' → ' + Math.round(h.health));
+`);
+
+await run('места', `
+  fresh(); g.police.off = true; const PL = g.places;
+  // налёт
+  const gas = place('gas2'); tp(gas.x, gas.z); g.hud(0.1); eq(d.ui.el('hint').textContent.includes('нужен ствол'), 'без оружия налёт не начать: ' + d.ui.el('hint').textContent);
+  S.guns.pistol = 1; S.ammo.pistol = 30; g.cycle(1, 'pistol'); g.hud(0.1); g.use(); eq(!!PL.rob, 'налёт начался: ' + gas.name);
+  const m0 = S.money; d.sim(8); eq(!PL.rob && S.money > m0 + 150 && S.stats.robs === 1, 'касса взята: $' + m0 + ' → $' + S.money);
+  g.hud(0.1); eq(d.ui.el('hint').textContent.includes('пуста'), 'касса остывает: ' + d.ui.el('hint').textContent);
+  // оружейная
+  const gun = place('guns'); tp(gun.x, gun.z); g.hud(0.1); S.money = 2000; g.use(); eq(d.G.state === 'shop', 'оружейная открылась');
+  g.buy('smg'); eq(S.guns.smg === 1 && S.ammo.smg === 90 && S.money === 1100, 'куплен узи: $2000 → $' + S.money); g.buy('armor'); eq(h.armor === 100 && S.money === 800, 'куплен бронежилет'); d.H.shopclose(); eq(d.G.state === 'play', 'из магазина — в игру');
+`);
+
+await run('сервис', `
+  fresh(); const V = g.vehicles, P = g.police;
+  const spr = place('spray2'); const car = V.spawn('sedan', 0x6f9fd0, spr.x, spr.z, 0, {}); tp(spr.x + 3, spr.z); h.x = car.x + 1.5; h.z = car.z; g.enter(); eq(h.mode === 'car', 'в машине у покраски');
+  S.money = 500; P.atLeast(2); P.seen = false; g.hud(0.1); const pr = d.ui.el('hint').textContent; g.use();
+  eq(P.stars === 0 && S.money === 380 && car.paint !== 0x6f9fd0, 'покраска: розыск снят, −$120, цвет сменился (' + pr + ')');
+  const rep = place('repair'); car.place(rep.x, rep.z, 0); car.hurt(60); h.x = car.x; h.z = car.z; g.hud(0.1); g.use(); eq(car.hp === car.maxHp && S.money === 300, 'ремонт: машина цела, −$80');
+  // экспорт
+  const ex = place('export'); car.place(ex.x, ex.z, 0); h.x = car.x; h.z = car.z; g.hud(0.1); const price = g.places.exportPrice(car); g.use();
+  eq(h.mode === 'foot' && car.gone && S.money === 300 + price && S.stats.exported === 1, 'экспорт: машина сдана за $' + price);
+  // гараж
+  const hq = place('hq'); tp(hq.x, hq.z); g.hud(0.1); g.use(); eq(!S.hq, 'гараж без денег не купить: ' + d.ui.el('hint').textContent);
+  S.money = 20000; g.use(); eq(S.hq && S.money === 5000, 'гараж куплен за $15 000'); g.use(); d.sim(1.2); eq(h.health === 100, 'в гараже можно отдохнуть');
+`);
+
+await run('взрыв и вода', `
+  fresh(); const V = g.vehicles; g.police.off = true; const p = place('home');
+  const car = V.spawn('sedan', null, p.x + 8, p.z + 14, 0, {}); tp(car.x + 9, car.z); const hp0 = h.health;
+  car.hurt(1000); eq(car.burn > 0 && !car.dead, 'разбитая машина загорелась'); d.sim(4); eq(car.dead, 'и взорвалась');
+  eq(h.health === hp0, 'в 9 м от взрыва герой цел'); tp(car.x + 3, car.z);
+  const c2 = V.spawn('hatch', null, car.x + 3, car.z + 3.2, 0, {}); c2.hurt(1000); d.sim(4); eq(h.health < hp0, 'в 3 м от взрыва — ранен: ' + Math.round(h.health));
+  // взрыв с героем внутри
+  fresh(); const c3 = V.spawn('sedan', null, p.x + 8, p.z + 14, 0, {}); tp(c3.x + 1.6, c3.z); g.enter(); c3.hurt(1000); d.sim(4.2); eq(h.down && S.stats.wasted === 1, 'взрыв машины с героем внутри — «Потрачено»'); d.sim(5);
+  // вода: машина тонет, герой — на берегу
+  fresh(); const c4 = V.spawn('sedan', null, M.BEACH.x0 + 10, 40, Math.PI / 2, {}); tp(c4.x, c4.z + 1.7); g.enter(); drive(1); d.sim(7);
+  eq(h.mode === 'foot' && c4.gone && M.surface(h.x, h.z) !== 'water', 'машина утонула у пляжа, герой на берегу: x=' + h.x.toFixed(1) + ' (' + M.surface(h.x, h.z) + ')');
+`);
+
+await run('трамплин', `
+  fresh(); const V = g.vehicles, R = d.W ? null : null, sp = d.MAP.PORT, ramp = { x: sp.x1 - 8.2 }; void R;
+  const rz = sp.z1 - 11.5, car = V.spawn('coupe', 0xff4f9a, sp.x1 - 90, rz, Math.PI / 2, {}); tp(car.x, car.z + 1.7); g.enter();
+  const m0 = S.money; drive(1); let top = 0, flew = false; for (let t = 0; t < 9; t += 0.1) { d.sim(0.1); top = Math.max(top, h.car ? h.car.air || 0 : 0); if (h.car && h.car.fly) flew = true; if (!h.car) break; }
+  const L = M.landAt(car.x, car.z);
+  eq(flew && top > 1, 'купе взлетело с трамплина в порту: высота ' + top.toFixed(1) + ' м, скорость на взлёте до ' + (car.P.vmax * 3.6).toFixed(0) + ' км/ч');
+  eq(!!h.car && !!L && L.id === 'dock', 'перелетело канал и встало на восточном причале: x=' + car.x.toFixed(1) + ' (' + (L ? L.id : 'нет земли') + ')');
+  eq(S.jumps.port === 1 && S.money === m0 + 500, 'премия за трюк: +$500');
+`);
+
+await run('задания', `
+  fresh(); const MS = g.missions, P = g.police, V = g.vehicles; g.god = true;
+  const job = () => { const j = MS.job; tp(j.x, j.z); g.hud(0.1); return d.ui.el('hint').textContent; };
+  const begin = () => { g.use(); if (d.G.state !== 'story') return false; d.H.storyok(); return d.G.state === 'play' && !!MS.cur; };
+  const done = (n) => { const okk = d.G.state === 'pass' && S.mission === n; if (d.G.state === 'pass') d.H.passok(); return okk; };
+  const carTo = (id, r = 0) => { const c = h.car, p = id.x !== undefined ? id : place(id); c.place(p.x + r, p.z, c.a); c.vx = c.vz = 0; h.x = c.x; h.z = c.z; d.sim(0.4); };
+  // 1
+  const pr = job(); eq(pr.includes('С приездом'), 'жёлтый круг у отеля: ' + pr); eq(begin(), 'дело 1 начато: ' + d.ui.el('h-obj').textContent);
+  const c1 = V.spawn('sedan', null, h.x + 3, h.z + 8, 0, {}); h.x = c1.x + 1.6; h.z = c1.z; g.enter(); d.sim(0.2); eq(MS.cur && MS.cur.i === 1, 'сел в машину — следующий шаг: ' + d.ui.el('h-obj').textContent);
+  eq(!!g.target && g.target.name.includes('Гараж'), 'цель — гараж; маяк и маршрут'); d.sim(1); eq(!!g.route && g.route.pts.length > 3, 'маршрут по дорогам: ' + (g.route ? Math.round(g.route.len) + ' м' : 'нет'));
+  carTo('hq'); eq(done(1) && S.money === 310 && S.guns.pistol === 1 && S.ammo.pistol === 34, 'дело 1 сделано: $310, пистолет с 34 патронами');
+  // 2
+  g.leaveCar(true); eq(job().includes('Погоня на рынке') && begin(), 'дело 2 начато'); const lane = place('lane'); tp(lane.x - 8, lane.z); d.sim(0.3); eq(MS.cur.i === 1 && !!MS.cur.item, 'на рынке появился кейс');
+  tp(MS.cur.item.x, MS.cur.item.z); d.sim(0.6); eq(MS.cur.i === 2 && P.stars >= 2, 'кейс взят — розыск ' + P.stars + ' зв.'); P.clear(); d.sim(0.2); eq(done(2) && S.money === 910, 'ушёл от погони — дело 2 сделано: $' + S.money);
+  // 3
+  eq(job().includes('Розовая молния') && begin(), 'дело 3 начато'); const jc = MS.cur.car, dl = place('dealer3'); eq(!!jc && jc.kind === 'coupe' && Math.hypot(jc.x - dl.x, jc.z - dl.z) < 16, 'розовое купе стоит у автосалона «Оушен»');
+  tp(jc.x + Math.cos(jc.a) * 1.7, jc.z - Math.sin(jc.a) * 1.7); g.enter(); d.sim(0.2); eq(h.car === jc && MS.cur.i === 1 && P.stars >= 2, 'угнал купе — сигнализация, розыск ' + P.stars); P.clear(true);
+  carTo('hq'); eq(done(3) && S.hero === true, 'дело 3 сделано: купе теперь своё');
+  // 4
+  g.leaveCar(true); eq(job().includes('Блеск') && begin(), 'дело 4 начато'); const jw = place('jewel'); tp(jw.x, jw.z); g.cycle(1, 'pistol'); g.hud(0.1); g.use(); eq(!!g.places.rob, 'налёт на ювелирный начат'); d.sim(17);
+  eq(!g.places.rob && MS.cur && MS.cur.i === 1 && P.stars >= 3, 'ювелирный взят: розыск ' + P.stars + ', $' + S.money); P.clear(); d.sim(0.2); eq(done(4), 'дело 4 сделано');
+  // 5
+  eq(job().includes('Ночной дрифт') && begin(), 'дело 5 начато'); d.sim(0.1); eq(d.game.night > 0.8, 'наступила ночь (' + S.time.toFixed(0) + ' мин)'); const van = MS.cur.car; eq(!!van && van.kind === 'van', 'фургон у клуба');
+  tp(van.x + Math.cos(van.a) * 1.8, van.z - Math.sin(van.a) * 1.8); g.enter(); d.sim(0.3); eq(MS.cur.i === 1 && d.ui.el('h-timer').classList.contains('on'), 'сел в фургон — пошёл отсчёт: ' + d.ui.el('h-timer').textContent); P.clear(true);
+  carTo('export'); eq(done(5), 'фургон в порту — дело 5 сделано');
+  // 6
+  g.leaveCar(true); P.clear(true); eq(job().includes('Прыжок в порту') && begin(), 'дело 6 начато'); eq(P.stars >= 3, 'копы в порту: ' + P.stars + ' зв.');
+  MS.event('jump', { id: 'port', ok: true }); P.clear(); d.sim(0.2); eq(done(6), 'прыжок засчитан — дело 6 сделано');
+  // 7
+  eq(job().includes('Мост через залив') && begin(), 'дело 7 начато'); const bank = place('bank'); tp(bank.x, bank.z); g.hud(0.1); g.use(); d.sim(17); eq(MS.cur && MS.cur.i === 1 && P.stars >= 4, 'банк взят: розыск ' + P.stars);
+  const hm = place('home'); tp(hm.x + 3, hm.z); d.sim(0.3); eq(MS.cur && MS.cur.i === 2, 'добрался до отеля'); P.clear(); d.sim(0.2); eq(d.G.state === 'pass' && S.mission === 7 && d.ui.el('ps-top').textContent === 'Сюжет пройден', 'сюжет пройден: $' + S.money); d.H.passok();
+  eq(!MS.job && !MS.next, 'заданий больше нет');
+  // срыв задания
+  fresh(); job(); begin(); const c9 = V.spawn('sedan', null, h.x + 3, h.z + 8, 0, {}); h.x = c9.x + 1.6; h.z = c9.z; g.enter(); d.sim(0.2); g.god = false; h.health = 1; g.leaveCar(true); g.hurtHero(30, 0, 0); d.sim(0.2);
+  eq(!MS.cur && S.mission === 0, 'погиб — дело сорвано'); d.sim(5); eq(!!MS.job, 'жёлтый круг снова на месте');
+`);
+
+await run('сохранение', `
+  fresh(); S.money = 777; S.guns.pistol = 1; S.ammo.pistol = 9; h.health = 64; g.cycle(1, 'pistol'); g.save();
+  const raw = JSON.parse(localStorage.getItem('palmrush.v1')); eq(raw.money === 777 && raw.health === 64 && raw.cur === 'pistol', 'в хранилище: $777, здоровье 64, пистолет');
+  S.money = 1; d.start(false); eq(S.money === 777 && h.weapon === 'pistol' && Math.round(h.health) === 64, '«Продолжить» — всё на месте');
+  d.start(true); if (d.G.state === 'help') d.H.helpok(); eq(S.money === 60 && h.weapon === 'fist', 'новая игра — с начала');
+`);
+
+await run('скорость', `
+  fresh(); g.god = true; g.police.atLeast(4); const t0 = performance.now(); d.sim(20, 1 / 60); const ms = (performance.now() - t0) / 1200;
+  eq(ms < 4, 'шаг игры при погоне — ' + ms.toFixed(2) + ' мс (1200 шагов)');
+`);
+
+await run('выносливость', `
+  // десять минут игры «бота»: ходит, бегает, садится в машины, гоняет, стреляет, грабит прохожих, гибнет и попадается
+  fresh(); S.guns.pistol = 1; S.ammo.pistol = 400; S.guns.smg = 1; S.ammo.smg = 800; S.money = 5000; g.cycle(1, 'smg');
+  let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const T = g.traffic, V = g.vehicles, P = g.peds; let bad = '', inWater = 0, entered = 0, maxStars = 0, wantCar = false, until = 0, inp = { thr: 0, steer: 0, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false };
+  g.auto = () => inp; const t0 = performance.now();
+  for (let t = 0; t < 600 && !bad; t += 0.5) {
+    if (t >= until) { until = t + 1 + rnd() * 4; const a = rnd() * 6.28;
+      if (h.mode === 'car') { inp = { thr: rnd() < 0.85 ? 1 : -1, steer: rnd() < 0.5 ? 0 : rnd() * 2 - 1, hand: rnd() < 0.1, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }; if (rnd() < 0.12) g.enter(); }
+      else { wantCar = rnd() < 0.4; inp = { thr: 0, steer: 0, hand: false, abs: null, mx: Math.sin(a), mz: Math.cos(a), mag: 1, fire: !wantCar && rnd() < 0.3, run: wantCar || rnd() < 0.6 }; if (rnd() < 0.5) { g.hud(0.1); if (g.mugCand || g.places.near) g.use(); } if (rnd() < 0.2) g.cycle(1); }
+      if (d.G.state === 'story') d.H.storyno(); if (d.G.state === 'shop') d.H.shopclose(); if (d.G.state === 'pass') d.H.passok(); }
+    if (h.mode === 'foot' && wantCar) { // идёт к ближайшей машине и садится
+      let c = null, bd = 80; for (const q of [...V.list, ...T.cars]) { if (q.dead) continue; const dd = Math.hypot(q.x - h.x, q.z - h.z); if (dd < bd) { bd = dd; c = q; } }
+      if (c) { inp.mx = (c.x - h.x) / (bd || 1); inp.mz = (c.z - h.z) / (bd || 1); inp.mag = 1; } g.hud(0.1); if (g.carCand) { g.enter(); if (h.mode === 'car') { entered++; wantCar = false; until = t; } } }
+    try { d.sim(0.5); } catch (e) { bad = 'ошибка на ' + t + ' с: ' + e.message + ' ' + (e.stack || '').split('\\n')[1]; break; }
+    if (!isFinite(h.x) || !isFinite(h.z) || !isFinite(g.cam.x)) bad = 'координаты героя испорчены на ' + t + ' с';
+    if (h.mode === 'foot' && M.surface(h.x, h.z) === 'water') inWater++;
+    maxStars = Math.max(maxStars, g.police.stars);
+  }
+  const ms = performance.now() - t0; g.auto = null;
+  eq(!bad, bad || 'десять минут игры бота без ошибок (' + (ms / 1000).toFixed(1) + ' с счёта)');
+  eq(inWater === 0, 'пешком в воде не оказался ни разу (' + inWater + ')');
+  eq(entered >= 2 && S.stats.cars >= 1, 'садился в машины ' + entered + ' раз, угнал ' + S.stats.cars);
+  eq(maxStars >= 2, 'розыск доходил до ' + maxStars + ' зв.; задержан ' + S.stats.busted + ', погиб ' + S.stats.wasted + ', убито ' + S.stats.kills + ', из них полицейских ' + S.stats.cops);
+  eq(P.walkers.length <= g.walkers0 + 15 && d.people.free.length > 30, 'людей не прибавляется без конца: прохожих ' + P.walkers.length + ' (было ' + g.walkers0 + '), свободных мест ' + d.people.free.length);
+  eq(V.list.length <= V.max + 6 && T.cars.length <= T.want + 8 && T.cars.length >= T.want - 3, 'машин: настоящих ' + V.list.length + ', в потоке ' + T.cars.length);
+  // поток не встал: за минуту без героя на дороге почти все машины едут
+  g.god = true; g.police.clear(true); g.police.off = true; if (h.car) g.leaveCar(true); const pl = place('home'); tp(pl.x - 3, pl.z - 12); for (const c of [...V.list]) V.remove(c); d.sim(90);
+  const stuck = T.cars.filter(c => (c.idle || 0) > 45).length; eq(stuck <= 3, 'заторов нет: стоят дольше 45 с — ' + stuck + ' из ' + T.cars.length);
+`);
+console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);
+const errs = page.logs.filter(l => !l.includes('GPU stall')); if (errs.length) console.log('--- консоль ---\n' + errs.slice(0, 20).join('\n'));
+await b.close();
+process.exit(bad ? 1 : 0);
