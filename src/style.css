@@ -25,6 +25,7 @@ canvas{display:block}
 .m-box{display:flex;flex-direction:column;justify-content:center;gap:2.4vmin;padding:0 0 0 clamp(22px,7vw,110px);max-width:100%}
 .m-btns{display:flex;flex-direction:column;gap:1.5vmin;margin-top:2.4vmin;width:min(330px,78vw)}
 .m-foot{font-weight:700;font-style:italic;font-size:clamp(13px,2.1vmin,19px);color:var(--pink2);margin-top:1.4vmin;letter-spacing:.02em}
+.m-share{position:absolute;right:16px;top:14px;pointer-events:auto;--claude-color:#fff;--claude-background:rgba(255,255,255,.14);--claude-radius:12px}
 .port #s-menu{background:linear-gradient(180deg,rgba(23,8,36,.92) 0,rgba(23,8,36,.6) 48%,rgba(23,8,36,0) 78%);align-items:flex-start}
 .port .m-box{padding:9vh 7vw 0;justify-content:flex-start;width:100%}
 .btn{display:block;width:100%;padding:.78em 1.2em;border-radius:.9em;font-weight:800;font-size:clamp(15px,2.5vmin,21px);letter-spacing:.02em;text-align:center;color:#fff;background:rgba(255,255,255,.1);border:2px solid var(--line);transition:transform .12s,background .15s,border-color .15s}

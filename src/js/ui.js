@@ -16,7 +16,7 @@ export class UI {
       $(`<div id="s-load" class="scr on"><div class="logo big">${LOGO}</div><div class="sub">Неон-Бэй · 1986</div><div class="bar"><i id="ld-bar"></i></div><div id="ld-text">Заводим мотор…</div></div>`),
       $(`<div id="s-menu" class="scr"><div class="m-box"><div class="logo big">${LOGO}</div><div class="sub">Неон-Бэй · 1986</div>
         <div class="m-btns"><button class="btn pri" id="m-cont" data-a="cont">Продолжить</button><button class="btn pri" id="m-play" data-a="new">Новая игра</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="settings">Настройки</button></div>
-        <div class="m-foot">Угоняй. Грабь. Уходи от погони.</div></div></div>`),
+        <div class="m-foot">Угоняй. Грабь. Уходи от погони.</div></div><div class="m-share"><claude-share></claude-share></div></div>`),
       $(`<div id="hud" class="off">
         <div class="h-logo logo">${LOGO}</div>
         <div class="h-stat"><div class="money" id="h-money">$0</div><div class="stars" id="h-stars">${STAR.repeat(5)}</div>
