@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { U, addKeepA } from './gfx.js';
 import { Puffs } from './drivefx.js';
-import { rayHit, groundY } from './map.js';
+import { rayHit, groundY, WATER_Y } from './map.js';
 import { CAM } from './config.js';
+import { Chunks } from './wreck.js';
 
 // melee — рукопашное; dmg — урон; rate — секунд между ударами или выстрелами; range — дальность, м; spread — разброс, рад;
 // pellets — дробин за выстрел; auto — очередь, пока держишь; gun — как держат (1 — одной рукой, 2 — двумя); clip — сколько патронов дают при покупке
@@ -35,6 +36,7 @@ export function rayCar(ox, oz, dx, dz, c) {
 export const sees = (ax, az, bx, bz) => rayHit(ax, az, bx, bz, true) >= 1;
 
 // ---------- картинка боя ----------
+const dark = c => ((c >> 16 & 255) * 0.78 | 0) << 16 | ((c >> 8 & 255) * 0.78 | 0) << 8 | ((c & 255) * 0.78 | 0);
 const NT = 64; // трасс в запасе
 export class Fx {
   constructor(scene) {
@@ -48,9 +50,28 @@ export class Fx {
     this.tm = addKeepA(new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
     this.lines = new THREE.LineSegments(g, this.tm); this.lines.frustumCulled = false; this.lines.renderOrder = 9; scene.add(this.lines);
     this.tr = []; for (let i = 0; i < NT; i++) this.tr.push({ t0: -9, life: 0.1, col: [1, 0.9, 0.5] }); this.ti = 0;
-    // подпалины от взрывов
-    this.scorch = []; this.scorchMat = new THREE.MeshBasicMaterial({ color: 0x1a1016, transparent: true, opacity: 0.55, depthWrite: false });
-    this.scorchGeo = new THREE.CircleGeometry(1, 20); this.scorchGeo.rotateX(-Math.PI / 2);
+    // пятна на земле: копоть от взрыва (неровная, с брызгами) и лужа у сбитого гидранта
+    this.scorch = [];
+    { const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d');
+      const blob = (x, y, r, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.55, `rgba(255,255,255,${a * 0.7})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
+      blob(64, 64, 46, 0.95); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 26; i++) { const a = R() * 6.28, d = 26 + R() * 30; blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 5 + R() * 11, 0.5 + R() * 0.4); }
+      this.sootTex = new THREE.CanvasTexture(cv); }
+    this.scorchGeo = new THREE.PlaneGeometry(2, 2); this.scorchGeo.rotateX(-Math.PI / 2);
+    // ударная волна: светлое кольцо расходится по земле
+    { const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 42, 64, 64, 63);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.6, 'rgba(255,240,220,0.2)'); gr.addColorStop(0.86, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, n, n);
+      const tex = new THREE.CanvasTexture(cv); this.rings = []; this.ri = 0;
+      for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(this.scorchGeo, addKeepA(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false, blending: THREE.AdditiveBlending }))); m.visible = false; m.renderOrder = 8; scene.add(m); this.rings.push({ m, t: 9, k: 1 }); } }
+    // отсвет выстрела и взрыва на земле: мягкий круг света на десятую секунды (большие точки-облачка для этого не годятся:
+    // у видеокарт есть предел размера точки, за ним облачко превращается в квадрат)
+    { const n = 64, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, n, n);
+      const tex = new THREE.CanvasTexture(cv); this.glows = []; this.gi = 0;
+      for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(this.scorchGeo, addKeepA(new THREE.MeshBasicMaterial({ map: tex, color: 0xffb468, transparent: true, depthWrite: false, toneMapped: false, fog: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))); m.visible = false; m.renderOrder = 3; scene.add(m); this.glows.push({ m, t: 9, a: 0, life: 0.1 }); } }
+    // обломки и осколки, брызги воды (падают), следы от пуль (держатся и гаснут)
+    this.chunks = new Chunks(scene); this.water = new Puffs(scene, 420, false, { g: 13 }); this.holes = new Puffs(scene, 200, false, { hold: true });
+    this.q = 1; // сколько мелочи: 1 — всё, меньше — на слабых устройствах (ставит main.js по качеству картинки)
   }
   tracer(x0, y0, z0, x1, y1, z1, col = [1, 0.86, 0.5]) {
     const i = this.ti; this.ti = (i + 1) % NT; const T = this.tr[i]; T.t0 = this.t; T.col = col;
@@ -59,6 +80,66 @@ export class Fx {
   flash(x, y, z, k = 1) {
     const h = 1.5 * U.uHdr.value;
     this.fire.add(this.t, x, y, z, 0, 0.3, 0, 0.07, 0.75 * k, 0.25 * k, 1.0 * h, 0.82 * h, 0.4 * h, 1);
+  }
+  // выстрел: язык пламени вперёд, короткий отсвет на всём вокруг (вечером заметнее) и дымок у ствола. (dx, dz) — куда стреляют
+  muzzle(x, y, z, dx, dz, k = 1, night = 0) {
+    const h = 1.5 * U.uHdr.value;
+    this.fire.add(this.t, x, y, z, dx * 1.5, 0.3, dz * 1.5, 0.07, 0.8 * k, 0.28 * k, 1.0 * h, 0.82 * h, 0.4 * h, 1);
+    this.fire.add(this.t, x + dx * 0.35, y, z + dz * 0.35, dx * 3, 0.2, dz * 3, 0.06, 0.5 * k, 0.15 * k, 1.0 * h, 0.9 * h, 0.6 * h, 1);
+    this.glow(x + dx * 0.6, z + dz * 0.6, 3.0 + 0.8 * k, (0.1 + 0.36 * night) * k, 0.1);
+    this.smoke.add(this.t + 0.03, x + dx * 0.3, y + 0.05, z + dz * 0.3, dx * 0.8, 0.5, dz * 0.8, 0.5, 0.2, 0.7, 0.85, 0.83, 0.86, 0.22);
+  }
+  // круг света на земле: r — радиус, a — яркость, life — сколько секунд гаснет
+  glow(x, z, r, a, life = 0.1) { const G = this.glows[this.gi = (this.gi + 1) % this.glows.length]; G.t = 0; G.a = a; G.life = life; G.m.position.set(x, groundY(x, z) + 0.05, z); G.m.scale.setScalar(r); G.m.visible = true; }
+  // гильза: вылетает вправо от ствола и скачет по асфальту; big — красная гильза дробовика
+  casing(x, y, z, dx, dz, big = false) {
+    if (this.q < 0.5 && Math.random() < 0.5) return;
+    const rx = dz, rz = -dx, v = 1.8 + Math.random() * 1.2, s = big ? 0.075 : 0.055;
+    this.chunks.add(0, { x: x - dx * 0.25 + rx * 0.08, y, z: z - dz * 0.25 + rz * 0.08, vx: rx * v - dx * 0.5 + Math.random() - 0.5, vy: 2.4 + Math.random() * 1.4, vz: rz * v - dz * 0.5 + Math.random() - 0.5, sx: s, sy: s, sz: big ? 0.2 : 0.14, col: big ? 0xc8352e : 0xe2ae4a, life: 2.6, spin: 22, bounce: 0.45 });
+  }
+  // попадание в стену: искры, облачко пыли, крошка и след от пули. (nx, nz) — от стены к стрелку
+  wallHit(x, y, z, nx, nz) {
+    const h = 1.4 * U.uHdr.value;
+    for (let i = 0; i < 4; i++) this.fire.add(this.t, x, y, z, nx * (1 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.5, 0.6 + Math.random() * 2.4, nz * (1 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.5, 0.14 + Math.random() * 0.2, 0.14, 0.04, 1.0 * h, 0.8 * h, 0.45 * h, 1);
+    this.smoke.add(this.t, x + nx * 0.1, y, z + nz * 0.1, nx * 0.9, 0.5, nz * 0.9, 0.7, 0.3, 1.25, 0.9, 0.86, 0.82, 0.34);
+    for (let i = Math.round(3 * this.q); i > 0; i--) this.chunks.add(0, { x: x + nx * 0.08, y, z: z + nz * 0.08, vx: nx * (1 + Math.random() * 2.2) + (Math.random() - 0.5) * 2, vy: 0.8 + Math.random() * 2.4, vz: nz * (1 + Math.random() * 2.2) + (Math.random() - 0.5) * 2, sx: 0.05 + Math.random() * 0.06, col: 0xe9dccb, life: 1.6 + Math.random(), spin: 14 });
+    this.holes.add(this.t, x + nx * 0.06, y, z + nz * 0.06, 0, 0, 0, 18, 0.17, 0.17, 0.05, 0.04, 0.06, 0.82); this.marks = (this.marks || 0) + 1;
+  }
+  // стекло: осколки летят по (dx, dz) и сыплются на землю
+  glass(x, y, z, dx, dz, n = 10) {
+    const h = 1.2 * U.uHdr.value;
+    for (let i = Math.round(n * this.q); i > 0; i--) { const a = Math.random() * 6.28, v = 1 + Math.random() * 3; this.chunks.add(0, { x: x + (Math.random() - 0.5) * 0.5, y: y + (Math.random() - 0.5) * 0.4, z: z + (Math.random() - 0.5) * 0.5, vx: dx * 2.2 + Math.cos(a) * v, vy: 1 + Math.random() * 3, vz: dz * 2.2 + Math.sin(a) * v, sx: 0.07 + Math.random() * 0.1, sy: 0.016, sz: 0.06 + Math.random() * 0.09, col: Math.random() < 0.5 ? 0xdff6ff : 0xa8dcee, life: 2.2 + Math.random() * 1.5, spin: 16, bounce: 0.3 }); }
+    for (let i = 0; i < 5; i++) this.fire.add(this.t, x, y, z, (Math.random() - 0.5) * 5 + dx * 2, 1 + Math.random() * 3, (Math.random() - 0.5) * 5 + dz * 2, 0.2 + Math.random() * 0.2, 0.12, 0.03, 0.8 * h, 0.95 * h, 1.0 * h, 1);
+  }
+  // пыль у земли (упал сбитый предмет)
+  dust(x, z, k = 1) { const y = groundY(x, z) + 0.2; for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; this.smoke.add(this.t, x, y, z, Math.cos(a) * 1.2 * k, 0.4 + Math.random() * 0.5, Math.sin(a) * 1.2 * k, 0.7 + Math.random() * 0.4, 0.4 * k, 1.5 * k, 0.86, 0.82, 0.78, 0.26); } }
+  // горящий обломок на лету: искра и дымок
+  ember(x, y, z) { const h = 1.3 * U.uHdr.value; this.fire.add(this.t, x, y, z, 0, 0.6, 0, 0.3, 0.3, 0.08, 1.0 * h, 0.55 * h, 0.15 * h, 0.9); this.smoke.add(this.t, x, y, z, 0, 0.7, 0, 0.9, 0.3, 1.0, 0.2, 0.18, 0.22, 0.4); }
+  // обломок упал в воду
+  drip(x, z) { for (let i = 0; i < 3; i++) this.smoke.add(this.t, x, WATER_Y + 0.3, z, (Math.random() - 0.5) * 1.5, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 1.5, 0.5, 0.25, 0.8, 0.92, 0.98, 1.0, 0.6); }
+  // струя из сбитого гидранта: k — сила (0…1)
+  jet(x, z, k = 1) {
+    const y = groundY(x, z) + 0.25, K = 0.45 + 0.55 * k;
+    // плотный столб воды; наверху он рассыпается на брызги, которые падают вокруг; над всем — водяная пыль
+    this.water.add(this.t, x + (Math.random() - 0.5) * 0.16, y, z + (Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 1.1, (12 + Math.random() * 3.4) * K, (Math.random() - 0.5) * 1.1, 1.3 + Math.random() * 0.35, 0.38, 0.66, 0.88, 0.96, 1.0, 0.85);
+    if (Math.random() < 0.6) this.water.add(this.t, x, y + 0.4, z, (Math.random() - 0.5) * 6.4, (8 + Math.random() * 4.5) * K, (Math.random() - 0.5) * 6.4, 1.15 + Math.random() * 0.35, 0.17, 0.36, 0.92, 0.98, 1.0, 0.8);
+    if (Math.random() < 0.2) this.smoke.add(this.t, x + (Math.random() - 0.5), y + 3.4 * K + Math.random() * 1.6, z + (Math.random() - 0.5), (Math.random() - 0.5) * 1.4, 0.3, (Math.random() - 0.5) * 1.4, 1.6, 1.2, 3.0, 0.9, 0.96, 1.0, 0.14);
+  }
+  // пятно на земле: копоть (взрыв) или лужа (гидрант)
+  spot(x, z, r, col, a, life, grow = 0) {
+    const m = new THREE.Mesh(this.scorchGeo, new THREE.MeshBasicMaterial({ map: this.sootTex, color: col, transparent: true, opacity: a, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.position.set(x, groundY(x, z) + 0.035, z); m.rotation.y = Math.random() * 6.28; m.scale.setScalar(grow ? r * 0.25 : r); m.renderOrder = 2; m.userData = { t0: this.t, life, a, r, grow }; this.scene.add(m); this.scorch.push(m);
+    if (this.scorch.length > 16) { const o = this.scorch.shift(); this.scene.remove(o); o.material.dispose(); }
+  }
+  wetSpot(x, z) { this.spot(x, z, 3.4, 0x0e1a2c, 0.42, 48, 5); }
+  // разбитый ящик: доски, фрукты, брызги сока. K — вид (wreck.js: CRATE_KINDS), (vx, vz) — чем и куда ударили
+  crateBurst(x, y, z, vx, vz, K) {
+    const q = this.q, v = Math.hypot(vx, vz), kx = vx * 0.45, kz = vz * 0.45, up = 2.4 + Math.min(4, v * 0.3);
+    if (K.planks) { const [n, col, flat] = K.planks; for (let i = Math.round(n * q); i > 0; i--) this.chunks.add(0, { x: x + (Math.random() - 0.5) * 0.6, y: y + 0.2 + Math.random() * 0.6, z: z + (Math.random() - 0.5) * 0.5, vx: kx + (Math.random() - 0.5) * 5, vy: up * (0.5 + Math.random()), vz: kz + (Math.random() - 0.5) * 5, sx: flat ? 0.34 + Math.random() * 0.24 : 0.42 + Math.random() * 0.36, sy: flat ? 0.025 : 0.045, sz: flat ? 0.26 + Math.random() * 0.16 : 0.1, col: Math.random() < 0.5 ? col : dark(col), life: 4 + Math.random() * 3, spin: 11, bounce: flat ? 0.15 : 0.32 }); }
+    if (K.balls) { const [n, col, d] = K.balls; for (let i = Math.round(n * Math.max(0.5, q)); i > 0; i--) this.chunks.add(1, { x: x + (Math.random() - 0.5) * 0.6, y: y + 0.6 + Math.random() * 0.4, z: z + (Math.random() - 0.5) * 0.5, vx: kx * 1.2 + (Math.random() - 0.5) * 5.5, vy: up * (0.6 + Math.random() * 0.8), vz: kz * 1.2 + (Math.random() - 0.5) * 5.5, sx: d * (0.9 + Math.random() * 0.2), col, life: 6 + Math.random() * 5, spin: 9, bounce: 0.42 }); }
+    if (K.bits) { const [n, col] = K.bits; for (let i = Math.round(n * q); i > 0; i--) this.chunks.add(0, { x: x + (Math.random() - 0.5) * 0.5, y: y + 0.6, z: z + (Math.random() - 0.5) * 0.5, vx: kx + (Math.random() - 0.5) * 6, vy: up * (0.6 + Math.random()), vz: kz + (Math.random() - 0.5) * 6, sx: 0.1 + Math.random() * 0.12, col, life: 3 + Math.random() * 2, spin: 14 }); }
+    if (K.juice != null) { const c = K.juice, r = (c >> 16 & 255) / 255, g = (c >> 8 & 255) / 255, b = (c & 255) / 255; for (let i = 0; i < 8; i++) this.smoke.add(this.t, x, y + 0.7, z, kx * 0.4 + (Math.random() - 0.5) * 3.4, 1 + Math.random() * 2.4, kz * 0.4 + (Math.random() - 0.5) * 3.4, 0.5 + Math.random() * 0.3, 0.4, 1.6, r, g, b, 0.55); }
+    this.dust(x, z, 0.8);
   }
   // искры и пыль в месте попадания: hard — по железу и камню
   impact(x, y, z, nx, nz, hard = true) {
@@ -83,8 +164,12 @@ export class Fx {
     for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, v = 4 + Math.random() * 9; this.fire.add(this.t, x, y, z, Math.cos(a) * v, 3 + Math.random() * 8, Math.sin(a) * v, 0.5 + Math.random() * 0.6, 0.3, 0.06, 1.0 * h, 0.8 * h, 0.3 * h, 1); }
     for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, r = Math.random() * 2 * k; this.smoke.add(this.t + 0.15 + Math.random() * 0.3, x + Math.cos(a) * r, y + 0.6, z + Math.sin(a) * r, Math.cos(a) * 0.8, 2.2 + Math.random() * 1.6, Math.sin(a) * 0.8, 2.0 + Math.random() * 1.4, 1.6, 5.2, 0.16, 0.14, 0.17, 0.62); }
     this.shake = Math.max(this.shake, 1.1 * k);
-    const m = new THREE.Mesh(this.scorchGeo, this.scorchMat.clone()); m.position.set(x, groundY(x, z) + 0.03, z); m.scale.setScalar(3.6 * k); m.renderOrder = 2; m.userData.t0 = this.t; this.scene.add(m); this.scorch.push(m);
-    if (this.scorch.length > 10) { const o = this.scorch.shift(); this.scene.remove(o); o.material.dispose(); }
+    this.spot(x, z, 4.6 * k, 0x140c12, 0.78, 90);
+    // обломки: куски кузова разлетаются (первые горят на лету), колёса катятся прочь; по земле расходится ударная волна
+    for (let i = Math.round(15 * this.q); i > 0; i--) { const a = Math.random() * 6.28, v = 4 + Math.random() * 9; this.chunks.add(0, { x: x + Math.cos(a) * 0.8, y: y + 0.4 + Math.random(), z: z + Math.sin(a) * 0.8, vx: Math.cos(a) * v, vy: 5 + Math.random() * 9, vz: Math.sin(a) * v, sx: 0.14 + Math.random() * 0.34, sy: 0.05 + Math.random() * 0.12, sz: 0.14 + Math.random() * 0.4, col: i % 3 ? 0x2a2428 : 0x4a3a36, life: 4.5 + Math.random() * 3, spin: 12, trail: i <= 5 ? 1.3 : 0 }); }
+    for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, v = 5 + Math.random() * 5; this.chunks.add(1, { x: x + Math.cos(a), y: y + 0.3, z: z + Math.sin(a), vx: Math.cos(a) * v, vy: 4 + Math.random() * 4, vz: Math.sin(a) * v, sx: 0.64, sy: 0.24, sz: 0.64, col: 0x1c1a1e, life: 8, spin: 7, bounce: 0.5 }); }
+    { const r = this.rings[this.ri = (this.ri + 1) % this.rings.length]; r.t = 0; r.k = k; r.m.position.set(x, groundY(x, z) + 0.14, z); r.m.visible = true; }
+    this.glow(x, z, 10 * k, 0.14 + 0.5 * U.uNight.value, 0.35); // днём отсвет едва заметен, вечером вспышка освещает улицу
   }
   // вода: всплеск
   splash(x, z) { for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 3; this.smoke.add(this.t, x, -1.6, z, Math.cos(a) * v, 3 + Math.random() * 4, Math.sin(a) * v, 0.7 + Math.random() * 0.5, 0.5, 2.0, 0.92, 0.98, 1.0, 0.7); } }
@@ -93,10 +178,13 @@ export class Fx {
     const C = this.tc, k = 1.6 * U.uHdr.value;
     for (let i = 0; i < NT; i++) { const T = this.tr[i], a = Math.max(0, 1 - (t - T.t0) / T.life) * k; C.setXYZ(i * 2, T.col[0] * a * 0.25, T.col[1] * a * 0.25, T.col[2] * a * 0.25); C.setXYZ(i * 2 + 1, T.col[0] * a, T.col[1] * a, T.col[2] * a); }
     C.needsUpdate = true;
-    for (const m of this.scorch) m.material.opacity = 0.55 * Math.max(0, 1 - (t - m.userData.t0) / 60);
+    for (const m of this.scorch) { const d = m.userData, age = t - d.t0; m.material.opacity = d.a * Math.max(0, 1 - age / d.life) * Math.min(1, age * 4); if (d.grow) m.scale.setScalar(d.r * (0.25 + 0.75 * Math.min(1, age / d.grow))); }
+    for (const r of this.rings) if (r.m.visible) { r.t += dt; const q = r.t / 0.55; if (q >= 1) r.m.visible = false; else { const e = 1 - (1 - q) * (1 - q); r.m.scale.setScalar((1.4 + 11 * e) * r.k); r.m.material.opacity = (1 - q) * (1 - q) * 0.55 * (0.6 + 0.4 * U.uHdr.value); } }
+    for (const G of this.glows) if (G.m.visible) { G.t += dt; const q = G.t / G.life; if (q >= 1) G.m.visible = false; else G.m.material.opacity = G.a * (1 - q) * (0.7 + 0.3 * U.uHdr.value); }
+    this.chunks.update(dt, this);
     const cam = engine.camera, Hp = (engine.viewport ? engine.viewport.h : engine.height) * engine.pixelRatio;
     const px = Hp / Math.max(1e-3, cam.top - cam.bottom);
-    this.smoke.flush(t, px, 1 - 0.4 * night, false); this.fire.flush(t, px, 1, false);
+    this.smoke.flush(t, px, 1 - 0.4 * night, false); this.fire.flush(t, px, 1, false); this.water.flush(t, px, 1 - 0.45 * night, false); this.holes.flush(t, px, 1 - 0.3 * night, false);
   }
 }
 

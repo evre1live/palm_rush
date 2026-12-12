@@ -1,7 +1,7 @@
 // Контейнер города: геометрия копится по кускам (чанкам) и в конце превращается в сетки.
 import * as THREE from 'three';
 import { Batch, TBatch } from './geom.js';
-import { makeMain, makeDepth, makeTex, TEX, U, addKeepA, billPatch } from './gfx.js';
+import { makeMain, makeDepth, makeTex, TEX, U, addKeepA, billPatch, seeWrap } from './gfx.js';
 import { placeholder } from './sites.js';
 
 const CX = 37.5, CZ = 38;
@@ -47,9 +47,10 @@ export class World {
       road: makeTex(TEX.asphalt, { wet: 1 }), hwy: makeTex(TEX.asphalt, { wet: 1 }), tile: makeTex(TEX.tile, { wet: 2 }), pave: makeTex(TEX.pave, { wet: 2 }), grain: makeTex(TEX.grain, { wet: 3 }), grass: makeTex(TEX.grass), roof: makeTex(TEX.roof), wood: makeTex(TEX.wood, { wet: 3 }),
       sign: makeTex(a, { alphaTest: 0.4 }),
       decal: makeTex(a, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-      neon: new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, vertexColors: true }),
-      nglow: addKeepA(new THREE.MeshBasicMaterial({ map: a, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true })),
-      halo: billPatch(addKeepA(new THREE.MeshBasicMaterial({ map: TEX.glow, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true }))),
+      // вывески и ореолы на домах тоже расступаются перед героем (seeWrap)
+      neon: seeWrap(new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, vertexColors: true }), 'neon'),
+      nglow: seeWrap(addKeepA(new THREE.MeshBasicMaterial({ map: a, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true })), 'nglow'),
+      halo: seeWrap(billPatch(addKeepA(new THREE.MeshBasicMaterial({ map: TEX.glow, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true }))), 'halo'),
       // отражения огней в вечернем асфальте и в воде
       wet: addKeepA(new THREE.MeshBasicMaterial({ map: TEX.streak, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true, color: 0x000000 })),
     };

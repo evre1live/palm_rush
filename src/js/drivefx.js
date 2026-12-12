@@ -6,20 +6,22 @@ import { U, addKeepA } from './gfx.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const NQ = 900; // звеньев следа в запасе: старые затираются новыми
 
-// облачка-точки: дым (обычное смешение) и искры (сложение, падают)
+// облачка-точки: дым (обычное смешение) и искры (сложение, падают).
+// o.g — своё ускорение падения (брызги воды: обычное смешение, но падают); o.hold — точка не тает сразу, а держится почти всю жизнь
+// и гаснет в конце (след от пули)
 export class Puffs {
-  constructor(scene, n, add) {
+  constructor(scene, n, add, o = {}) {
     this.n = n; this.i = 0;
     const g = this.geo = new THREE.BufferGeometry();
     const A = (k, size) => { const a = new THREE.BufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; };
     this.p = A('position', 3); this.v = A('aV', 3); this.b = A('aB', 2); this.s = A('aS', 2); this.c = A('aC', 4);
     for (let i = 0; i < n; i++) this.b.setXY(i, -1e6, 1);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: 0 }, uPx: { value: 30 }, uG: { value: add ? 9 : 0 }, uLit: { value: 1 }, uPersp: { value: 0 } },
-      vertexShader: `attribute vec3 aV; attribute vec2 aB; attribute vec2 aS; attribute vec4 aC; uniform float uT; uniform float uPx; uniform float uG; uniform float uLit; uniform float uPersp; varying vec4 vC;
+      uniforms: { uT: { value: 0 }, uPx: { value: 30 }, uG: { value: o.g != null ? o.g : add ? 9 : 0 }, uLit: { value: 1 }, uPersp: { value: 0 }, uHold: { value: o.hold ? 1 : 0 } },
+      vertexShader: `attribute vec3 aV; attribute vec2 aB; attribute vec2 aS; attribute vec4 aC; uniform float uT; uniform float uPx; uniform float uG; uniform float uLit; uniform float uPersp; uniform float uHold; varying vec4 vC;
 void main(){ float age = uT - aB.x, k = clamp(age / aB.y, 0.0, 1.0), live = step(0.0, age) * step(age, aB.y);
   vec3 p = position + aV * age * (1.0 - 0.4 * k); p.y -= 0.5 * uG * age * age; p.y = max(p.y, 0.04);
-  vC = vec4(aC.rgb * uLit, aC.a * live * (1.0 - k) * smoothstep(0.0, 0.1, k));
+  vC = vec4(aC.rgb * uLit, aC.a * live * mix((1.0 - k) * smoothstep(0.0, 0.1, k), 1.0 - smoothstep(0.8, 1.0, k), uHold));
   vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(1.0, mix(aS.x, aS.y, sqrt(k)) * uPx / (uPersp > 0.5 ? max(0.6, -mv.z) : 1.0)) * live; }`, // с перспективой — меньше вдали
       fragmentShader: `varying vec4 vC; void main(){ float a = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)); if (a * vC.a < 0.004) discard; gl_FragColor = vec4(vC.rgb, vC.a * a);
 #include <colorspace_fragment>

@@ -29,7 +29,7 @@ export class Car extends PlayerCar {
     this.hp -= d; this.damage = Math.max(this.damage || 0, Math.min(1, 1 - this.hp / this.maxHp));
     if (this.hp <= 0 && this.burn <= 0) { this.hp = 0; this.burn = 3.4; this.events.push({ t: 'burn' }); }
   }
-  fix() { this.hp = this.maxHp; this.burn = 0; this.repair(); this.damage = 0; this.recalc(); }
+  fix() { this.hp = this.maxHp; this.burn = 0; this.repair(); this.damage = 0; this.recalc(); if (this.sigU) this.sigU.uSig.value.w = 0; } // и стёкла целые
   get onFire() { return this.burn > 0 && !this.dead; }
 }
 
@@ -56,7 +56,7 @@ export class Vehicles {
   // машина из потока становится настоящей: та же модель и краска, то же место и скорость
   adopt(c, traffic) {
     const car = this.spawn(CARS[c.kind] ? c.kind : 'sedan', c.paint, c.x, c.z, c.a, {});
-    car.vx = Math.sin(c.a) * c.v; car.vz = Math.cos(c.a) * c.v; car.speed = c.v; car.hp = Math.min(car.maxHp, c.hp || car.maxHp); car.moved = true; car.wasCop = !!c.cop;
+    car.vx = Math.sin(c.a) * c.v; car.vz = Math.cos(c.a) * c.v; car.speed = c.v; car.hp = Math.min(car.maxHp, c.hp || car.maxHp); car.moved = true; car.wasCop = !!c.cop; if (c.sig && car.sigU) car.sigU.uSig.value.w = c.sig.w; // разбитые стёкла — тоже
     traffic.removeCar(c);
     return car;
   }

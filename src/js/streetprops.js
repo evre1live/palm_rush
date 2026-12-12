@@ -81,9 +81,9 @@ export class StreetProps {
     if (!this.on) return;
     if (this.last && Math.hypot(cx - this.last[0], cz - this.last[1]) < 3 && Math.abs(r - this.last[2]) < 2) return;
     this.last = [cx, cz, r]; let drawn = 0; const r2 = r * r;
-    for (const S of this.sets) {
+    for (const S of this.sets) { // S.gone — что сбито машиной и сейчас на месте не стоит (wreck.js)
       const A = S.mesh.instanceMatrix.array, cap = A.length / 16; let c = 0;
-      for (let i = 0; i < S.n && c < cap; i++) { const dx = S.xs[i] - cx, dz = S.zs[i] - cz; if (dx * dx + dz * dz < r2) { A.set(S.mats.subarray(i * 16, i * 16 + 16), c * 16); c++; } }
+      for (let i = 0; i < S.n && c < cap; i++) { if (S.gone && S.gone[i]) continue; const dx = S.xs[i] - cx, dz = S.zs[i] - cz; if (dx * dx + dz * dz < r2) { A.set(S.mats.subarray(i * 16, i * 16 + 16), c * 16); c++; } }
       S.mesh.count = c; S.mesh.instanceMatrix.needsUpdate = true; drawn += c;
     }
     this.drawn = drawn;

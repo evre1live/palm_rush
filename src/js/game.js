@@ -15,6 +15,7 @@ import { Places, KIND_NAME } from './places.js';
 import { Missions } from './missions.js';
 import { WEAPONS, WORDER, ARMOR_PRICE, rayCircle, rayCar, Fx, Pickups } from './combat.js';
 import { DriveFx } from './drivefx.js';
+import { Knock, Crates, KNOCK } from './wreck.js';
 import { RouteFx, Boats } from './fx.js';
 import { Weather, makeRain } from './weather.js';
 import { Atmos, mistAt, raysAt } from './atmos.js';
@@ -34,6 +35,15 @@ export function nightOf(min) { const x = phaseOf(min), sm = k => k * k * (3 - 2 
 const KEYS = { use: 'E', enter: 'F' };
 const COAST = { thr: 0, steer: 0, hand: false, abs: null };
 const FOOT_ZOOM = 1.5; // пешком камера ближе: герой и прохожие должны читаться
+// Камера пешком (этап 3): стоит и идёт спокойно — ближе всего; на бегу, с оружием в руках и в розыске отъезжает — видно, кто подбегает
+// и откуда едут. STAR — на сколько дальше за каждую звезду (не больше STAR_MAX)
+const FOOT_CAM = { idle: 1.74, walk: 1.64, run: 1.5, armed: 0.1, star: 0.05, starMax: 0.2, down: 1.9 };
+// Остановка кадра на ударе (секунды настоящего времени) и замедление на трюке: K — во сколько раз медленнее, T — не дольше скольких секунд
+const STOP = { kill: 0.05, punch: 0.045, bat: 0.07, boom: 0.1, crash: 0.07, runover: 0.05, k: 0.04 };
+// Отдача: на сколько метров камеру толкает назад выстрел; BOOM — прочь от взрыва рядом
+const RECOIL = { pistol: 0.16, auto: 0.07, shotgun: 0.42, boom: 0.9 };
+const SLOW = { jump: 0.5, jumpT: 2.2, jumpV: 11, dead: 0.35, deadT: 1.3, out: 0.3 };
+const SEE_FOOT = 2.4, SEE_CAR = 3.4; // радиус «окна» к герою за домом, метры: пешком и в машине
 
 export class Game {
   // o: { engine, world, signals, water, people, ui, input, sound, S, saveFn }
@@ -57,11 +67,13 @@ export class Game {
     this.boats = new Boats(scene, this.water); this.boatWays();
     this.peds.carNear = (x, z) => this.traffic.near(x, z, 11) || (!!this.hero.car && this.hero.car.speed > 1.5 && Math.hypot(this.hero.car.x - x, this.hero.car.z - z) < 12);
     this.vehicles.onExplode = c => this.exploded(c); this.vehicles.onSunk = c => this.carSunk(c);
-    // стрелка над героем — видна, когда его закрывает дом
-    { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
-      g.beginPath(); g.moveTo(32, 58); g.lineTo(8, 14); g.lineTo(56, 14); g.closePath(); g.fillStyle = '#62f0e0'; g.fill(); g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = '#14202a'; g.stroke();
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-      this.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, opacity: 0 })); this.mark.scale.setScalar(0.85); this.mark.renderOrder = 20; scene.add(this.mark); }
+    // улица ломается: любая настоящая машина сбивает гидранты, урны, скамейки и крушит ящики (car.js зовёт onKnock)
+    Car.prototype.onKnock = (c, car) => this.carKnock(c, car);
+    this.say = (name, x, z, k = 1) => { const v = this.vol(x, z, 45); if (v > 0.03) this.sound.play(name, k * v, this.pan(x, z)); };
+    this.stopT = 0; this.slowT = 0; this.slowK = 1; this.warpK = 1; this.shopGlass = {};
+    this.camK = { x: 0, z: 0 }; // отдача: камеру толкает назад от выстрела и прочь от взрыва, потом она возвращается
+    // «окно» к герою: дом между камерой и героем в круге вокруг него не рисуется (gfx.js, seePatch); seeK — насколько окно открыто
+    this.seeK = 0; U.uSeeD.value.set(CF.x, CF.z, Math.tan(CAM.pitch), 0); U.uSeeC.value = Math.cos(CAM.pitch);
     // маяк цели задания: круг на земле и столб света
     { const cv = document.createElement('canvas'); cv.width = 32; cv.height = 128; const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,0.75)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 128);
       const hg = g.createLinearGradient(0, 0, 32, 0); hg.addColorStop(0, 'rgba(0,0,0,1)'); hg.addColorStop(0.5, 'rgba(0,0,0,0)'); hg.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = hg; g.fillRect(0, 0, 32, 128);
@@ -83,6 +95,75 @@ export class Game {
   }
   fade(sec) { this.ui.fade(true); this.fadeT = sec; }
   setClock(min, rain) { this.S.time = min; if (rain && this.weather.on) this.weather.storm(200); }
+  // сбиваемые предметы и ящики: sprops — копии моделей мелочей улиц (main.js создаёт их после игры)
+  initWreck(sprops) {
+    const scene = this.engine.scene, avoid = [];
+    for (const p of PLACES) avoid.push([p.x, p.z, 7]);
+    for (const s of this.vehicles.spots) avoid.push([s.x, s.z, 5.5]);
+    for (const it of this.pickups.list) avoid.push([it.x, it.z, 2.5]);
+    this.knock = new Knock(scene, sprops); this.crates = new Crates(scene); this.crates.build(avoid);
+  }
+  // ---------- ход времени: остановка кадра и замедление ----------
+  // t — на сколько секунд настоящего времени игра почти замирает (удар «весомее»)
+  hitStop(t) { this.stopT = Math.max(this.stopT, t); }
+  // k — во сколько раз медленнее идёт игра, t — сколько секунд настоящего времени
+  slowMo(k, t) { this.slowK = k; this.slowT = t; }
+  // сколько игрового времени прошло за dt настоящего (зовёт main.js перед шагом игры)
+  warp(dt) {
+    let k = 1;
+    if (this.stopT > 0) { this.stopT -= dt; k = STOP.k; }
+    else if (this.slowT > 0) { this.slowT -= dt; k = this.slowK + (1 - this.slowK) * (1 - Math.min(1, this.slowT / SLOW.out)); } // выход из замедления — плавный
+    this.warpK = k; return dt * k;
+  }
+  // ---------- ломаем улицу ----------
+  // машина задела сбиваемое: гидрант, урну, скамейку, ящик. true — предмет полетел, машина едет дальше (чуть медленнее)
+  carKnock(c, car) {
+    const kn = c.kn, v = Math.hypot(car.vx, car.vz), mine = car === this.hero.car;
+    if (kn.crate) { if (v < 1.5 || !this.crates.smash(kn.crate, car.vx, car.vz, this.fx)) return false; this.smashed(kn.crate, mine); return true; }
+    if (!this.knock) return false;
+    const tag = this.knock.hit(c, car.vx, car.vz); if (!tag) return false;
+    this.knocked(tag, c.x, c.z, v, mine); return true;
+  }
+  knocked(tag, x, z, v, mine) {
+    this.say(KNOCK[tag].snd, x, z, clamp(0.4 + v / 14, 0.4, 1)); if (tag === 'booth') this.fx.glass(x, 1.3, z, 0, 0, 14); if (tag === 'hyd') this.say('gush', x, z, 1);
+    this.fx.dust(x, z, 0.8); if (mine) this.shake = Math.max(this.shake, clamp(v / 40, 0.08, 0.3));
+    this.peds.scare(x, z, 9, 1); this.S.stats.knocks = (this.S.stats.knocks || 0) + 1;
+  }
+  smashed(it, mine) {
+    this.say('wood', it.x, it.z, 0.9); if (it.K.juice != null) this.say('squish', it.x, it.z, 0.8);
+    if (mine) this.shake = Math.max(this.shake, 0.16);
+    this.peds.scare(it.x, it.z, 8, 1); this.S.stats.crates = (this.S.stats.crates || 0) + 1;
+  }
+  // что из низкого (ящик, гидрант) стоит на линии огня ближе, чем best
+  lowHit(ox, oz, dx, dz, best) {
+    let hit = null;
+    for (const o of queryColliders(ox + dx * best / 2, oz + dz * best / 2, best / 2 + 2, _cq)) {
+      if (!o.kn || o.dead || o.t !== 1 || !(o.kn.crate || o.kn.tag === 'hyd')) continue;
+      const t = rayCircle(ox, oz, dx, dz, o.x, o.z, o.r); if (t >= 0 && t < best) { best = t; hit = o; }
+    }
+    return hit ? { o: hit, t: best } : null;
+  }
+  // пуля попала в ящик или гидрант
+  propShot(o, hx, hz, dx, dz) {
+    const kn = o.kn;
+    if (kn.crate) { if (this.crates.smash(kn.crate, dx * 5, dz * 5, this.fx)) this.smashed(kn.crate, false); return; }
+    this.fx.impact(hx, 0.7, hz, -dx, -dz, true); if (this.R() < 0.5) this.say('ping', hx, hz, 0.6);
+    if (this.knock && this.knock.burst(o)) this.say('gush', o.x, o.z, 1);
+  }
+  // пуля попала в стену: пыль, крошка, след; у дверей магазина первым делом бьётся витрина
+  wallShot(x, y, z, dx, dz) {
+    this.fx.wallHit(x, y, z, -dx, -dz);
+    for (const p of PLACES) {
+      if (p.kind !== 'rob' || Math.abs(p.x - x) > 5.5 || Math.abs(p.z - z) > 5.5 || this.time - (this.shopGlass[p.id] || -1e9) < 70) continue;
+      this.shopGlass[p.id] = this.time; this.fx.glass(x - dx * 0.2, y, z - dz * 0.2, -dx, -dz, 16); this.say('glass', x, z, 1); this.say('alarm', x, z, 0.8); break;
+    }
+  }
+  // стёкла машины бьются от пули, сильного удара и взрыва: летят осколки, в окнах остаются тёмные проёмы (models.js: uSig.w).
+  // c — настоящая машина или машина потока; k — насколько (0,5 — трещины и часть стёкол, 1 — все)
+  breakGlass(c, x, z, dx, dz, k = 0.5) {
+    const sig = c.sigU ? c.sigU.uSig.value : c.sig; if (!sig || sig.w >= 1) return false;
+    sig.w = Math.min(1, sig.w + k); this.fx.glass(x, 1.15, z, dx, dz, 6 + 6 * k); this.say('glass', x, z, 0.85); return true;
+  }
   pan(x, z) { return clamp(((x - this.cam.x) * CR.x + (z - this.cam.z) * CR.z) / 28, -1, 1); }
   vol(x, z, r = 60) { return clamp(1 - Math.hypot(x - this.cam.x, z - this.cam.z) / r, 0, 1); }
   // ---------- стоянки ----------
@@ -157,7 +238,8 @@ export class Game {
     if (this.missions.cur) { this.missions.cur = null; this.ui.timer(null); } this.ui.objective(null); this.missions.placeJob();
     for (const it of [...this.pickups.list]) if (!it.respawn && it.kind !== 'flam') this.pickups.remove(it);
     for (const it of this.pickups.list) if (it.kind === 'flam' && this.S.flam[it.id]) this.pickups.remove(it);
-    this.myCar = null; this.mug = null; this.deadT = 0; this.route = null;
+    this.myCar = null; this.mug = null; this.deadT = 0; this.route = null; this.stopT = 0; this.slowT = 0; this.shopGlass = {};
+    if (this.knock) { this.knock.reset(); this.crates.reset(); } this.fx.chunks.clear();
     this.spawnHero(true);
   }
   // ---------- розыск ----------
@@ -169,12 +251,12 @@ export class Game {
   copFire(ag, gun) {
     const h = this.hero, p = ag.p, d = Math.hypot(h.x - p.x, h.z - p.z), smg = gun === 'smg';
     this.sound.play(smg ? 'smg' : 'shot', 0.75 * this.vol(p.x, p.z, 70), this.pan(p.x, p.z));
-    const mx = p.x + Math.sin(p.a) * 0.6, mz = p.z + Math.cos(p.a) * 0.6, my = p.y + 1.25; this.fx.flash(mx, my, mz, 0.8);
+    const mx = p.x + Math.sin(p.a) * 0.6, mz = p.z + Math.cos(p.a) * 0.6, my = p.y + 1.25; this.fx.muzzle(mx, my, mz, Math.sin(p.a), Math.cos(p.a), 0.8, this.night);
     let chance = clamp(0.62 - d * 0.018, 0.14, 0.6); if (h.mode === 'car') chance = 0.75; else if (h.speed > 3.5) chance *= 0.55;
     const hit = this.R() < chance, ox = hit ? 0 : (this.R() - 0.5) * 2.6, oz = hit ? 0 : (this.R() - 0.5) * 2.6;
     this.fx.tracer(mx, my, mz, h.x + ox, 1.0, h.z + oz, [1, 0.8, 0.55]);
-    if (!hit) { this.fx.impact(h.x + ox, 0.2, h.z + oz, 0, 0, true); return; }
-    if (h.mode === 'car') { h.car.hurt(smg ? 5 : 8); this.fx.impact(h.car.x, 0.9, h.car.z, p.x - h.x, p.z - h.z, true); this.sound.play('ping', 0.7); if (this.R() < 0.22) this.hurtHero(smg ? 3 : 5, p.x, p.z); }
+    if (!hit) { this.fx.impact(h.x + ox, 0.2, h.z + oz, 0, 0, true); if (this.R() < 0.3) this.say('ping', h.x + ox, h.z + oz, 0.5); return; }
+    if (h.mode === 'car') { h.car.hurt(smg ? 5 : 8); this.fx.impact(h.car.x, 0.9, h.car.z, p.x - h.x, p.z - h.z, true); this.sound.play('ping', 0.7); { const l = d || 1; this.breakGlass(h.car, h.car.x, h.car.z, (h.x - p.x) / l, (h.z - p.z) / l); } if (this.R() < 0.22) this.hurtHero(smg ? 3 : 5, p.x, p.z); }
     else this.hurtHero(smg ? 6 : 10, p.x, p.z);
   }
   hurtHero(d, fx, fz) {
@@ -258,7 +340,18 @@ export class Game {
     const car = this.vehicles.adopt(c, this.traffic); car.hurt(1e5); return car;
   }
   exploded(c) {
-    const h = this.hero, R = 7.5; this.fx.boom(c.x, c.z, 1); this.sound.play('explode', 0.35 + 0.65 * this.vol(c.x, c.z, 120), this.pan(c.x, c.z)); this.shake = Math.max(this.shake, 1.2 * this.vol(c.x, c.z, 45));
+    const h = this.hero, R = 7.5; this.fx.boom(c.x, c.z, 1); if (this.vol(c.x, c.z, 60) > 0) this.hitStop(STOP.boom);
+    { const dx = this.cam.x - c.x, dz = this.cam.z - c.z, d = Math.hypot(dx, dz) || 1, k = RECOIL.boom * this.vol(c.x, c.z, 40); this.camK.x += dx / d * k; this.camK.z += dz / d * k; }
+    { const sig = c.sigU ? c.sigU.uSig.value : null; if (sig) sig.w = 1; }
+    // взрыв сносит всё сбиваемое вокруг и бьёт стёкла соседних машин
+    for (const o of queryColliders(c.x, c.z, R + 2, _cq)) {
+      if (!o.kn || o.dead || o.t !== 1) continue; const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1; if (d > R + 1) continue;
+      const v = 3 + 9 * (1 - d / (R + 2));
+      if (o.kn.crate) { if (this.crates.smash(o.kn.crate, dx / d * v, dz / d * v, this.fx)) this.smashed(o.kn.crate, false); }
+      else if (this.knock) { const tag = this.knock.hit(o, dx / d * v, dz / d * v, true); if (tag) this.knocked(tag, o.x, o.z, v, false); }
+    }
+    for (const o of this.vehicles.list) if (o !== c && Math.hypot(o.x - c.x, o.z - c.z) < R + 3) this.breakGlass(o, o.x, o.z, (o.x - c.x) / R, (o.z - c.z) / R, 1);
+    for (const o of this.traffic.cars) if (Math.hypot(o.x - c.x, o.z - c.z) < R + 3) this.breakGlass(o, o.x, o.z, (o.x - c.x) / R, (o.z - c.z) / R, 1); this.sound.play('explode', 0.35 + 0.65 * this.vol(c.x, c.z, 120), this.pan(c.x, c.z)); this.shake = Math.max(this.shake, 1.2 * this.vol(c.x, c.z, 45));
     this.peds.scare(c.x, c.z, 42, 2); this.police.crime('boom', c.x, c.z);
     for (const w of this.peds.walkers) { if (w.st === 'down' || w.held) continue; const d = Math.hypot(w.p.x - c.x, w.p.z - c.z); if (d < R) this.peds.hurt(w, 120 * (1 - d / R), c.x, c.z, 'boom'); }
     for (const ag of [...this.police.cops]) { const d = Math.hypot(ag.p.x - c.x, ag.p.z - c.z); if (d < R && this.police.hurt(ag, 110 * (1 - d / R), c.x, c.z)) this.copDown(ag); }
@@ -292,13 +385,15 @@ export class Game {
     for (const ag of this.police.cops) { if (ag.st === 'down') continue; const t = rayCircle(ox, oz, dx, dz, ag.p.x, ag.p.z, 0.45); if (t >= 0 && t < best) { best = t; kind = 'cop'; ref = ag; } }
     for (const c of this.traffic.cars) { if (Math.abs(c.x - ox) > R + 4 || Math.abs(c.z - oz) > R + 4) continue; const t = rayCar(ox, oz, dx, dz, c); if (t >= 0 && t < best) { best = t; kind = 'tcar'; ref = c; } }
     for (const c of this.vehicles.list) { if (c === own || Math.abs(c.x - ox) > R + 4 || Math.abs(c.z - oz) > R + 4) continue; const t = rayCar(ox, oz, dx, dz, c); if (t >= 0 && t < best) { best = t; kind = 'car'; ref = c; } }
-    const hx = ox + dx * best, hz = oz + dz * best;
-    this.fx.tracer(ox, oy, oz, hx, kind === 'wall' || !kind ? oy : 1.0, hz);
-    if (kind === 'ped') { this.peds.hurt(ref, W.dmg, h.x, h.z, 'shot'); this.fx.bonk(hx, 1.2, hz); }
-    else if (kind === 'cop') { if (this.police.hurt(ref, W.dmg, h.x, h.z)) this.copDown(ref); else this.police.crime('hitcop', hx, hz, true); this.fx.bonk(hx, 1.2, hz); }
-    else if (kind === 'tcar') { ref.hp -= W.dmg * 0.55; this.fx.impact(hx, 0.9, hz, -dx, -dz, true); if (ref.cop) this.police.crime('copcar', hx, hz, true); else ref.panic = Math.max(ref.panic, 7); if (ref.hp <= 0) this.wreck(ref); if (this.R() < 0.4) this.sound.play('ping', 0.6 * this.vol(hx, hz), this.pan(hx, hz)); }
-    else if (kind === 'car') { ref.hurt(W.dmg * 0.55); ref.awake = Math.max(ref.awake, 0.3); this.fx.impact(hx, 0.9, hz, -dx, -dz, true); if (this.R() < 0.4) this.sound.play('ping', 0.6 * this.vol(hx, hz), this.pan(hx, hz)); }
-    else if (kind === 'wall') this.fx.impact(hx, oy, hz, -dx, -dz, true);
+    { const lo = this.lowHit(ox, oz, dx, dz, best); if (lo) { best = lo.t; kind = 'prop'; ref = lo.o; } } // ящик или гидрант на линии огня
+    const hx = ox + dx * best, hz = oz + dz * best, wy = kind === 'wall' ? Math.max(0.35, oy + (this.R() - 0.5) * 0.7) : oy;
+    this.fx.tracer(ox, oy, oz, hx, kind === 'wall' ? wy : kind === 'prop' ? 0.7 : !kind ? oy : 1.0, hz);
+    if (kind === 'ped') { if (this.peds.hurt(ref, W.dmg, h.x, h.z, 'shot')) this.hitStop(STOP.kill); this.fx.bonk(hx, 1.2, hz); }
+    else if (kind === 'cop') { if (this.police.hurt(ref, W.dmg, h.x, h.z)) { this.copDown(ref); this.hitStop(STOP.kill); } else this.police.crime('hitcop', hx, hz, true); this.fx.bonk(hx, 1.2, hz); }
+    else if (kind === 'tcar') { ref.hp -= W.dmg * 0.55; this.fx.impact(hx, 0.9, hz, -dx, -dz, true); this.breakGlass(ref, hx, hz, dx, dz); if (ref.cop) this.police.crime('copcar', hx, hz, true); else ref.panic = Math.max(ref.panic, 7); if (ref.hp <= 0) this.wreck(ref); if (this.R() < 0.4) this.sound.play('ping', 0.6 * this.vol(hx, hz), this.pan(hx, hz)); }
+    else if (kind === 'car') { ref.hurt(W.dmg * 0.55); ref.awake = Math.max(ref.awake, 0.3); this.fx.impact(hx, 0.9, hz, -dx, -dz, true); this.breakGlass(ref, hx, hz, dx, dz); if (this.R() < 0.4) this.sound.play('ping', 0.6 * this.vol(hx, hz), this.pan(hx, hz)); }
+    else if (kind === 'wall') this.wallShot(hx, wy, hz, dx, dz);
+    else if (kind === 'prop') this.propShot(ref, hx, hz, dx, dz);
   }
   // удар или выстрел героя. dir — куда (единичный вектор)
   attack(dir) {
@@ -310,11 +405,13 @@ export class Game {
       const t = this.pickTarget(h.x, h.z, dir.x, dir.z, W.range + 0.5, 1.15, true);
       if (t) h.a = Math.atan2(t.x - h.x, t.z - h.z);
       if (t && t.d <= W.range + 0.25) {
-        this.sound.play('punch', W.id === 'bat' ? 1 : 0.8); this.fx.bonk(t.x, 1.3, t.z);
+        this.sound.play('punch', W.id === 'bat' ? 1 : 0.8); this.fx.bonk(t.x, 1.3, t.z); this.hitStop(W.id === 'bat' ? STOP.bat : STOP.punch); this.shake = Math.max(this.shake, W.id === 'bat' ? 0.16 : 0.08);
         if (t.kind === 'ped') { this.peds.hurt(t.ref, W.dmg, h.x, h.z, 'punch'); this.police.crime('punch', t.x, t.z); this.peds.scare(h.x, h.z, 9, 1); }
         else if (this.police.hurt(t.ref, W.dmg, h.x, h.z)) this.copDown(t.ref); else this.police.crime('hitcop', t.x, t.z, true);
       } else {
         this.sound.play('swing', 0.9);
+        // по ящику: в щепки
+        { const it = this.crates && this.crates.near(h.x + dir.x * 0.9, h.z + dir.z * 0.9, 0.3); if (it && this.crates.smash(it, dir.x * 4, dir.z * 4, this.fx)) { this.smashed(it, false); this.hitStop(STOP.punch); return; } }
         // по машине: вмятины от биты, водитель пугается
         for (const c of this.vehicles.list) if (c !== h.car && this.distCar(c, h.x + dir.x * 0.9, h.z + dir.z * 0.9) < 0.5) { c.hurt(W.dmg * 0.35); this.sound.play('thud', 0.8); break; }
         for (const c of this.traffic.cars) if (Math.abs(c.x - h.x) < 6 && Math.abs(c.z - h.z) < 6 && this.distCar(c, h.x + dir.x * 0.9, h.z + dir.z * 0.9) < 0.5) { c.hp -= W.dmg * 0.35; if (!c.cop) c.panic = 6; this.sound.play('thud', 0.8); if (c.hp <= 0) this.wreck(c); break; }
@@ -327,8 +424,9 @@ export class Game {
     let ox, oy, oz;
     if (inCar) { ox = h.car.x + dir.x * 0.4; oz = h.car.z + dir.z * 0.4; oy = 1.15; }
     else { h.a = Math.atan2(dir.x, dir.z); h.sync(); h.muzzle(_mz); ox = _mz.x; oy = _mz.y; oz = _mz.z; }
-    this.fx.flash(ox + dir.x * 0.25, oy, oz + dir.z * 0.25, W.pellets ? 1.5 : 1);
-    this.sound.play(W.snd, 1, 0); this.shake = Math.max(this.shake, W.pellets ? 0.3 : 0.1);
+    this.fx.muzzle(ox + dir.x * 0.25, oy, oz + dir.z * 0.25, dir.x, dir.z, W.pellets ? 1.5 : 1, this.night); this.fx.casing(ox, oy, oz, dir.x, dir.z, !!W.pellets);
+    this.sound.play(W.snd, 1, 0); this.shake = Math.max(this.shake, W.pellets ? 0.34 : W.auto ? 0.1 : 0.14);
+    { const rk = W.pellets ? RECOIL.shotgun : W.auto ? RECOIL.auto : RECOIL.pistol; this.camK.x -= dir.x * rk; this.camK.z -= dir.z * rk; }
     const n = W.pellets || 1, a0 = Math.atan2(dir.x, dir.z);
     for (let i = 0; i < n; i++) { const a = a0 + (this.R() - 0.5) * 2 * W.spread; this.shoot(ox, oy, oz, Math.sin(a), Math.cos(a), W, h.car); }
     this.peds.scare(h.x, h.z, W.noise || 36, 1); this.police.crime('shots', h.x, h.z);
@@ -361,7 +459,7 @@ export class Game {
   // ---------- конец: погиб или задержан ----------
   wasted() {
     const h = this.hero; if (h.down) return; if (h.car) this.leaveCar(true);
-    h.drop(); this.deadT = 0; this.deadKind = 'wasted'; this.S.stats.wasted++; this.sound.play('wasted'); this.sound.siren(0); this.missions.event('wasted'); if (this.places.rob) this.places.endRob(false);
+    h.drop(); this.deadT = 0; this.deadKind = 'wasted'; this.slowMo(SLOW.dead, SLOW.deadT); this.S.stats.wasted++; this.sound.play('wasted'); this.sound.siren(0); this.missions.event('wasted'); if (this.places.rob) this.places.endRob(false);
     this.ui.dead('wasted', 'Клиника «Санта-Роза» поставит вас на ноги');
   }
   busted() {
@@ -390,6 +488,7 @@ export class Game {
     this.peds.update(dt, { hero: h, cars: [] }); this.peds.events.length = 0; this.people.update(dt);
     const port = this.engine.height > this.engine.width, tx = h.x + (port ? CF.x * -6 : CR.x * -8 + CF.x * 1.5), tz = h.z + (port ? CF.z * -6 : CR.z * -8 + CF.z * 1.5), k = 1 - Math.exp(-dt * 3);
     this.cam.x += (tx - this.cam.x) * k; this.cam.z += (tz - this.cam.z) * k; this.zoom += (1.02 - this.zoom) * k; this.shake = 0;
+    this.seeK = 0; U.uSeeD.value.w = 0; // в меню «окно» к герою закрыто
   }
   // ---------- шаг игры ----------
   step(dt) {
@@ -414,12 +513,13 @@ export class Game {
         if (!car.fly && (this.landT = (this.landT || 0) - dt) <= 0) { this.landT = 0.4; if (surfaceR(car.x, car.z) !== 'water') { this.lastLand.x = car.x; this.lastLand.z = car.z; } }
         if (car.impact > 2.2) {
           const k = clamp(car.impact / 9, 0.15, 1); snd.play('crash', k); this.shake = Math.max(this.shake, k * 0.5); if (car.hit) this.dfx.sparks(car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, k, 0);
+          if (car.impact > 7) { this.hitStop(STOP.crash); if (car.hit) this.breakGlass(car, car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, car.impact > 11 ? 1 : 0.5); }
           if (car.impact > 5) { car.hurt((car.impact - 5) * 3.2); if (car.impact > 12) this.hurtHero((car.impact - 12) * 2.2, car.x, car.z); }
         }
         for (const e of car.events) {
           if (e.t === 'curb') snd.play('curb', clamp(e.v / 10, 0.3, 1));
-          else if (e.t === 'takeoff') this.jump = { ramp: e.ramp, v: e.v };
-          else if (e.t === 'land') { snd.stunt('land', clamp(e.v / 8, 0.3, 1)); this.shake = Math.max(this.shake, clamp(e.v / 14, 0.15, 0.45)); this.landed(car, e); }
+          else if (e.t === 'takeoff') { this.jump = { ramp: e.ramp, v: e.v }; if (e.v > SLOW.jumpV) this.slowMo(SLOW.jump, SLOW.jumpT); } // в полёте время течёт медленнее
+          else if (e.t === 'land') { snd.stunt('land', clamp(e.v / 8, 0.3, 1)); this.shake = Math.max(this.shake, clamp(e.v / 14, 0.15, 0.45)); this.slowT = Math.min(this.slowT, SLOW.out); this.fx.dust(car.x, car.z, 1.4); this.landed(car, e); }
           else if (e.t === 'burn') { ui.toast('Машина горит — выходите!', 2.6, 'bad'); snd.play('fire', 1); }
         }
         car.events.length = 0;
@@ -470,12 +570,23 @@ export class Game {
     if ((this.saveT += dt) > 20) { this.saveT = 0; if (!this.police.stars && !this.missions.cur && !h.down) this.save(); }
     this.people.update(dt);
     // --- камера
-    let tx = h.x, tz = h.z, zm = S.set.zoom * FOOT_ZOOM;
+    let tx = h.x, tz = h.z, zm = S.set.zoom * FOOT_ZOOM, zk = 2.4;
+    if (h.mode !== 'car') { // пешком: чем спокойнее, тем ближе
+      const F = FOOT_CAM; zk = 1.7;
+      zm = S.set.zoom * (h.down ? F.down : (h.speed > 3.6 ? F.run : h.speed > 0.4 ? F.walk : F.idle) - (h.armed ? F.armed : 0) - Math.min(F.starMax, this.police.stars * F.star));
+      if (!h.down && !this.mouseMode) { // без мыши камера заглядывает вперёд: по прицелу, а на бегу — по ходу
+        if (h.armed && h.aimHold > 0) { tx += this.aim.x * 2.4; tz += this.aim.z * 2.4; }
+        else if (h.speed > 3.6) { tx += h.vx * 0.28; tz += h.vz * 0.28; }
+      }
+    }
     if (h.mode === 'car') { const c = h.car, sf = clamp(c.speed / 20, 0, 1), fx = Math.sin(c.a), fz = Math.cos(c.a), ld = clamp(c.vf * 0.55, -2.5, 11); tx = c.x + fx * ld; tz = c.z + fz * ld; zm = S.set.zoom * 0.96 / (1 + 0.42 * sf); }
-    else if (this.aimPt && h.armed && this.mouseMode && !h.down) { tx += clamp((this.aimPt.x - h.x) * 0.2, -4, 4); tz += clamp((this.aimPt.z - h.z) * 0.2, -4, 4); }
+    else if (this.aimPt && h.armed && this.mouseMode && !h.down) { tx += clamp((this.aimPt.x - h.x) * 0.26, -5, 5); tz += clamp((this.aimPt.z - h.z) * 0.26, -5, 5); }
     if (this.camAt) { tx = this.camAt.x; tz = this.camAt.z; if (this.camAt.zoom) zm = this.camAt.zoom; }
-    const k = 1 - Math.exp(-dt * 4.4); this.cam.x += (tx - this.cam.x) * k; this.cam.z += (tz - this.cam.z) * k; this.zoom += (zm - this.zoom) * (1 - Math.exp(-dt * 2.4));
+    const k = 1 - Math.exp(-dt * 4.4); this.cam.x += (tx - this.cam.x) * k; this.cam.z += (tz - this.cam.z) * k; this.zoom += (zm - this.zoom) * (1 - Math.exp(-dt * zk));
     this.shake = Math.max(this.shake, this.fx.shake) * Math.exp(-dt * 7);
+    { const f = Math.exp(-dt * 12); this.camK.x *= f; this.camK.z *= f; }
+    // --- сбитое и разбитое: летит, лежит, возвращается на место
+    if (this.knock) { if (!this.knock.ready) this.knock.link(); this.knock.update(dt, h.x, h.z, this.fx, this.say, V.list); this.crates.update(dt, h.x, h.z, T.cars, this.fx, it => this.smashed(it, false)); }
   }
   // куда целится герой: мышь — точка под курсором (с подводкой к цели рядом с линией); иначе — ближайшая цель перед ним
   aimDir(active) {
@@ -518,7 +629,7 @@ export class Game {
     const snd = this.sound, h = this.hero;
     if (e.t === 'scream') { if (this.time - this.sayT > 0.3) { this.sayT = this.time; const k = this.vol(e.x, e.z, 45); if (k > 0.05) snd.play('scream', e.fem ? 1 : 0, this.pan(e.x, e.z)); } }
     else if (e.t === 'dead') { this.S.stats.kills++; this.police.crime(e.cop ? 'killcop' : 'kill', e.x, e.z, !!e.cop); if (e.cash > 0) this.pickups.add('cash', e.x, e.z, { val: e.cash, life: 50 }); else if (e.cop) this.pickups.add('pistol', e.x, e.z, { val: 12, life: 45 }); this.peds.scare(e.x, e.z, 16, 2); }
-    else if (e.t === 'runover') { snd.play('thud', clamp(e.v / 12, 0.4, 1), this.pan(e.x, e.z)); this.fx.bonk(e.x, 1.1, e.z); if (!e.killed) this.police.crime('runover', e.x, e.z); this.shake = Math.max(this.shake, 0.2); }
+    else if (e.t === 'runover') { snd.play('thud', clamp(e.v / 12, 0.4, 1), this.pan(e.x, e.z)); this.fx.bonk(e.x, 1.1, e.z); if (e.v > 6 && h.mode === 'car') this.hitStop(STOP.runover); if (!e.killed) this.police.crime('runover', e.x, e.z); this.shake = Math.max(this.shake, 0.2); }
     else if (e.t === 'scare') this.police.crime('scare', e.w.p.x, e.w.p.z);
     else if (e.t === 'mug') { this.pickups.add('cash', e.x, e.z, { val: e.cash, life: 40 }); this.police.crime('mug', e.x, e.z); this.S.stats.mugs = (this.S.stats.mugs || 0) + 1; }
     else if (e.t === 'punch') { if (Math.hypot(e.w.p.x - h.x, e.w.p.z - h.z) < 1.9 && h.mode === 'foot') { this.hurtHero(e.dmg, e.w.p.x, e.w.p.z); snd.play('punch', 0.8); } }
@@ -563,8 +674,11 @@ export class Game {
     ui.root.classList.toggle('canuse', !!(this.places.near || this.mugCand)); ui.root.classList.toggle('canenter', !!this.carCand || h.mode === 'car');
     // район
     if ((this.zoneT -= dt) <= 0) { this.zoneT = 0.6; const z = districtAt(h.x, h.z); if (z !== this.zoneName) { this.zoneName = z; ui.zone(z); } ui.place(z); }
-    // метка над героем
-    { const m = this.mark, want = h.mode === 'foot' && this.occluded(h.x, h.z) ? 0.95 : 0; m.material.opacity += (want - m.material.opacity) * Math.min(1, dt * 8); m.visible = m.material.opacity > 0.02; m.position.set(h.x, h.p.y + 2.45 + Math.sin(this.time * 4) * 0.08, h.z); }
+    // окно к герою: открывается, когда его (или его машину) закрыл дом, и закрывается чуть медленнее
+    { const car = h.mode === 'car' ? h.car : null, occ = this.occluded(h.x, h.z);
+      this.seeK += ((occ ? 1 : 0) - this.seeK) * Math.min(1, dt * (occ ? 9 : 5)); if (this.seeK < 0.004 && !occ) this.seeK = 0;
+      const k = this.seeK * this.seeK * (3 - 2 * this.seeK);
+      U.uSeeP.value.set(h.x, car ? (car.el || 0) + (car.air || 0) : h.p.y, h.z); U.uSeeD.value.w = k * (car ? Math.max(SEE_CAR, (car.len || 4.4) * 0.62) : SEE_FOOT); }
     // маяк цели
     { const t = this.target, B = this.beacon; B.visible = !!t && !t.job; if (B.visible) { B.position.set(t.x, groundY(t.x, t.z) + 0.06, t.z); const k = (0.55 + 0.25 * Math.sin(this.time * 3)) * (0.6 + (U.uHdr.value - 1) * 0.08); B.userData.beam.material.opacity = k * 0.8; B.userData.ring.material.opacity = k; } }
     if (mini && (this.miniT = (this.miniT || 0) - dt) <= 0) { this.miniT = 0.07; mini.draw(h, this.blips(), this.route ? this.route.pts : null, this.time); }

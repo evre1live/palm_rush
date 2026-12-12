@@ -100,7 +100,7 @@ async function boot() {
   game = new Game({ engine, world, signals, water, people, ui, input, sound, S, saveFn: save });
   if (Q.get('night') != null && Q.get('night') !== '') game.forceNight = clamp(+Q.get('night') || 0, 0, 1);
   if (Q.get('rain') != null && Q.get('rain') !== '') game.weather.force = clamp(+Q.get('rain') || 0, 0, 1);
-  const sprops = new StreetProps(engine.scene);
+  const sprops = new StreetProps(engine.scene); game.initWreck(sprops);
   mini = new Minimap(ui.el('minimap')); mini.resize(Math.round((ui.touch ? 150 : 176) * ui.hs));
   ui.loading(0.95, 'Рисуем карту…'); await frame();
   mini.bake();
@@ -116,6 +116,7 @@ async function boot() {
   function applyQuality() {
     let q = S.set.quality; if (q === 'auto') q = G.autoQ || (coarse ? 'mid' : 'high');
     people.folkOk = q !== 'min'; people.folkShadow = q !== 'low';
+    game.fx.q = q === 'min' ? 0.4 : q === 'low' ? 0.65 : 1; // на слабых устройствах обломков и осколков меньше
     if (engine.quality !== q) { engine.setQuality(q); if (G.nightInit) { world.setNight(engine.night); Car.prototype.setNight(engine.night); signals.setNight(engine.night); } }
   }
   applyQuality();
@@ -152,7 +153,8 @@ async function boot() {
     if (G.hold) return; // для проверок: кадры не рисуются, игру ведёт sim()
     const st = G.state, live = st === 'play' || st === 'dead', h = game.hero, car = h.car;
     ui.tick(dt);
-    if (live) { const n = G.steps || 1; for (let i = 0; i < n; i++) game.step(dt); } else if (st === 'menu') game.idle(dt);
+    const gdt = live ? game.warp(dt) : dt; // остановка кадра на ударе и замедление на трюке: игра идёт медленнее настоящего времени
+    if (live) { const n = G.steps || 1; for (let i = 0; i < n; i++) game.step(gdt); } else if (st === 'menu') game.idle(dt);
     U.uTime.value = game.time;
     const ng = game.night, wx = game.weather, at = game.atmos;
     // звук: мотор, море, дождь
@@ -174,11 +176,11 @@ async function boot() {
       F.mistCol.setRGB(0.82 + (0.1 - 0.82) * n, 0.74 + (0.09 - 0.74) * n, 0.75 + (0.15 - 0.75) * n); F.rayCol.setRGB(0.98, 0.5, 0.36).multiplyScalar(0.34 * (1 - 0.6 * n)); }
     // камера
     const shx = game.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * game.shake * 0.5 : 0;
-    engine.look(game.cam.x + shx, game.cam.z + shx * 0.6, game.zoom, 0);
+    engine.look(game.cam.x + shx + game.camK.x, game.cam.z + shx * 0.6 + game.camK.z, game.zoom, 0);
     sprops.update(game.cam.x, game.cam.z, SPR.iso / game.zoom + SPR.isoPad);
     const play = st === 'play' || st === 'dead';
-    game.dfx.update(play ? dt : 0, car, engine, ng, play && !!car, wx.wet);
-    game.fx.update(play ? dt : 0, engine, ng);
+    game.dfx.update(play ? gdt : 0, car, engine, ng, play && !!car, wx.wet);
+    game.fx.update(play ? gdt : 0, engine, ng);
     game.routeFx.update(st === 'pause' ? 0 : dt, play ? game.route : null, play && !!game.route, game.time);
     if (st !== 'pause') spinSites(world, dt, game.cam.x, game.cam.z);
     if (st === 'play' || st === 'dead' || st === 'story' || st === 'pass' || st === 'shop') game.hud(st === 'play' || st === 'dead' ? dt : 0, st === 'play' || st === 'dead' ? mini : null);

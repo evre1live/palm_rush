@@ -406,6 +406,11 @@ export class Sound {
       case 'empty': this.tone('square', 900, 500, t, 0.03, 0.08); break;
       case 'alarm': this.tone('square', 1244, 1244, t, 0.16, 0.06 * k, out); this.tone('square', 932, 932, t + 0.2, 0.16, 0.06 * k, out); break;
       case 'glass': this.noise(t, 0.08, 0.3 * k, 'highpass', 4500, 0.7, out); for (let i = 0; i < 6; i++) this.tone('sine', 3000 + Math.random() * 3500, 2000, t + 0.03 + Math.random() * 0.3, 0.06, 0.05 * k, out); break;
+      // улица ломается (этап 3) — пока синтез, записи будут на этапе 5
+      case 'wood': this.noise(t, 0.09, 0.42 * k, 'bandpass', 1100, 0.8, out); this.noise(t + 0.03, 0.2, 0.2 * k, 'lowpass', 600, 0.7, out); for (let i = 0; i < 4; i++) this.tone('triangle', 240 + Math.random() * 260, 120, t + 0.02 + Math.random() * 0.16, 0.05, 0.1 * k, out); break;
+      case 'clang': this.noise(t, 0.05, 0.3 * k, 'bandpass', 2400, 2, out); for (const f of [523, 811, 1370]) this.tone('square', f * (0.95 + Math.random() * 0.1), f * 0.97, t, 0.22, 0.045 * k, out); this.tone('sine', 150, 70, t, 0.1, 0.25 * k, out); break;
+      case 'gush': this.noise(t, 0.5, 0.16 * k, 'bandpass', 2600, 0.5, out); this.noise(t, 0.5, 0.1 * k, 'lowpass', 500, 0.7, out); break;
+      case 'squish': this.noise(t, 0.1, 0.25 * k, 'lowpass', 900, 1.2, out); this.tone('sine', 260, 90, t, 0.1, 0.16 * k, out); break;
       case 'radio': this.noise(t, 0.3, 0.07, 'bandpass', 1800, 3); this.tone('square', 1200, 1200, t, 0.05, 0.03); this.tone('square', 900, 900, t + 0.26, 0.05, 0.03); break;
       case 'bag': this.noise(t, 0.1, 0.12, 'bandpass', 1200, 1); this.tone('sine', 1568, 1568, t + 0.04, 0.2, 0.1); break;
       case 'step': this.noise(t, 0.03, 0.05 * k, 'lowpass', 500, 0.7); break;

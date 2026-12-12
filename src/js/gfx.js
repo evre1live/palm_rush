@@ -33,6 +33,45 @@ export function lightPatch(sh) {
   }`);
 }
 
+// «Окно» к герою (PALM RUSH, этап 3). Всё, что стоит между камерой и героем — стены, крыши, кроны, вывески, — в круге вокруг него
+// не рисуется: героя за домом видно, как в срезе. Точка мешает, если она ближе к камере, чем герой, и луч взгляда через неё проходит
+// рядом с героем. uSeeP — ноги героя; uSeeD = (взгляд по земле x, z; тангенс наклона камеры; радиус круга в метрах, 0 — окно закрыто);
+// uSeeC — косинус наклона камеры: высота на экране сжата, а круг должен быть круглым. Нижние 45 см остаются — срез стоит на «цоколе».
+U.uSeeP = { value: new THREE.Vector3() }; U.uSeeD = { value: new THREE.Vector4(0, -1, 1.19, 0) }; U.uSeeC = { value: 0.64 };
+export function seePatch(sh) {
+  sh.uniforms.uSeeP = U.uSeeP; sh.uniforms.uSeeD = U.uSeeD; sh.uniforms.uSeeC = U.uSeeC;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vSeeP;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+ { vec4 seW = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+ seW = instanceMatrix * seW;
+#endif
+ vSeeP = (modelMatrix * seW).xyz; }`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform vec3 uSeeP; uniform vec4 uSeeD; uniform float uSeeC; varying vec3 vSeeP;')
+    .replace('void main() {', `void main() {
+  float seEdge = 0.0;
+  if (uSeeD.w > 0.01) {
+    vec3 seR = vSeeP - uSeeP;
+    float seS = -dot(seR.xz, uSeeD.xy);
+    if (seS > 0.55 && seR.y > 0.45) {
+      float seH = seR.y - seS * uSeeD.z - 1.0, seL = seR.x * uSeeD.y - seR.z * uSeeD.x;
+      float seD = length(vec2(seL, seH * uSeeC)) / uSeeD.w;
+      if (seD < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= smoothstep(0.9, 1.0, seD)) discard;
+      seEdge = 1.0 - smoothstep(0.0, 0.14, abs(seD - 1.02) * uSeeD.w); // тёмный ободок по краю среза: видно, что это окно, а не дыра в доме
+    }
+  }`)
+    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 - 0.62 * seEdge;');
+}
+// то же для готового материала без своих вставок (вывески, ореолы): key — метка для кэша программ
+export function seeWrap(m, key) {
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); seePatch(sh); };
+  m.customProgramCacheKey = () => 'see-' + key + (pk && prev ? '-' + pk.call(m) : '');
+  return m;
+}
+
 // затенение углов: земля темнеет у стен и под навесами, стены — у земли и в узких улицах
 function aoPatch(sh) {
   sh.uniforms.uAo = U.uAo; sh.uniforms.uAoB = U.uAoB; sh.uniforms.uAoK = U.uAoK;
@@ -89,9 +128,9 @@ export function makeMain(opts = {}) {
     outgoingLight = mix(outgoingLight, we, wf * 0.85);
   }`);
     sh.uniforms.uEnv = U.uEnv; sh.uniforms.uEnvK = U.uEnvK;
-    aoPatch(sh); lightPatch(sh);
+    aoPatch(sh); lightPatch(sh); seePatch(sh);
   };
-  m.customProgramCacheKey = () => 'main13' + (opts.side || 0) + (opts.transparent ? 't' : '');
+  m.customProgramCacheKey = () => 'main13s' + (opts.side || 0) + (opts.transparent ? 't' : '');
   return m;
 }
 export function makeDepth() {
@@ -104,16 +143,16 @@ export function makeDepth() {
 // wet: 1 — асфальт (в дождь темнеет, блестит, собираются лужи с рябью от капель), 2 — плитка (то же, слабее),
 // 3 — песок, плоские крыши, доски: только темнеют и чуть блестят, луж и зеркала нет
 export function makeTex(map, opts = {}) {
-  const wet = opts.wet || 0; opts = { ...opts }; delete opts.wet;
+  const wet = opts.wet || 0, see = opts.see !== false; opts = { ...opts }; delete opts.wet; delete opts.see; // see — «окно» к герою: плоские крыши и настилы сделаны из тех же материалов, что и земля
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, ...opts });
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));');
     if (!opts.transparent) aoPatch(sh);
     if (wet && !opts.transparent) wetPatch(sh, wet);
-    lightPatch(sh);
+    lightPatch(sh); if (see) seePatch(sh);
   };
-  m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '');
+  m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '') + (see ? 's' : '');
   return m;
 }
 // Ореолы лицом к камере (этап 11.1): у вершин квадрата — середина aC и смещение угла aO (TBatch.glow). В классическом виде квадрат

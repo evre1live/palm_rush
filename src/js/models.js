@@ -2,7 +2,7 @@
 // Если файл не пришёл (нет сети, страница открыта с диска), игра рисует прежние машины из кода.
 import * as THREE from 'three';
 import MAN from '../../assets/models/manifest.json';
-import { U, addKeepA, lightPatch } from './gfx.js';
+import { U, addKeepA, lightPatch, seePatch } from './gfx.js';
 
 export const MODELS = MAN.models;
 export const TAXI_MODEL = {};   // машина игрока → модель
@@ -70,7 +70,7 @@ export function parseMesh(buf) {
 // cut — общие для машины данные о дверях, багажнике и колёсах: кузов рисуется без них, а каждая часть — отдельно
 // (та же сетка, лишние точки отбрасывает шейдер), поэтому двери открываются, а колёса крутятся без резки модели.
 // keep: −1 — кузов; 0, 1 — двери; 2 — багажник; 10…13 — колёса.
-// sig — огни машины: { uSig: (тормоз, левый поворотник, правый, 0), uLamp: (z задних огней, z передних, выше этой высоты огни не в счёт) };
+// sig — огни машины: { uSig: (тормоз, левый поворотник, правый, насколько разбиты стёкла), uLamp: (z задних огней, z передних, выше этой высоты огни не в счёт) };
 // dent — вмятины: { uDentP[4]: (место, радиус), uDentD[4]: смещение } — только у машины игрока
 // paint — перекраска кузова и дисков (paintUniforms): своя у каждой машины игрока, у потока её нет
 // spin — колёса-детали крутятся прямо в шейдере (у машин потока одна сетка на машину): { uWheelC[4]: (центр, 1 — переднее), uSpin: (угол качения, угол руля) }
@@ -208,6 +208,12 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
     if (vWheelK > 0.5) gwh = 1.0;
 #endif
     if (gwh > 0.5) { gGlass = 0.0; gGloss = mix(0.05, 1.0, smoothstep(0.03, 0.12, gmx)); gMetal = 0.7 * smoothstep(0.06, 0.25, gmx); }
+    if (uSig.w > 0.0 && gGlass > 0.5) { // разбитое стекло (этап 3): тёмный проём, по нему — белёсые осколки и трещины; uSig.w — насколько разбито
+      vec3 gq = floor(vLoc * 19.0 + 0.37); float gh = fract(sin(dot(gq, vec3(12.9898, 78.233, 37.719))) * 43758.5453), gh2 = fract(gh * 57.31);
+      float gone = step(gh2, uSig.w * 0.95), shard = step(0.9, gh) * (1.0 - gone * 0.5);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.028, 0.045), vec3(0.66, 0.78, 0.84), shard), max(gone, shard * uSig.w));
+      gGlass *= 1.0 - gone; gGloss *= 1.0 - 0.7 * gone;
+    }
     gGloss *= 1.0 - 0.9 * gDirt;
 #ifdef CAR_DENT
     gGloss *= 1.0 - 0.6 * vDent;
@@ -256,7 +262,7 @@ void RE_Direct_Car( const in IncidentLight directLight, const in vec3 geometryPo
 #endif`);
     lightPatch(sh);
   };
-  m.customProgramCacheKey = () => 'carTex13' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '') + (spin ? 'spin' : '') + (matte ? 'matte' : '');
+  m.customProgramCacheKey = () => 'carTex14' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '') + (spin ? 'spin' : '') + (matte ? 'matte' : '');
   return m;
 }
 // материал здания или предмета из Tripo: цвет из текстуры; в альфа-канале — маска огней (неон, лампочки, окна): вечером светятся.
@@ -269,12 +275,12 @@ export function propMat(map, opts = {}, warm = 0) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uHdr; uniform float uWarm;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0); totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.8, 0.52), uWarm) * gk * (0.25 * (1.0 - uWarm) + 1.15 * uNight) * (1.0 + (uHdr - 1.0) * uNight); }');
-    lightPatch(sh);
+    lightPatch(sh); seePatch(sh);
   };
-  m.customProgramCacheKey = () => 'propTex';
+  m.customProgramCacheKey = () => 'propTexS';
   return m;
 }
-const SIG0 = { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(-9, 9, 1.2) } };
+const SIG0 = { uSig: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector3(-9, 9, 1.2) } };
 // Места в салоне модели: подушки сидений измерены по самой модели (tools/cars.py, seats3d). → [{x, z, cy, k}] — 0 водитель (левый руль),
 // 1 рядом с ним, 2 и 3 — сзади справа и слева, 4 и 5 — третий ряд; cy — высота подушки, k — во сколько раз уменьшить человека,
 // чтобы голова была под потолком (у людей пропорции игрушечные, у машин — настоящие)
@@ -322,7 +328,7 @@ uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn;
   return m;
 }
 // огни одной машины: свои значения у каждой
-export function sigUniforms(meta) { return { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(meta.L0 + 0.75, meta.L1 - 0.75, meta.lampY || 1.18) } }; } // lampY — у машин с высокими фонарями (tools/cars.py)
+export function sigUniforms(meta) { return { uSig: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector3(meta.L0 + 0.75, meta.L1 - 0.75, meta.lampY || 1.18) } }; } // lampY — у машин с высокими фонарями (tools/cars.py)
 // вспышки огней над фонарями: стоп-сигналы (красные, сзади) и поворотники (янтарные, по углам) — чтобы читались сверху и днём
 const GLOW_VS = `attribute float aK; uniform vec4 uSig; uniform float uTime; uniform float uHdr; uniform float uNight; uniform float uBill; uniform float uS; varying vec3 vCol; varying vec2 vUv;
 void main(){ float rear = step(aK, 1.5), left = 1.0 - mod(aK, 2.0), blink = (left > 0.5 ? uSig.y : uSig.z) * step(0.5, fract(uTime * 1.45));

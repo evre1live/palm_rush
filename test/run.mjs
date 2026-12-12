@@ -167,11 +167,72 @@ await run('взрыв и вода', `
 await run('трамплин', `
   fresh(); const V = g.vehicles, R = d.W ? null : null, sp = d.MAP.PORT, ramp = { x: sp.x1 - 8.2 }; void R;
   const rz = sp.z1 - 11.5, car = V.spawn('coupe', 0xff4f9a, sp.x1 - 90, rz, Math.PI / 2, {}); tp(car.x, car.z + 1.7); g.enter();
-  const m0 = S.money; drive(1); let top = 0, flew = false; for (let t = 0; t < 9; t += 0.1) { d.sim(0.1); top = Math.max(top, h.car ? h.car.air || 0 : 0); if (h.car && h.car.fly) flew = true; if (!h.car) break; }
+  const m0 = S.money; drive(1); let top = 0, flew = false, slowAir = 0, airT = 0; for (let t = 0; t < 9; t += 0.1) { d.sim(0.1); top = Math.max(top, h.car ? h.car.air || 0 : 0); if (h.car && h.car.fly) { flew = true; airT += 0.1; slowAir = Math.max(slowAir, g.slowT); } if (!h.car) break; }
   const L = M.landAt(car.x, car.z);
   eq(flew && top > 1, 'купе взлетело с трамплина в порту: высота ' + top.toFixed(1) + ' м, скорость на взлёте до ' + (car.P.vmax * 3.6).toFixed(0) + ' км/ч');
   eq(!!h.car && !!L && L.id === 'dock', 'перелетело канал и встало на восточном причале: x=' + car.x.toFixed(1) + ' (' + (L ? L.id : 'нет земли') + ')');
   eq(S.jumps.port === 1 && S.money === m0 + 500, 'премия за трюк: +$500');
+  eq(slowAir > 1 && g.slowT <= 0.3, 'в полёте время замедляется (в воздухе ' + airT.toFixed(1) + ' с игры), после приземления — снова обычное');
+  g.stopT = 0; g.slowMo(0.4, 1); const w1 = g.warp(0.02); g.slowT = 0; g.hitStop(0.05); const w2 = g.warp(0.02), w3 = g.warp(0.02), w4 = g.warp(0.02), w5 = g.warp(0.02);
+  eq(Math.abs(w1 - 0.008) < 1e-6 && w2 < 0.001 && w3 < 0.001 && w4 < 0.001 && w5 === 0.02, 'замедление: кадр 20 мс идёт как 8 мс; остановка на ударе 50 мс: три кадра почти стоят, четвёртый — обычный');
+`);
+
+await run('улица ломается', `
+  await d.G.all; fresh(); const V = g.vehicles, K = g.knock, CR = g.crates; g.police.off = true; g.god = true; d.sim(0.1);
+  const lane = M.blocks.find(b => b.lane).lane, mk = CR.items.filter(i => Math.abs(i.z - lane.z) < 5 && i.x > lane.x0 && i.x < lane.x1);
+  eq(CR.items.length >= 35 && mk.length >= 8, 'ящиков и грузов ' + CR.items.length + ', из них на рынке ' + mk.length);
+  eq(mk.every(i => Math.abs(i.z - lane.z) - i.K.r > 1.4) && CR.items.every(i => M.surface(i.x, i.z) !== 'water' && i.col && i.col.kn), 'рыночные ящики не стоят на пути прохожих; ни один не в воде; у каждого своё препятствие');
+  const hyd = M.colliders.circles.filter(o => o.tag === 'hyd'), linked = hyd.filter(o => o.kn).length;
+  eq(K.ready && K.linked > 250 && linked === hyd.length, 'сбиваемых предметов улицы ' + K.linked + '; гидрантов ' + hyd.length + ', все привязаны к своим моделям');
+  // гидрант: место с разбегом
+  const runway = o => { for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let ok = true; for (let s = 1.5; s < 15; s += 1.5) { const x = o.x - ax * s, z = o.z - az * s, q = { x, z }; M.pushOut(q, 1.2); if (Math.hypot(q.x - x, q.z - z) > 0.01 || M.surface(x, z) === 'water') { ok = false; break; } } if (ok) return [ax, az]; } return null; };
+  const hy = hyd.find(o => o.kn && runway(o)), [ax, az] = runway(hy);
+  const go = (dist, thr, T) => { const c = V.spawn('sedan', null, hy.x - ax * dist, hy.z - az * dist, Math.atan2(ax, az), {}); tp(c.x + az * 1.6, c.z - ax * 1.6); g.enter(); drive(thr); const n0 = K.count; let t = 0, v = 0; while (K.count === n0 && t < T) { v = Math.max(v, c.speed); d.sim(0.05); t += 0.05; } return [c, v, K.count - n0]; };
+  const [c0, v0, k0] = go(3.2, 0.25, 1.6); eq(k0 === 0 && !hy.dead, 'на малой скорости (' + (v0 * 3.6).toFixed(0) + ' км/ч) гидрант стоит');
+  g.leaveCar(true); V.remove(c0);
+  const [c1, v1, k1] = go(12, 1, 6); const S0 = hy.kn.S, i0 = hy.kn.i;
+  eq(k1 === 1 && hy.dead && S0.gone[i0] === 1 && K.jets.length === 1 && K.fly.length === 1, 'на скорости ' + (v1 * 3.6).toFixed(0) + ' км/ч гидрант сбит: летит прочь, препятствия нет, бьёт фонтан');
+  eq(c1.speed > v1 * 0.8, 'машина почти не теряет ход: ' + (c1.speed * 3.6).toFixed(0) + ' км/ч');
+  drive(0); d.sim(3); eq(K.fly.length === 1 && K.fly[0].rest > 0 && Math.abs(Math.sin(K.fly[0].tilt)) > 0.99, 'сбитый гидрант упал и лежит на боку');
+  const w0 = g.fx.water.i; for (let i = 0; i < 20; i++) { g.step(1 / 30); g.fx.update(1 / 30, d.engine, 0); } eq(g.fx.water.i !== w0, 'фонтан льёт воду');
+  g.leaveCar(true); tp(hy.x + 200, hy.z); K.update(60, h.x, h.z, null, null);
+  const back = M.colliders.circles.find(o => o.tag === 'hyd' && Math.hypot(o.x - hy.x, o.z - hy.z) < 0.01);
+  eq(!!back && back.kn && S0.gone[i0] === 0 && !K.fly.length && !K.jets.length, 'через минуту, когда герой далеко, гидрант снова на месте');
+  // ящики: машина, бита, пуля
+  const it = mk[0], n1 = CR.count, cc = V.spawn('coupe', null, it.x - 9, it.z, Math.PI / 2, {}); tp(cc.x, cc.z + 1.6); g.enter(); drive(1); let tc = 0; while (CR.count === n1 && tc < 5) { d.sim(0.05); tc += 0.05; }
+  eq(CR.count === n1 + 1 && !it.alive && !it.col && cc.speed > 4, 'машина разносит ящик с фруктами и едет дальше (' + (cc.speed * 3.6).toFixed(0) + ' км/ч); обломков в полёте ' + g.fx.chunks.count);
+  g.leaveCar(true); V.remove(cc); drive(0); g.auto = null;
+  const it2 = mk.find(i => i.alive && Math.hypot(i.x - it.x, i.z - it.z) > 6); tp(it2.x - 1.2, it2.z, Math.PI / 2); S.guns.bat = 1; h.cycle(S, 1, 'bat'); d.sim(0.2); h.cool = 0; g.attack({ x: 1, z: 0 });
+  eq(!it2.alive, 'бита разбивает ящик');
+  const it3 = mk.find(i => i.alive && Math.hypot(i.x - it2.x, i.z - it2.z) > 6); tp(it3.x - 4, it3.z, Math.PI / 2); S.guns.pistol = 1; S.ammo.pistol = 20; h.cycle(S, 1, 'pistol'); d.sim(0.2); h.cool = 0; g.attack({ x: 1, z: 0 });
+  eq(!it3.alive, 'пуля разбивает ящик');
+  tp(it.x + 300, it.z); CR.update(80, h.x, h.z, null, null); eq(it.alive && it2.alive && it3.alive && !!it.col, 'разбитые ящики возвращаются, когда героя нет рядом');
+  // взрыв сносит всё вокруг
+  const it4 = mk.find(i => i.alive), nk = CR.count, bc = V.spawn('sedan', null, it4.x + 2.5, it4.z + 1.5, 0, {}); tp(it4.x - 30, it4.z); bc.hurt(1e5); d.sim(4);
+  eq(bc.dead && !it4.alive && CR.count > nk, 'взрыв машины разносит ящики рядом: разбито ' + (CR.count - nk));
+  // стёкла машин
+  const p = place('home'); tp(p.x + 2, p.z + 9, Math.PI / 2); const gc = V.spawn('sedan', null, h.x + 6, h.z, 0, {}); d.sim(0.2); h.cool = 0; g.attack({ x: 1, z: 0 });
+  const w = gc.sigU ? gc.sigU.uSig.value.w : -1; eq(w > 0 && w < 1, 'пуля бьёт стёкла машины: разбито наполовину (' + w + ')'); h.cool = 0; g.attack({ x: 1, z: 0 }); eq(gc.sigU.uSig.value.w === 1, 'вторая — все');
+  gc.fix(); eq(gc.sigU.uSig.value.w === 0, 'после ремонта стёкла целые');
+  const tcar = g.traffic.cars.find(c => c.sig && !c.cop); const sw = tcar.sig.w; g.breakGlass(tcar, tcar.x, tcar.z, 1, 0, 1); eq(sw === 0 && tcar.sig.w === 1, 'у машин потока стёкла тоже бьются');
+  // следы пуль и витрина
+  const m0 = g.fx.marks || 0, rob = d.PLACES.find(q => q.kind === 'rob'); g.wallShot(rob.x, 1.2, rob.z, 0, 1); g.wallShot(rob.x, 1.2, rob.z, 0, 1);
+  eq(g.fx.marks === m0 + 2 && g.shopGlass[rob.id] === g.time, 'выстрел в стену оставляет след; у дверей магазина бьётся витрина (один раз за 70 с)');
+  // обломки живут и тают без ошибок
+  for (let i = 0; i < 400; i++) g.fx.chunks.add(i % 2, { x: h.x, y: 1, z: h.z, vx: 3, vy: 4, vz: -2, life: 1 }); for (let i = 0; i < 420; i++) g.fx.update(1 / 30, d.engine, 0);
+  eq(g.fx.chunks.live === 0, 'обломки отлетали и исчезли (запас — 460 кусков)');
+`);
+
+await run('камера', `
+  fresh(); g.police.off = true; g.god = true; tp(M.BEACH.x0 + 12, 40); d.sim(4); const z0 = g.zoom / S.set.zoom;
+  walk(0, 1, true); d.sim(4); const z1 = g.zoom / S.set.zoom; walk(0, 0); S.guns.pistol = 1; S.ammo.pistol = 20; h.cycle(S, 1, 'pistol'); d.sim(4); const z2 = g.zoom / S.set.zoom;
+  eq(z0 > 1.7 && z1 < z0 - 0.15 && z2 < z0 - 0.05, 'пешком камера ближе, когда герой стоит (' + z0.toFixed(2) + '), и отъезжает на бегу (' + z1.toFixed(2) + ') и с оружием (' + z2.toFixed(2) + ')');
+  // «окно» к герою за домом
+  const r = M.colliders.rects.filter(q => q.tag === 'b' && q.h > 9 && q.x1 - q.x0 > 12 && q.z1 - q.z0 > 12).map(q => { for (let s = 2; s < 9; s += 1) { const x = q.x0 + (q.x1 - q.x0) * 0.4 + d.U.uSeeD.value.x * -0 - 0, z = q.z0 - s; void x; } return q; });
+  let spot = null; for (const q of r) { for (let s = 1.5; s < 8 && !spot; s += 0.75) { const x = (q.x0 + q.x1) / 2, z = q.z0 - s, t = { x, z }; M.pushOut(t, 0.6); if (Math.hypot(t.x - x, t.z - z) < 0.01 && M.surface(x, z) !== 'water' && g.occluded(x, z)) spot = { x, z }; } if (spot) break; }
+  eq(!!spot, 'нашлось место за высоким домом'); tp(spot.x, spot.z); for (let i = 0; i < 20; i++) g.hud(0.05);
+  eq(d.U.uSeeD.value.w > 2.2 && Math.abs(d.U.uSeeP.value.x - h.x) < 0.01, 'герой за домом — дом над ним расступается: круг ' + d.U.uSeeD.value.w.toFixed(1) + ' м');
+  tp(M.BEACH.x0 + 12, 40); for (let i = 0; i < 40; i++) g.hud(0.05); eq(d.U.uSeeD.value.w === 0, 'на открытом месте окно закрыто');
 `);
 
 await run('задания', `

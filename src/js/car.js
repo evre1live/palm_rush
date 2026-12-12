@@ -354,6 +354,7 @@ export class PlayerCar {
       };
       const el = (this.el || 0) + (this.air || 0), hop = (this.air || 0) > 0.9; // над трамплином и в полёте — выше скамеек и столбиков
       for (const c of cols) {
+        if (c.dead) continue; // только что сбитое
         if (c.y1 !== undefined ? (el + 1.4 < c.y0 || el - 0.3 > c.y1) : el > 3) continue; // отбойник эстакады — только наверху, дома и фонари — только внизу
         if (hop && c.tag !== 'b' && c.tag !== 'palm' && c.tag !== 'tree' && c.tag !== 'tower') continue;
         if (c.t === 0) {
@@ -371,7 +372,11 @@ export class PlayerCar {
           if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2); hit(dx / d, dz / d, rr - d, c.tag); }
         } else {
           const dx = cx - c.x, dz = cz - c.z, rr = R + c.r, d2 = dx * dx + dz * dz;
-          if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2); hit(dx / d, dz / d, rr - d, c.tag); }
+          if (d2 < rr * rr && d2 > 1e-8) {
+            // сбиваемое (гидрант, урна, скамейка, ящик — wreck.js): на скорости летит прочь, машина только чуть теряет ход
+            if (c.kn && this.onKnock && this.onKnock(c, this)) { this.vx *= 0.94; this.vz *= 0.94; continue; }
+            const d = Math.sqrt(d2); hit(dx / d, dz / d, rr - d, c.tag);
+          }
         }
       }
       if (dyn) for (const c of dyn) {
