@@ -171,7 +171,7 @@ export function cityPlan(world) {
     SW: site('lm-club', 0, { id: 'club', kind: 'spot', name: 'Клуб «Фламинго»' }, (S) => { roofNeon(world, S, [['flamingo', 5.0, 2.5]], 2, 0.3); roofNeon(world, S, [['club', 1.7, 0]], 2, 0.3, 5.4); }),
     SE: site('hs-pink', 0), NE: tall(3, { signE: 'СЁРФ' }) } };
   P.E11 = { ov: {
-    SE: site('lm-hotel', 1, { id: 'home', kind: 'home', name: 'Отель «Солана»' }, (S) => roofNeon(world, S, [['solana', 2.7, 1.35], ['hotel', 1.35, 0]], 2, 0.3, 6.4)),
+    SE: site('lm-hotel', 1, { id: 'home', kind: 'home', name: 'Отель «Солана»' }, (S) => roofNeon(world, S, [['solana', 2.7, 1.3], ['hotel', 1.2, 0]], 2, 1.05, 7.4)),
     NE: site('hs-white', 1), SW: parkLot({ hero: true, fill: 0.45 }) } };
   // ===== Бич-Айленд: Оушен-драйв (ряды 2–3) =====
   P.E02 = { ov: { SE: tall(3, { sign: 'ОТЕЛЬ «КОРАЛЛ»', round: 3.4, fin: true }), NE: site('hs-mint', 1), SW: parkLot() } };
