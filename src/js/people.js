@@ -57,7 +57,7 @@ export function randomLook(R, o = {}) {
 }
 // Кто кем выглядит. Вид человека (модель из Tripo) выбирается по описанию: форма — полицейский, фартук — продавец,
 // пляж — в купальном, платье и юбка — женщины, брюки — чаще костюм, шорты — парень или турист.
-export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop', rico: 'pd-rico' }; // rico — герой (этап 2): модель по концептам, со своими цветами
+export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop', rico: 'pd-rico', mech: 'pd-mech' }; // rico — герой (этап 2): модель по концептам, со своими цветами
 export function castOf(L) {
   if (L.cast) return L.cast;
   const pick = (L.h * 131.7 + ((L.top >>> 0) & 255) * 0.0137) % 1, fem = L.hairLong || L.legs === 'skirt' || L.legs === 'dress';

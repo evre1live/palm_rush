@@ -116,6 +116,8 @@ export class PlayerCar {
       const body = pr ? part(-1) : new THREE.Mesh(spin ? tm.geo : bodyGeo, carMat(tm.tex, {}, null, -1, sig, dent, paint, spin)); if (pr) body.geometry = bodyGeo; body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN; body.userData.shared = true;
       const xr = this.xr = new THREE.Mesh(tm.geo, M.xrayMat); xr.renderOrder = DYN - 1; xr.userData.shared = true; xr.visible = !!this.xrOn;
       const lg = this.lampG = lampGlow(me.L0, me.L1, me.W, sig, 0.95, me.lampH); lg.visible = this.lights !== false;
+      this.lampP0 = lg.geometry.attributes.position.array.slice(); this.broken = 0; this.bumperOff = [false, false]; // разбитые огни и бампер (этап 4)
+      if (me.paint) { const [h, s, v] = me.paint, f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; this.paintCol = (Math.round(f(5) * 255) << 16) | (Math.round(f(3) * 255) << 8) | Math.round(f(1) * 255); } // заводская краска модели — цвет обломков
       this.bodyG.add(body, xr, lg);
       // пустой кузов (без салона): его изнанка — тёмная; то же у дверей и багажника
       const inner = (geo, keep) => { const mi = new THREE.Mesh(geo, innerMat(cut, keep, dent)); mi.renderOrder = DYN; mi.userData.shared = true; mi.userData.own = true; return mi; };
@@ -445,7 +447,10 @@ export class PlayerCar {
   }
   setNight(n) { if (beamMat) beamMat.color.setScalar(Math.max(0, n * 0.7 - 0.12)); }
   // on — в машине кто-то есть: горят фары и огни; xray — силуэт сквозь дома (у машины героя)
-  setLive(on, xray = false) { this.lights = on; this.xrOn = xray; if (this.beam) this.beam.visible = on; if (this.lampG) this.lampG.visible = on; if (this.xr) this.xr.visible = xray; }
+  // разбитая фара или фонарь (этап 4): k — 0, 1 задние (+X, −X), 2, 3 передние; свечение гаснет, у двух разбитых передних — и свет на дороге
+  breakLamp(k) { const g = this.lampG; if (!g || (this.broken & (1 << k))) return false; this.broken |= 1 << k; const P = g.geometry.attributes.position; for (let v = k * 4; v < k * 4 + 4; v++) P.setXYZ(v, 0, -50, 0); P.needsUpdate = true; if ((this.broken & 12) === 12 && this.beam) this.beam.visible = false; return true; }
+  fixLamps() { const g = this.lampG; this.broken = 0; this.bumperOff = [false, false]; if (g && this.lampP0) { g.geometry.attributes.position.array.set(this.lampP0); g.geometry.attributes.position.needsUpdate = true; } if (this.beam) this.beam.visible = this.lights !== false; }
+  setLive(on, xray = false) { this.lights = on; this.xrOn = xray; if (this.beam) this.beam.visible = on && (this.broken & 12) !== 12; if (this.lampG) this.lampG.visible = on; if (this.xr) this.xr.visible = xray; }
   // точка у двери со стороны side (1 — левая по ходу, −1 — правая)
   seat(i) { return this.seats ? this.seats[i] || null : null; }
   seatObj() { return this.bodyG; }

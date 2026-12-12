@@ -297,7 +297,8 @@ export function carSeats(meta) {
 // пока дверь открыта, стекла в её проёме нет.
 // Тонировка стёкол по моделям (0 — обычное стекло, 1 — глухая тонировка): у новых моделей салон сквозь стекло выглядел неряшливо
 // (этап 12.5: у новых моделей стёкла глухие, оболочки нет — тонировать нечего; таблица ждёт моделей с пустыми проёмами окон)
-export const GLASS_TINT = {};
+// тёмные стёкла: у моделей этапа 4 Tripo нарисовал за стёклами пёстрый салон — стекло почти непрозрачное (0…1)
+export const GLASS_TINT = { 'pr-police': 0.9, 'pr-sport': 0.9, 'pr-rush': 0.75 };
 export function glassMat(cut = null, tint = 0) {
   const m = new THREE.MeshLambertMaterial({ color: tint > 0 ? 0x05141a : 0x0a2a30, transparent: true, depthWrite: false });
   m.defines = {}; if (cut) m.defines.CAR_CUT = '';

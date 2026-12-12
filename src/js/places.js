@@ -38,7 +38,7 @@ export class Places {
     return m;
   }
   // какие машины сегодня берут на экспорт (три вида, меняются раз в игровые сутки)
-  rollExport() { const K = ['sedan', 'hatch', 'van', 'conv', 'coupe', 'taxi', 'wagon', 'suv', 'noche'], R = this.g.R, L = []; while (L.length < 3) { const k = K[R.int(0, K.length - 1)]; if (!L.includes(k)) L.push(k); } this.exportList = L; }
+  rollExport() { const K = ['sedan', 'hatch', 'van', 'conv', 'coupe', 'taxi', 'wagon', 'suv', 'noche', 'rush', 'sport'], R = this.g.R, L = []; while (L.length < 3) { const k = K[R.int(0, K.length - 1)]; if (!L.includes(k)) L.push(k); } this.exportList = L; }
   cooling(p) { const t = this.g.S.robbed[p.id]; return t != null && this.g.S.playT - t < ROB.cool; }
   // что можно сделать здесь и сейчас: { p, text, can } или null
   find(hero) {
@@ -86,7 +86,7 @@ export class Places {
     if (g.S.money < price) { g.ui.toast(`Нужно ${fmt(price)}`, 2, 'bad'); g.sound.play('deny'); return; }
     if (paint && g.police.stars > 0 && g.police.seen && g.police.near < 40) { g.ui.toast('Полиция на хвосте — сначала оторвитесь', 2.4, 'bad'); g.sound.play('deny'); return; }
     if (price) g.pay(-price);
-    car.fix();
+    car.fix(); car.dirt = car.dirtShown = 0; if (car.setDirt) car.setDirt(0); // и помыли (этап 4)
     if (paint) { const cols = PAINTS.filter(q => q.col != null && q.col !== car.paint); const c = cols[g.R.int(0, cols.length - 1)]; car.paint = c.col; car.setLook(c.col, null); car.hot = false; if (g.police.stars) g.police.clear(true); g.ui.toast(`Перекрашено: «${c.name}»${price ? '' : ''}. Полиция вас не узнает`, 3, 'good'); }
     else g.ui.toast('Машина как новая', 2.2, 'good');
     g.sound.play('repair'); g.fade(0.5);

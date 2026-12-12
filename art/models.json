@@ -11,6 +11,20 @@
    "lead": "A single cartoon character, 3D game asset concept, full body, straight front view, standing upright in an A-pose: arms straight, held out to the sides 45 degrees away from the body, open hands, legs straight and slightly apart, feet pointing forward, head straight. Whole figure in frame with margin.",
    "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Chunky simple proportions, slightly oversized head, big simple hands, smooth clean surfaces, soft shading, no outlines",
    "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, nothing in the hands, no bag, no hat, no text"
+  },
+  "car": {
+   "lead": "A single car, 3D game asset concept, three-quarter view from the front left corner, camera a little above the roof looking down, whole car in frame with margin, four wheels on the ground, front wheels straight, all doors closed.",
+   "from": "Redraw the car from the picture alone as a clean 3D game asset concept, keeping its design and colors. Remove the room, the platform under the car and any glowing rings. Three-quarter view from the front left corner, camera a little above the roof, whole car in frame with margin, four wheels on the ground, all doors closed. The car is",
+   "style": "Stylized 3D render, sunny 1980s Miami mood. Realistic full-size car proportions: long, low and wide. Clean smooth surfaces, flat pastel paint, simple bold details, opaque dark teal window glass, chrome bumpers, no outlines",
+   "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, no people, no extra text",
+   "edit": "Draw a different car in exactly the same art style, the same camera angle and the same lighting as this picture:",
+   "editTail": "Solid royal blue paint on the whole body including the roof. No roof sign, no checkers, no text, no people. Whole car in frame with margin, four wheels on the ground, plain light grey background"
+  },
+  "mech": {
+   "from": "Redraw the woman from the picture alone as a clean cartoon 3D game character concept, keeping her face, hair, clothes and colors. Full body, straight front view, standing upright in an A-pose: arms straight, held out to the sides 45 degrees away from the body, open hands, legs straight and slightly apart, feet pointing forward, head straight. Whole figure in frame with margin. She is",
+   "lead": "A single cartoon character, 3D game asset concept, full body, straight front view, standing upright in an A-pose: arms straight, held out to the sides 45 degrees away from the body, open hands, legs straight and slightly apart, feet pointing forward, head straight. Whole figure in frame with margin.",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Chunky simple proportions, slightly oversized head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, nothing in the hands, no bag, no hat, no text"
   }
  },
  "groupDefaults": {
@@ -60,6 +74,13 @@
      "close": 3
     }
    }
+  },
+  "car": {
+   "textureQuality": "detailed",
+   "geometry": "standard",
+   "faces": 30000,
+   "tex": 1024,
+   "shell": false
   }
  },
  "models": [
@@ -80,6 +101,48 @@
     "hair": []
    },
    "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines"
+  },
+  {
+   "id": "pr-rush",
+   "group": "car",
+   "lead": "car",
+   "kind": "coupe",
+   "name": "Розовая молния",
+   "prompt": "an original low wide wedge-shaped 1980s mid-engine supercar coupe: sharp pointed nose with closed pop-up headlights, long low hood, short cabin set far back with opaque smoky black window glass, a simple air scoop behind each door, flat rear deck with a big black rear wing on two struts, slim red tail light bar, five-spoke silver alloy wheels. Glossy hot magenta pink paint on the whole body. No logos, badges, text or plates",
+   "front": "+x"
+  },
+  {
+   "id": "pr-police",
+   "group": "car",
+   "lead": "car",
+   "kind": "sedan",
+   "name": "Патрульная 80-х",
+   "prompt": "a boxy 1980s American full-size four-door police sedan in black and white livery: black hood, trunk, front fenders and rear quarters, white doors and white roof, a long low roof light bar red on the left half and blue on the right half, black push bumper, rectangular headlights, black steel wheels with small chrome hubcaps. No text, letters, numbers, badges or plates"
+  },
+  {
+   "id": "pr-sport",
+   "group": "car",
+   "lead": "car",
+   "kind": "coupe",
+   "name": "Сансет GT",
+   "prompt": "an original long low 1980s American V8 muscle coupe: very long hood with a raised power bulge, four rectangular headlights, black T-top roof, black louvers over the sloping rear window, small ducktail spoiler, gold mesh alloy wheels. Deep teal paint on the whole body with a thin gold pinstripe along each side. No logos, badges, text or plates"
+  },
+  {
+   "id": "pd-mech",
+   "group": "person",
+   "lead": "mech",
+   "name": "Механик",
+   "h": 1.7,
+   "prompt": "a tall slim adult woman in her late twenties, a car mechanic, six heads tall with long legs, big dark curly hair tied up in a high puff, warm brown skin, small gold hoop earrings, a fitted black t-shirt, bright orange cargo work trousers with big side pockets and a black belt, white sneakers, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
   }
  ]
 }

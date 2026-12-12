@@ -12,10 +12,13 @@ export const CARS = {
   hatch: { id: 'hatch', name: 'Лайм', model: 'traffic-hatch', kind: 'sedan', vmax: 18.5, acc: 7.4, brake: 13.5, grip: 7.6, hp: 85, price: 260, paints: [C.carMint, null, C.carBlue, 0xffb86a] },
   van: { id: 'van', name: 'Фургон «Экспресс»', model: 'traffic-van', kind: 'van', vmax: 18.5, acc: 5.8, brake: 12, grip: 6.6, hp: 140, price: 380, paints: [null, 0x7fb5d0, 0xfff0d6] },
   conv: { id: 'conv', name: 'Кабриолет «Бриз»', model: 'traffic-conv', kind: 'conv', vmax: 21.5, acc: 8.0, brake: 14, grip: 7.8, hp: 90, price: 620, paints: [null, C.carPink, 0xffd98a] },
+  // этап 4: свои модели из Tripo по концептам — розовое купе Рико и спортивное купе 80-х
+  rush: { id: 'rush', name: 'Купе «Розовая молния»', model: 'pr-rush', kind: 'sedan', vmax: 28, acc: 11.5, brake: 16, grip: 8.9, hp: 110, price: 2400, paints: [null] },
+  sport: { id: 'sport', name: 'Купе «Сансет GT»', model: 'pr-sport', kind: 'sedan', vmax: 25.5, acc: 10.2, brake: 14.5, grip: 8.0, hp: 125, price: 1300, paints: [null, 0xff8a3c, 0x322c38, 0xf4efe6] },
   coupe: { id: 'coupe', name: 'Купе «Вайпер»', model: 'traffic-coupe', kind: 'sedan', vmax: 26, acc: 10.5, brake: 15.5, grip: 8.6, hp: 95, price: 1500, paints: [null, 0xfff0d6, 0xff4f9a, 0x322c38] },
   bus: { id: 'bus', name: 'Автобус', model: 'traffic-bus', kind: 'van', vmax: 14, acc: 4.0, brake: 10, grip: 5.6, hp: 320, price: 500, paints: [null] },
   amb: { id: 'amb', name: 'Скорая', model: 'traffic-ambulance', kind: 'van', vmax: 20, acc: 6.6, brake: 13, grip: 6.8, hp: 160, price: 450, paints: [null] },
-  police: { id: 'police', name: 'Патрульная', model: 'traffic-police', kind: 'sedan', vmax: 24, acc: 9.4, brake: 15, grip: 8.2, hp: 170, price: 0, paints: [null], cop: true },
+  police: { id: 'police', name: 'Патрульная', model: 'pr-police', kind: 'sedan', vmax: 24, acc: 9.4, brake: 15, grip: 8.2, hp: 170, price: 0, paints: [null], cop: true },
   taxi: { id: 'taxi', name: 'Такси «Пальма»', model: 'taxi-palma', kind: 'sedan', vmax: 19, acc: 6.8, brake: 13, grip: 7.2, hp: 110, price: 300, paints: [null], taxi: true },
   wagon: { id: 'wagon', name: 'Универсал «Марина»', model: 'taxi-marina', kind: 'wagon', vmax: 19.5, acc: 7.0, brake: 13.5, grip: 7.4, hp: 115, price: 340, paints: [null], taxi: true },
   suv: { id: 'suv', name: 'Внедорожник «Канела»', model: 'taxi-canela', kind: 'van', vmax: 21, acc: 8.2, brake: 14, grip: 7.8, hp: 150, price: 800, paints: [0x322c38, 0xfff0d6, 0x7a2a3a] },
@@ -23,7 +26,7 @@ export const CARS = {
 };
 export const CAR_ORDER = Object.keys(CARS);
 // машина героя из концептов — розовое купе
-export const HERO_CAR = { id: 'coupe', paint: 0xff4f9a };
+export const HERO_CAR = { id: 'rush', paint: null };
 // размеры кузова машины для физики: параметрический кузов её вида, у своих моделей — с поправкой dims
 export const specOf = (c) => (c.dims ? { ...SPEC[c.kind], ...c.dims } : SPEC[c.kind]);
 // Краски кузова и диски для гаража: col — цвет 0xRRGGBB; null — заводской вид этой машины

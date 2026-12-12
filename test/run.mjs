@@ -262,6 +262,36 @@ await run('рико и оружие', `
   g.enter(); d.sim(0.15); const op2 = c.doorOpen[0]; d.sim(1); eq(h.mode === 'foot' && op2 > 0.4 && c.doorOpen[0] < 0.05, 'вышел — водительская дверь открылась (' + op2.toFixed(2) + ') и захлопнулась');
 `);
 
+await run('машины и гараж', `
+  await d.G.all; fresh(); g.police.off = true; g.god = true;
+  const C = d.CARS, MD = d.MODELS;
+  eq(C.rush.model === 'pr-rush' && C.police.model === 'pr-police' && C.sport.model === 'pr-sport' && MD['pr-rush'] && MD['pr-police'] && MD['pr-sport'], 'новые модели из Tripo: купе Рико, патрульная 80-х, «Сансет GT»');
+  eq(g.mech && d.people.typeOf(g.mech).id === 'pd-mech', 'у ворот гаража стоит механик (модель pd-mech)');
+  tp(M.BEACH.x0 + 12, 40); d.sim(0.5);
+  const c = g.vehicles.spawn('rush', null, h.x + 4, h.z, 0, {}); d.sim(0.2);
+  const fx = Math.sin(c.a), fz = Math.cos(c.a);
+  c.hit = { x: c.x + fx * 2.2 + fz * 0.5, z: c.z + fz * 2.2 - fx * 0.5, nx: fx, nz: fz }; c.impact = 8; g.carfx.impact(c); const b1 = c.broken;
+  c.impact = 12; g.carfx.impact(c); const b2 = c.broken, bump = c.bumperOff[0]; c.impact = 0;
+  c.fix(); eq(b1 === 4 && b2 === 12 && bump && c.broken === 0 && !c.bumperOff[0], 'удар в нос бьёт фару (' + b1 + '), сильный — обе и бампер (' + b2 + '), ремонт всё чинит');
+  // грязь: на песке машина пачкается в восемь раз быстрее, чем на сухом асфальте; ремонт и покраска её моют
+  const CF = g.carfx, sand = { x: M.BEACH.x0 + 12, z: 40 }; c.x = sand.x; c.z = sand.z; c.a = 0; c.vx = 0; c.vz = 10; c.dirt = c.dirtShown = 0;
+  for (let i = 0; i < 50; i++) CF.update(0.1, c, 0); const dSand = c.dirt; c.setDirt(0); c.dirt = c.dirtShown = 0;
+  let road = null; { const hp = d.PLACES.find(q => q.id === 'home'); for (let r = 2; r < 40 && !road; r += 2) for (let k = 0; k < 16 && !road; k++) { const q = { x: hp.x + Math.cos(k * 0.39) * r, z: hp.z + Math.sin(k * 0.39) * r }; if (M.surface(q.x, q.z) === 'road') road = q; } }
+  c.x = road.x; c.z = road.z; for (let i = 0; i < 50; i++) CF.update(0.1, c, 0); const dRoad = c.dirt; g.places.spray(c, 0, false);
+  eq(M.surface(sand.x, sand.z) === 'sand' && dSand > 0.035 && dRoad > 0.003 && dSand > dRoad * 6 && c.dirt === 0, 'грязь: 50 м по песку — ' + dSand.toFixed(3) + ', по асфальту — ' + dRoad.toFixed(4) + '; ремонт моет');
+  // занос: боком на скорости — очки идут; поехал прямо — серия уходит в счёт
+  c.x = sand.x; c.z = sand.z; c.vx = Math.sin(0.6) * 12; c.vz = Math.cos(0.6) * 12; c.a = 0; CF.reset(); const t0 = CF.total;
+  for (let i = 0; i < 15; i++) CF.update(0.1, c, 0); const run = CF.run; c.vx = 0; c.vz = 12; for (let i = 0; i < 12; i++) CF.update(0.1, c, 0);
+  eq(run > 300 && CF.total - t0 === Math.round(run), 'занос 1,5 с под 34° на 12 м/с — ' + Math.round(run) + ' очков, ушли в счёт');
+  // ручник на скорости действительно разворачивает машину боком
+  h.place(c.x - 2.6, c.z, 0); c.vx = c.vz = 0; d.sim(0.1); g.enter(); let amax = 0;
+  g.auto = () => ({ thr: 1, steer: 0, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); d.sim(2);
+  g.auto = () => ({ thr: 1, steer: 1, hand: true, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); for (let i = 0; i < 10; i++) { d.sim(0.1); amax = Math.max(amax, CF.ang); }
+  eq(h.mode === 'car' && amax > 0.45, 'ручник с рулём на скорости — машина идёт боком: до ' + Math.round(amax * 57.3) + '°');
+  g.carfx.run = 2000; g.carfx.on = true; const tt = g.carfx.total; g.carfx.bank(); eq(g.carfx.total - tt === 2000, 'серия заноса уходит в общий счёт');
+  g.auto = null; g.leaveCar(true);
+`);
+
 await run('задания', `
   fresh(); const MS = g.missions, P = g.police, V = g.vehicles; g.god = true;
   const job = () => { const j = MS.job; tp(j.x, j.z); g.hud(0.1); return d.ui.el('hint').textContent; };
@@ -277,7 +307,7 @@ await run('задания', `
   g.leaveCar(true); eq(job().includes('Погоня на рынке') && begin(), 'дело 2 начато'); const lane = place('lane'); tp(lane.x - 8, lane.z); d.sim(0.3); eq(MS.cur.i === 1 && !!MS.cur.item, 'на рынке появился кейс');
   tp(MS.cur.item.x, MS.cur.item.z); d.sim(0.6); eq(MS.cur.i === 2 && P.stars >= 2, 'кейс взят — розыск ' + P.stars + ' зв.'); P.clear(); d.sim(0.2); eq(done(2) && S.money === 910, 'ушёл от погони — дело 2 сделано: $' + S.money);
   // 3
-  eq(job().includes('Розовая молния') && begin(), 'дело 3 начато'); const jc = MS.cur.car, dl = place('dealer3'); eq(!!jc && jc.kind === 'coupe' && Math.hypot(jc.x - dl.x, jc.z - dl.z) < 16, 'розовое купе стоит у автосалона «Оушен»');
+  eq(job().includes('Розовая молния') && begin(), 'дело 3 начато'); const jc = MS.cur.car, dl = place('dealer3'); eq(!!jc && jc.kind === 'rush' && Math.hypot(jc.x - dl.x, jc.z - dl.z) < 16, 'розовое купе стоит у автосалона «Оушен»');
   tp(jc.x + Math.cos(jc.a) * 1.7, jc.z - Math.sin(jc.a) * 1.7); g.enter(); d.sim(0.2); eq(h.car === jc && MS.cur.i === 1 && P.stars >= 2, 'угнал купе — сигнализация, розыск ' + P.stars); P.clear(true);
   carTo('hq'); eq(done(3) && S.hero === true, 'дело 3 сделано: купе теперь своё');
   // 4

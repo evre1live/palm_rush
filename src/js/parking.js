@@ -8,7 +8,7 @@ import { lampAt } from './street.js';
 // место: { x, z, a (куда смотрит нос), kinds (какие машины бывают), paint?, alarm? (сигнализация: угон — сразу розыск), tag? }
 export const SPOTS = [];
 export const COMMON = ['sedan', 'sedan', 'hatch', 'hatch', 'van', 'wagon', 'conv', 'taxi', 'sedan'];
-export const RICH = ['coupe', 'noche', 'conv', 'suv', 'noche'];
+export const RICH = ['coupe', 'noche', 'conv', 'suv', 'noche', 'sport'];
 const W = 2.9, D = 5.3; // ширина и глубина места
 
 // площадка на участке квартала: ряд у северного края (носом к северу) и ряды вдоль западного и восточного краёв
@@ -29,7 +29,7 @@ export function parkLot(o = {}) {
       if (k < m) {
         add(xw + D / 2 + 0.25, z + W / 2, -Math.PI / 2);
         // у отеля крайнее к улице место восточного ряда — за машиной героя (розовая рамка)
-        if (o.hero && k === m - 1) { const P = 0xff4f9a; line(xe - D, z + 0.06, xe - D + 0.14, z + W - 0.06, P); line(xe - D, z + 0.06, xe, z + 0.2, P); line(xe - D, z + W - 0.2, xe, z + W - 0.06, P); SPOTS.push({ x: xe - D / 2 - 0.25, z: z + W / 2, a: Math.PI / 2, kinds: ['coupe'], paint: 0xff4f9a, tag: 'hero', near: 16 }); }
+        if (o.hero && k === m - 1) { const P = 0xff4f9a; line(xe - D, z + 0.06, xe - D + 0.14, z + W - 0.06, P); line(xe - D, z + 0.06, xe, z + 0.2, P); line(xe - D, z + W - 0.2, xe, z + W - 0.06, P); SPOTS.push({ x: xe - D / 2 - 0.25, z: z + W / 2, a: Math.PI / 2, kinds: ['rush'], paint: null, tag: 'hero', near: 16 }); }
         else add(xe - D / 2 - 0.25, z + W / 2, Math.PI / 2);
       }
     }

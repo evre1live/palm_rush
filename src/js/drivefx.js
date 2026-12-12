@@ -104,10 +104,10 @@ export class DriveFx {
         } else if (this.last[i]) this.last[i].on = false;
       }
       if (wet > 0.25 && sp > 3.5) { // мокрая дорога: из-под задних колёс летит водяная пыль, тем гуще, чем быстрее
-        this.sprayAcc = (this.sprayAcc || 0) + dt * wet * Math.min(42, sp * 2.8);
+        this.sprayAcc = (this.sprayAcc || 0) + dt * wet * Math.min(42, sp * 2.8) * (1 + 2.5 * rear); // в заносе — веер втрое гуще (этап 4)
         while (this.sprayAcc >= 1) { this.sprayAcc -= 1; const w = car.wheels[2 + (Math.random() < 0.5 ? 0 : 1)].position, x = car.x + fz * w.x + fx * w.z, z = car.z - fx * w.x + fz * w.z;
           if ((car.surfAt ? car.surfAt(x, z) : surfaceR(x, z)) !== 'road') continue; this.count.spray = (this.count.spray || 0) + 1;
-          this.smoke.add(t, x + (Math.random() - 0.5) * 0.3, E + 0.12, z + (Math.random() - 0.5) * 0.3, car.vx * 0.36 - dx * 1.0 + (Math.random() - 0.5) * 1.2, 0.8 + Math.random() * 1.0, car.vz * 0.36 - dz * 1.0 + (Math.random() - 0.5) * 1.2, 0.5 + Math.random() * 0.4, 0.35, 1.7 + Math.random() * 0.5, 0.86, 0.91, 0.97, 0.34 * wet); }
+          this.smoke.add(t, x + (Math.random() - 0.5) * 0.3, E + 0.12, z + (Math.random() - 0.5) * 0.3, car.vx * 0.36 - dx * 1.0 + (car.vx - fx * car.vf) * 0.7 * rear + (Math.random() - 0.5) * 1.2, 0.8 + Math.random() * 1.0, car.vz * 0.36 - dz * 1.0 + (car.vz - fz * car.vf) * 0.7 * rear + (Math.random() - 0.5) * 1.2, 0.5 + Math.random() * 0.4, 0.35, 1.7 + Math.random() * 0.5, 0.86, 0.91, 0.97, 0.34 * wet); }
       }
       if (car.damage > 0.5) { // битая машина дымит из-под капота
         this.hoodAcc += dt * (4 + car.damage * 8);

@@ -2,6 +2,7 @@
 // Задание берётся у жёлтого круга; шаги идут по порядку. Погиб или задержан — задание сорвано, взять можно заново.
 import { PLACES, placeById } from './plan.js';
 import { PORT_SPOTS } from './lands.js';
+import { DRIFT } from './carfx.js';
 
 const P = id => placeById(id);
 // шаги: car — сесть в любую машину; goto — добраться до места; take — подобрать предмет; evade — уйти от полиции;
@@ -17,7 +18,7 @@ export const MISSIONS = [
     reward: 600, outro: 'Кейс у меня, копы с носом. Мне нравится, как ты работаешь.' },
   { id: 'm3', title: 'Розовая молния', at: 'hq', who: 'Рико Вальдес',
     intro: 'У автосалона «Оушен» на Фламинго-авеню выставили розовое купе «Вайпер». Оно слишком красивое, чтобы пылиться на витрине. Пригони его мне — и постарайся не помять.',
-    steps: [{ type: 'steal', at: 'dealer3', kind: 'coupe', paint: 0xff4f9a, wanted: 2, text: 'Угоните розовое купе у автосалона «Оушен»' }, { type: 'bring', at: 'hq', text: 'Пригоните купе в гараж Рико' }],
+    steps: [{ type: 'steal', at: 'dealer3', kind: 'rush', paint: null, wanted: 2, text: 'Угоните розовое купе у автосалона «Оушен»' }, { type: 'bring', at: 'hq', text: 'Пригоните купе в гараж Рико' }],
     reward: 900, hero: true, outro: 'Красавица! Знаешь что? Катайся сам. Она будет ждать тебя у отеля.' },
   { id: 'm4', title: 'Блеск', at: 'home', who: 'Рико Вальдес',
     intro: 'Ювелирный дом «Бриллиант» на Оушен-драйв. Нужны ствол и крепкие нервы. Возьми всё, что успеешь, и уйди от погони.',
@@ -26,7 +27,7 @@ export const MISSIONS = [
   { id: 'm5', title: 'Ночной дрифт', at: 'club', who: 'Рико Вальдес', night: true,
     intro: 'У клуба «Фламинго» стоит фургон с моим товаром. Копы о нём уже знают. Доставь фургон в порт, на склад «Карго». У тебя три минуты — и не утопи груз.',
     steps: [{ type: 'steal', at: 'club', kind: 'van', paint: 0x322c38, wanted: 3, text: 'Садитесь в фургон у клуба «Фламинго»' }, { type: 'bring', at: 'export', limit: 180, text: 'Доставьте фургон в порт, на склад «Карго»' }],
-    reward: 2200, outro: 'Груз на месте. Говорят, ты прошёл бульвар Заката боком. Жаль, я не видел.' },
+    reward: 2200, drift: true, outro: 'Груз на месте. Говорят, ты прошёл бульвар Заката боком. Жаль, я не видел.' },
   { id: 'm6', title: 'Прыжок в порту', at: 'export', who: 'Рико Вальдес',
     intro: 'Мосты перекрыты, амиго, а копы уже в порту. Выход один — трамплин у кранов. Разгонись вдоль причала и перелети канал. Не долетишь — искупаешься.',
     steps: [{ type: 'jump', id: 'port', wanted: 3, text: 'Разгонитесь вдоль причала и перелетите канал с трамплина' }, { type: 'evade', text: 'Оторвитесь от полиции' }],
@@ -63,7 +64,7 @@ export class Missions {
   }
   start(m) {
     const g = this.g;
-    this.cur = { m, i: -1, car: null, item: null, t: 0, left: 0 }; this.placeJob();
+    this.cur = { m, i: -1, car: null, item: null, t: 0, left: 0, drift0: g.carfx ? g.carfx.total : 0 }; this.placeJob();
     if (m.night) g.setClock(22 * 60, 0.9);
     g.sound.play('accept'); this.advance();
   }
@@ -123,6 +124,7 @@ export class Missions {
     const c = this.cur, g = this.g, m = c.m, S = g.S;
     this.cur = null; S.mission++; g.ui.timer(null); g.ui.objective(null);
     g.pay(m.reward);
+    if (m.drift) { g.carfx.bank(); const b = Math.min(DRIFT.max, Math.round((g.carfx.total - (c.drift0 || 0)) / DRIFT.per)); if (b > 0) { g.pay(b); g.ui.toast(`Бонус за занос: +$${b.toLocaleString('ru-RU')}`, 3, 'good'); } } // «Ночной дрифт» (этап 4)
     if (m.gift) for (const [w, n] of Object.entries(m.gift)) { S.guns[w] = 1; S.ammo[w] = (S.ammo[w] || 0) + n; g.hero.cycle(S, 1, w); }
     if (m.hero) { S.hero = true; if (c.car) { c.car.keep = 0; c.car.tag = 'hero'; c.car.alarmed = false; } }
     if (c.car && !m.hero) c.car.keep = g.vehicles.time + 20;

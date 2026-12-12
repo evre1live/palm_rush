@@ -26,6 +26,59 @@
         "hit_to_body_01": "6ade2339-cdef-4786-984c-c779a62d1de0",
         "flee_01": "3e6a328a-323a-4f39-a328-b67c85386cb1"
       }
+    },
+    "pr-rush": {
+      "concepts": [
+        {
+          "task": "d2cacf87-9dcb-43f9-a351-3590630877dd",
+          "file": "art/tripo/raw/pr-rush-concept1.jpg"
+        },
+        {
+          "task": "d83637aa-a88a-404f-a0c5-0a7ad723b648",
+          "file": "art/tripo/raw/pr-rush-concept2.jpg"
+        }
+      ],
+      "concept": "d83637aa-a88a-404f-a0c5-0a7ad723b648",
+      "pick": 1,
+      "model": "0f4d6463-89d6-4944-9bac-2a30217d786d"
+    },
+    "pr-police": {
+      "concepts": [
+        {
+          "task": "c6d2e43e-3caf-4857-8927-ef1d87876d65",
+          "file": "art/tripo/raw/pr-police-concept1.jpg"
+        }
+      ],
+      "concept": "c6d2e43e-3caf-4857-8927-ef1d87876d65",
+      "pick": 0,
+      "model": "26b5ee5f-0962-4824-bafd-96b34ba8b412"
+    },
+    "pr-sport": {
+      "concepts": [
+        {
+          "task": "f514c2be-1f63-4e2c-a2d2-70e7b7dae851",
+          "file": "art/tripo/raw/pr-sport-concept1.jpg"
+        }
+      ],
+      "concept": "f514c2be-1f63-4e2c-a2d2-70e7b7dae851",
+      "pick": 0,
+      "model": "f7919b7a-e470-44e2-a2b9-1caa2e2aeb2b"
+    },
+    "pd-mech": {
+      "concepts": [
+        {
+          "task": "c1c73e90-991f-4ac3-bb7e-3156863b0087",
+          "file": "art/tripo/raw/pd-mech-concept1.jpg"
+        },
+        {
+          "task": "f047218f-0a0a-4fd1-800b-e1d998fd9954",
+          "file": "art/tripo/raw/pd-mech-concept2.jpg"
+        }
+      ],
+      "concept": "f047218f-0a0a-4fd1-800b-e1d998fd9954",
+      "pick": 1,
+      "model": "348df18a-7bcc-4a7f-9af0-0b854eb0c858",
+      "rig1": "53bfc5a6-7af4-4a1c-8f3b-1494a5e8848d"
     }
   },
   "ledger": [
@@ -98,6 +151,83 @@
       "type": "animate_retarget",
       "task": "3e6a328a-323a-4f39-a328-b67c85386cb1",
       "credits": 10
+    },
+    {
+      "at": "2026-12-12T17:51:08.319Z",
+      "label": "pr-rush образец",
+      "type": "text_to_image",
+      "task": "d2cacf87-9dcb-43f9-a351-3590630877dd",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T17:51:14.977Z",
+      "label": "pr-police образец",
+      "type": "text_to_image",
+      "task": "c6d2e43e-3caf-4857-8927-ef1d87876d65",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T17:51:26.443Z",
+      "label": "pr-sport образец",
+      "type": "text_to_image",
+      "task": "f514c2be-1f63-4e2c-a2d2-70e7b7dae851",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T17:51:32.945Z",
+      "label": "pd-mech образец",
+      "type": "text_to_image",
+      "task": "c1c73e90-991f-4ac3-bb7e-3156863b0087",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T17:52:36.300Z",
+      "label": "pr-rush образец",
+      "type": "text_to_image",
+      "task": "d83637aa-a88a-404f-a0c5-0a7ad723b648",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T17:53:00.325Z",
+      "label": "pd-mech образец",
+      "type": "text_to_image",
+      "task": "f047218f-0a0a-4fd1-800b-e1d998fd9954",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T17:55:17.774Z",
+      "label": "pr-rush модель",
+      "type": "image_to_model",
+      "task": "0f4d6463-89d6-4944-9bac-2a30217d786d",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T17:56:59.551Z",
+      "label": "pr-police модель",
+      "type": "image_to_model",
+      "task": "26b5ee5f-0962-4824-bafd-96b34ba8b412",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T17:58:45.073Z",
+      "label": "pr-sport модель",
+      "type": "image_to_model",
+      "task": "f7919b7a-e470-44e2-a2b9-1caa2e2aeb2b",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T18:00:12.480Z",
+      "label": "pd-mech модель",
+      "type": "image_to_model",
+      "task": "348df18a-7bcc-4a7f-9af0-0b854eb0c858",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T18:00:55.655Z",
+      "label": "pd-mech скелет v1.0",
+      "type": "animate_rig",
+      "task": "53bfc5a6-7af4-4a1c-8f3b-1494a5e8848d",
+      "credits": 25
     }
   ]
 }

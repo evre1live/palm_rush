@@ -11,6 +11,7 @@ import { Vehicles, Car } from './cars.js';
 import { CARS } from './vehicles.js';
 import { Player, HERO_LOOK } from './player.js';
 import { Boarding } from './board.js';
+import { CarFx } from './carfx.js';
 import { Police, WANTED } from './police.js';
 import { Places, KIND_NAME } from './places.js';
 import { Missions } from './missions.js';
@@ -58,6 +59,8 @@ export class Game {
     this.walkers0 = this.peds.walkers.length;
     this.hero = new Player(this.people);
     this.board = new Boarding(scene, this.people); // посадка через дверь — картинка (этап 2)
+    this.carfx = new CarFx(this); // разбитые фары и бамперы, грязь, занос со счётом (этап 4)
+    { const p = placeById('hq'); if (p) { const x = p.x - 5.6, z = p.z + 2.4; this.mech = this.people.add({ look: { ...HERO_LOOK, cast: 'mech', top: 0x26242c, bottom: 0xff8a3c, h: 1, glasses: false }, x, z, y: groundY(x, z), a: -Math.PI / 2, static: true, seed: 777 }); this.mech.acts = ['fold', 'talk', 'look', 'relax']; } } // механик у ворот гаража (этап 4)
     this.vehicles = new Vehicles(scene, this.makeSpots());
     this.fx = new Fx(scene); this.pickups = new Pickups(scene); this.dfx = new DriveFx(scene);
     this.routeFx = new RouteFx(scene); this.routeFx.setTint(0xff5fb0); this.route = null; this.routeT = 0;
@@ -320,7 +323,7 @@ export class Game {
     const v = car.speed;
     car.driver = null; car.setLive(false, false); car.keep = this.vehicles.time + (surfaceR(car.x, car.z) === 'road' ? 40 : 240); car.awake = 1.5; // брошенную посреди дороги увезут быстро — иначе затор
     if (this.rider) { this.people.removeRider(this.rider); this.rider = null; }
-    h.mode = 'foot'; h.car = null; h.p.vis = true; h.place(spot.x, spot.z, car.a); h.cool = 0.25; this.board.exit(car);
+    h.mode = 'foot'; h.car = null; h.p.vis = true; h.place(spot.x, spot.z, car.a); h.cool = 0.25; this.board.exit(car); this.carfx.bank();
     if (v > 4.5 && !force) this.hurtHero((v - 4.5) * 3, car.x, car.z);
     this.sound.play('door_open'); this.sound.setScene('foot'); this.sound.engine(0, 0, 0, false);
     this.ui.root.classList.remove('incar'); this.ui.el('tb-enter').textContent = 'Сесть'; this.ui.setSpeed(null);
@@ -519,7 +522,9 @@ export class Game {
           const k = clamp(car.impact / 9, 0.15, 1); snd.play('crash', k); this.shake = Math.max(this.shake, k * 0.5); if (car.hit) this.dfx.sparks(car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, k, 0);
           if (car.impact > 7) { this.hitStop(STOP.crash); if (car.hit) this.breakGlass(car, car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, car.impact > 11 ? 1 : 0.5); }
           if (car.impact > 5) { car.hurt((car.impact - 5) * 3.2); if (car.impact > 12) this.hurtHero((car.impact - 12) * 2.2, car.x, car.z); }
+          this.carfx.impact(car);
         }
+        this.carfx.update(dt, car, this.weather.wet);
         for (const e of car.events) {
           if (e.t === 'curb') snd.play('curb', clamp(e.v / 10, 0.3, 1));
           else if (e.t === 'takeoff') { this.jump = { ramp: e.ramp, v: e.v }; if (e.v > SLOW.jumpV) this.slowMo(SLOW.jump, SLOW.jumpT); } // в полёте время течёт медленнее

@@ -13,7 +13,7 @@ import { C } from './config.js';
 const LOOKS = [
   ['sedan', C.carPurple], ['hatch', C.carMint], ['van', null], ['conv', null], ['coupe', null], ['sedan', null], ['taxi', null],
   ['hatch', null], ['sedan', C.carCream], ['suv', 0x322c38], ['coupe', 0xfff0d6], ['conv', C.carPink], ['hatch', C.carBlue], ['sedan', 0xf5a8c8],
-  ['wagon', null], ['noche', null], ['van', 0x7fb5d0], ['taxi', null], ['suv', 0xfff0d6], ['coupe', 0xff4f9a],
+  ['wagon', null], ['noche', null], ['van', 0x7fb5d0], ['taxi', null], ['suv', 0xfff0d6], ['coupe', 0xff4f9a], ['sport', null], ['sport', 0xff8a3c],
   ['bus', null], ['amb', null], // городской автобус и скорая: редкие, но угнать можно и их
 ];
 
