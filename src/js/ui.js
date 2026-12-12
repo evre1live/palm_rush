@@ -41,6 +41,7 @@ export class UI {
       $(`<div id="s-set" class="scr dim"><div class="panel"><h2>Настройки</h2><div class="set" id="set-body"></div><button class="btn pri" data-a="back">Готово</button></div></div>`),
       $(`<div id="s-help" class="scr dim"><div class="panel"><h2>Управление</h2><div class="help" id="help-body"></div><button class="btn pri" data-a="helpok">Понятно</button></div></div>`),
       $(`<div id="s-shop" class="scr dim"><div class="panel"><h2>Оружейная «Калибр»</h2><div class="shop-money" id="shop-money"></div><div class="shop" id="shop-body"></div><button class="btn pri" data-a="shopclose">Уйти</button></div></div>`),
+      $(`<div id="s-garage" class="scr"><div class="gpanel" id="garage-body"></div></div>`),
       $(`<div id="s-story" class="scr"><div class="story"><div class="st-sub" id="st-sub"></div><div class="st-who" id="st-who"></div><div class="st-text" id="st-text"></div><div class="st-btns"><button class="btn" data-a="storyno">Позже</button><button class="btn pri" data-a="storyok">За дело</button></div></div></div>`),
       $(`<div id="s-pass" class="scr"><div class="pass"><div class="ps-top" id="ps-top">Дело сделано</div><div class="ps-title" id="ps-title"></div><div class="ps-sum" id="ps-sum"></div><div class="ps-text" id="ps-text"></div><button class="btn pri" data-a="passok">Дальше</button></div></div>`),
       $(`<div id="s-dead" class="scr"><div class="dead" id="dead-box"><b id="dead-title">ПОТРАЧЕНО</b><span id="dead-sub"></span></div></div>`),
@@ -128,6 +129,18 @@ export class UI {
     rows.push(`<div class="si"><img src="${iconCanvas('armor', 96).toDataURL()}" alt=""><div><b>Бронежилет</b><span>${S.armor >= 100 ? 'Надет, целый' : 'Берёт на себя большую часть пуль'}</span></div><button class="btn sm ${S.money >= ARMOR_PRICE && S.armor < 100 ? 'pri' : 'no'}" data-a="buy" data-id="armor" ${S.armor >= 100 ? 'disabled' : ''}>${S.armor >= 100 ? 'Есть' : fmt$(ARMOR_PRICE)}</button></div>`);
     this.el('shop-body').innerHTML = rows.join('');
     if (this.state !== 'shop') this.show('shop');
+  }
+  // гараж «Палм Раш» (этап 4): краска, диски, улучшения; o — { paints, rims, ups, price(k, id), cur: { paint, rim, up } }
+  garage(S, car, o) {
+    const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0'), money = S.money;
+    const sw = (k, list, cur) => list.map(q => { const p = o.price(k, q.id), on = cur === q.id; return `<button class="gsw${on ? ' on' : ''}" data-a="gbuy" data-k="${k}" data-id="${q.id}" title="${q.name}${p ? ' — ' + fmt$(p) : ''}" style="background:${q.col == null ? 'linear-gradient(135deg,#ff4f9a,#ffd84a 50%,#5fe0b0)' : hex(q.col)}"${!on && p > money ? ' disabled' : ''}></button>`; }).join('');
+    const ups = o.ups.map(u => { const lv = o.cur.up[u.id] || 0, p = o.price('up', u.id); return `<div class="gup"><span>${u.name}</span><i>${'●'.repeat(lv)}${'○'.repeat(3 - lv)}</i><button class="btn sm" data-a="gbuy" data-k="up" data-id="${u.id}"${lv >= 3 || p > money ? ' disabled' : ''}>${lv >= 3 ? 'макс.' : fmt$(p)}</button></div>`; }).join('');
+    this.el('garage-body').innerHTML = `<h2>Гараж «Палм Раш»</h2><div class="gcar">${o.name}</div><div class="shop-money">Наличные: ${fmt$(money)}</div>
+      <div class="gsec">Краска · ${fmt$(o.price('paint', 'x'))}</div><div class="gsws">${sw('paint', o.paints, o.cur.paint)}</div>
+      <div class="gsec">Диски · ${fmt$(o.price('rim', 'x'))}</div><div class="gsws">${sw('rim', o.rims, o.cur.rim)}</div>
+      <div class="gsec">Улучшения</div>${ups}
+      <div class="gnote">Ремонт и мойка в своём гараже — бесплатно</div><button class="btn" data-a="gclose">Выехать</button>`;
+    if (this.state !== 'garage') this.show('garage');
   }
   setFps(f, q, sc) { let e = this.el('h-fps'); if (!e) { e = $('<div id="h-fps"></div>'); this.el('hud').append(e); } e.textContent = f == null ? '' : `${f} к/с · ${q}${sc < 1 ? ' · ' + Math.round(sc * 100) + '%' : ''}`; }
 }

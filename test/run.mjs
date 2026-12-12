@@ -289,6 +289,15 @@ await run('машины и гараж', `
   g.auto = () => ({ thr: 1, steer: 1, hand: true, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); for (let i = 0; i < 10; i++) { d.sim(0.1); amax = Math.max(amax, CF.ang); }
   eq(h.mode === 'car' && amax > 0.45, 'ручник с рулём на скорости — машина идёт боком: до ' + Math.round(amax * 57.3) + '°');
   g.carfx.run = 2000; g.carfx.on = true; const tt = g.carfx.total; g.carfx.bank(); eq(g.carfx.total - tt === 2000, 'серия заноса уходит в общий счёт');
+  // гараж «Палм Раш»: зал с машиной на круге; краска, диски и двигатель покупаются, своё купе их запоминает
+  g.auto = null; if (h.car) g.leaveCar(true); d.sim(0.3); S.hq = true; S.money = 5000; S.garage = { paint: 'stock', rim: 'stock', up: { engine: 0, brakes: 0, tires: 0, susp: 0 } };
+  const hc = g.vehicles.spawn('rush', null, h.x + 3, h.z, 0, { tag: 'hero' }); hc.tag = 'hero'; d.sim(0.2); h.place(hc.x - 2.6, hc.z, 0); d.sim(0.1); g.enter(); d.sim(0.3);
+  const v0 = hc.P.vmax, opened = g.openGarage(h.car) && d.G.state === 'garage' && hc.group.parent === g.hall.holder;
+  g.garageBuy('paint', 'mint'); g.garageBuy('rim', 'gold'); g.garageBuy('up', 'engine');
+  eq(opened && S.money === 4150 && S.garage.paint === 'mint' && S.garage.rim === 'gold' && S.garage.up.engine === 1 && hc.P.vmax > v0, 'гараж: краска $200, диски $150, двигатель $500 — машина быстрее (' + v0.toFixed(1) + ' → ' + hc.P.vmax.toFixed(1) + ' м/с)');
+  g.closeGarage(); d.sim(0.2); const back = d.G.state === 'play' && hc.group.parent === d.engine.scene && h.mode === 'car';
+  g.leaveCar(true); d.sim(0.2); g.vehicles.remove(hc); const nc = g.vehicles.spawn('rush', null, h.x + 3, h.z + 3, 0, { tag: 'hero' }); nc.tag = 'hero'; g.applyGarage(nc);
+  eq(back && nc.look.body === 0x5fe0b0 && nc.up.engine === 1, 'выехал из зала на улицу; новое купе у отеля — мятное, с улучшенным двигателем');
   g.auto = null; g.leaveCar(true);
 `);
 

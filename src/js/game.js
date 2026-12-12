@@ -8,7 +8,7 @@ import { surface, surfaceR, groundY, pushOut, queryColliders, rayHit, districtAt
 import { Traffic } from './traffic.js';
 import { Peds } from './peds.js';
 import { Vehicles, Car } from './cars.js';
-import { CARS } from './vehicles.js';
+import { CARS, PAINTS, RIMS } from './vehicles.js';
 import { Player, HERO_LOOK } from './player.js';
 import { Boarding } from './board.js';
 import { CarFx } from './carfx.js';
@@ -45,7 +45,9 @@ const STOP = { kill: 0.05, punch: 0.045, bat: 0.07, boom: 0.1, crash: 0.07, runo
 // Отдача: на сколько метров камеру толкает назад выстрел; BOOM — прочь от взрыва рядом
 const RECOIL = { pistol: 0.16, auto: 0.07, shotgun: 0.42, boom: 0.9 };
 const SLOW = { jump: 0.5, jumpT: 2.2, jumpV: 11, dead: 0.35, deadT: 1.3, out: 0.3 };
-const SEE_FOOT = 2.4, SEE_CAR = 3.4; // радиус «окна» к герою за домом, метры: пешком и в машине
+const SEE_FOOT = 2.4, SEE_CAR = 3.4;
+// гараж (этап 4): краска, диски, ступень улучшения (× номер ступени); ups — что улучшается (car.up, car.recalc)
+const GARAGE = { paint: 200, rim: 150, up: 500, ups: [{ id: 'engine', name: 'Двигатель' }, { id: 'brakes', name: 'Тормоза' }, { id: 'tires', name: 'Шины' }, { id: 'susp', name: 'Подвеска' }] }; // радиус «окна» к герою за домом, метры: пешком и в машине
 
 export class Game {
   // o: { engine, world, signals, water, people, ui, input, sound, S, saveFn }
@@ -93,6 +95,30 @@ export class Game {
     this.spawnHero(true);
   }
   keyName(k) { return this.input.touch ? (k === 'use' ? '«Дело»' : this.hero.mode === 'car' ? '«Выйти»' : '«Сесть»') : KEYS[k]; }
+  // ---------- гараж «Палм Раш» (этап 4): зал с машиной на круге — краска, диски, улучшения; ремонт и мойка бесплатно ----------
+  openGarage(car) {
+    if (!this.hall) return false;
+    if (this.police.stars > 0) { this.ui.toast('Сначала оторвитесь от полиции', 2.2, 'bad'); this.sound.play('deny'); return true; }
+    car.vx = car.vz = car.vf = 0; car.speed = 0; car.fix(); car.dirt = car.dirtShown = 0; if (car.setDirt) car.setDirt(0);
+    this.garageCar = car; this.hall.open(car); this.garageUI(); this.sound.play('accept'); return true;
+  }
+  garageCur(car) {
+    const G = car.tag === 'hero' ? this.S.garage : null, pid = (PAINTS.find(q => q.col === (car.look && car.look.body)) || PAINTS[0]).id, rid = (RIMS.find(q => q.col === (car.look && car.look.rim)) || RIMS[0]).id;
+    return { paint: G ? G.paint : pid, rim: G ? G.rim : rid, up: car.up };
+  }
+  garagePrice(k, id) { if (k === 'paint') return id === 'stock' ? 0 : GARAGE.paint; if (k === 'rim') return id === 'stock' ? 0 : GARAGE.rim; const lv = (this.garageCar && this.garageCar.up[id]) || 0; return GARAGE.up * (lv + 1); }
+  garageUI() { const c = this.garageCar; this.ui.garage(this.S, c, { name: CARS[c.kind] ? CARS[c.kind].name : 'Машина', paints: PAINTS, rims: RIMS, ups: GARAGE.ups, cur: this.garageCur(c), price: (k, id) => this.garagePrice(k, id) }); }
+  garageBuy(k, id) {
+    const c = this.garageCar, S = this.S; if (!c) return;
+    const p = this.garagePrice(k, id); if (p > S.money) { this.sound.play('deny'); return; }
+    if (k === 'paint') { const q = PAINTS.find(x => x.id === id); if (!q) return; c.paint = q.col; c.setLook(q.col, c.look ? c.look.rim : null); c.hot = false; if (c.tag === 'hero') S.garage.paint = id; }
+    else if (k === 'rim') { const q = RIMS.find(x => x.id === id); if (!q) return; c.setLook(c.look ? c.look.body : null, q.col); if (c.tag === 'hero') S.garage.rim = id; }
+    else { if (!(id in c.up) || c.up[id] >= 3) return; c.up = { ...c.up, [id]: c.up[id] + 1 }; c.recalc(); if (c.tag === 'hero') S.garage.up = { ...c.up }; }
+    if (p) this.pay(-p); this.sound.play(k === 'up' ? 'repair' : 'buy'); this.hall.envDirty = true; this.garageUI(); this.save();
+  }
+  closeGarage() { if (!this.garageCar) return; this.hall.close(); this.garageCar = null; this.ui.show('play'); this.fade(0.4); }
+  // своё купе появляется у отеля таким, каким его сделали в гараже
+  applyGarage(c) { const G = this.S.garage; if (!G || c.garageOk) return; c.garageOk = true; const P = PAINTS.find(q => q.id === G.paint), R = RIMS.find(q => q.id === G.rim); c.paint = P ? P.col : null; c.setLook(P ? P.col : null, R ? R.col : null); c.up = { engine: 0, brakes: 0, tires: 0, susp: 0, ...G.up }; c.recalc(); }
   save() { const S = this.S, h = this.hero; S.health = Math.round(h.health); S.armor = Math.round(h.armor); S.cur = h.weapon; this.saveFn(); }
   pay(n) {
     if (!n) return; const S = this.S; S.money = Math.max(0, S.money + n); this.ui.setMoney(S.money);
@@ -525,6 +551,7 @@ export class Game {
           this.carfx.impact(car);
         }
         this.carfx.update(dt, car, this.weather.wet);
+        if (car.tag === 'hero' && !car.garageOk) this.applyGarage(car);
         for (const e of car.events) {
           if (e.t === 'curb') snd.play('curb', clamp(e.v / 10, 0.3, 1));
           else if (e.t === 'takeoff') { this.jump = { ramp: e.ramp, v: e.v }; if (e.v > SLOW.jumpV) this.slowMo(SLOW.jump, SLOW.jumpT); } // в полёте время течёт медленнее

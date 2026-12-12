@@ -69,7 +69,7 @@ export class Places {
       case 'home': if (!hero.foot) return false; g.rest(p); return true;
       case 'garage':
         if (!S.hq) { if (S.money < PRICE.hq) { g.ui.toast(`Гараж стоит ${fmt(PRICE.hq)} — пока не хватает`, 2.6, 'bad'); g.sound.play('deny'); return true; } g.pay(-PRICE.hq); S.hq = true; g.sound.play('buy'); g.ui.toast('Гараж «Палм Раш» — ваш! Здесь можно сохраняться, чиниться и красить машины бесплатно', 5, 'good'); g.save(); return true; }
-        if (hero.foot) g.rest(p); else this.spray(hero.car, 0, true);
+        if (hero.foot) g.rest(p); else if (!g.openGarage(hero.car)) this.spray(hero.car, 0, true); // зал с машиной на круге (этап 4)
         return true;
       case 'rob': if (!hero.foot || this.cooling(p) || !hero.armed) { g.sound.play('deny'); return true; } this.startRob(p); return true;
       case 'gun': if (!hero.foot || g.police.stars > 1) { g.sound.play('deny'); return true; } g.openShop(); return true;

@@ -16,6 +16,7 @@ import { StreetProps, STREET_IDS, SPR } from './streetprops.js';
 import { carMaterials } from './car.js';
 import { Car } from './cars.js';
 import { CARS } from './vehicles.js';
+import { GarageHall } from './garage.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { UI } from './ui.js';
@@ -49,6 +50,7 @@ async function boot() {
     resume: () => { if (G.state !== 'pause') return; sound.play('click'); sound.pause(false); ui.show('play'); },
     menu: () => { sound.play('click'); sound.pause(false); sound.engine(0, 0, 0, false); if (!game.police.stars && !game.missions.cur) game.save(); sound.setScene('menu'); ui.menu(hasSave() || !!G.started); },
     shopclose: () => { sound.play('click'); ui.show('play'); },
+    gbuy: (ds) => game.garageBuy(ds.k, ds.id), gclose: () => { sound.play('click'); game.closeGarage(); },
     storyok: () => { const f = ui._ok; ui._ok = null; ui.show('play'); if (f) f(); },
     storyno: () => { sound.play('click'); const f = ui._no; ui._no = null; ui.show('play'); if (f) f(); },
     passok: () => { sound.play('click'); ui.show('play'); },
@@ -68,7 +70,7 @@ async function boot() {
   input.on = {
     enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'help') H.helpok(); },
     use: () => { if (G.state === 'play') game.use(); },
-    pause: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'set') H.back(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); },
+    pause: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'set') H.back(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); },
     map: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); },
     horn: () => { if (G.state === 'play') game.horn(); },
     mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); },
@@ -98,6 +100,7 @@ async function boot() {
   ui.loading(0.88, 'Выгоняем машины из гаражей…'); await frame();
   await Promise.race([firstModels, new Promise(r => setTimeout(r, 9000))]); // медленная сеть — поедем на машинах из кода
   game = new Game({ engine, world, signals, water, people, ui, input, sound, S, saveFn: save });
+  game.hall = new GarageHall(engine); // зал гаража «Палм Раш» (этап 4)
   if (Q.get('night') != null && Q.get('night') !== '') game.forceNight = clamp(+Q.get('night') || 0, 0, 1);
   if (Q.get('rain') != null && Q.get('rain') !== '') game.weather.force = clamp(+Q.get('rain') || 0, 0, 1);
   const sprops = new StreetProps(engine.scene); game.initWreck(sprops);
@@ -156,6 +159,7 @@ async function boot() {
     const gdt = live ? game.warp(dt) : dt; // остановка кадра на ударе и замедление на трюке: игра идёт медленнее настоящего времени
     if (live) { const n = G.steps || 1; for (let i = 0; i < n; i++) game.step(gdt); } else if (st === 'menu') game.idle(dt);
     U.uTime.value = game.time;
+    if (st === 'garage' && game.hall) { game.hall.update(dt); game.hall.render(); window.__frames = (window.__frames || 0) + 1; return; } // зал гаража (этап 4)
     const ng = game.night, wx = game.weather, at = game.atmos;
     // звук: мотор, море, дождь
     if (st === 'play' && car) sound.engine(car.speed / car.P.vmax, input.abs ? input.abs.mag : (Math.abs(car.speed) < 1 || input.thr * car.vf > 0 ? Math.abs(input.thr) : 0), car.skid, true); else sound.engine(0, 0, 0, false);
