@@ -13,6 +13,8 @@ const PI = Math.PI;
 export const NIGHT = { sun: [0.056, 0.058, 0.135], fill: [0.024, 0.02, 0.052], sky: [0.054, 0.046, 0.108], ground: [0.036, 0.026, 0.054] };
 const lerp = (a, b, t) => a + (b - a) * t;
 
+// высота солнца, градусы (этап 6): днём (золотой час), на закате — низко, тени пальм длинные; ночью — «луна»
+export const SUN = { day: 34, low: 11, moon: 22 };
 export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
@@ -118,7 +120,8 @@ export class Engine {
   // 0 — золотой час, 0,5 — закат, 1 — ночь: улицы тёмные, светят фонари, окна, неон и фары (свет фонарей — карта света, lightmap.js)
   setNight(n) {
     this.night = n; this.shadowDirty = true;
-    const el = lerp(36, 21, Math.min(1, n * 2)) * PI / 180; // солнце садится к закату; ночью свет луны с той же стороны
+    const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const el = (n < 0.5 ? lerp(SUN.day, SUN.low, sm(0, 0.5, n)) : lerp(SUN.low, SUN.moon, sm(0.5, 0.8, n))) * PI / 180; // этап 6: к закату солнце опускается до 11° — длинные тени; ночью свет луны с той же стороны
     const hx = -0.6, hz = 0.8;
     this.sunDir.set(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el)).normalize(); U.uSunW.value.copy(this.sunDir);
     // цвета заданы в линейном пространстве (доля света на белой поверхности): день → закат → ночь

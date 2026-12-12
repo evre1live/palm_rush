@@ -44,12 +44,14 @@ function paintOf(tex) {
 }
 
 export class StreetProps {
-  constructor(scene) {
-    this.scene = scene; this.group = new THREE.Group(); this.group.name = 'streetProps'; scene.add(this.group);
+  // table — виды и их места (по умолчанию мелочи улиц STREET; этап 6 — второй набор DRESS из dress.js: вазоны, мотороллеры, фрукты)
+  constructor(scene, table = STREET, name = 'streetProps') {
+    this.scene = scene; this.table = table; this.group = new THREE.Group(); this.group.name = name; scene.add(this.group);
     this.on = false; this.sets = []; this.last = null; this.drawn = 0;
   }
   // места всех видов: из списков штамповки (у каждого образца свой) и зонтов пляжа
   spots(T) {
+    if (T.list) return T.list(); // места готовым списком: { x, y, z, ry, sc, v }
     if (T.beach) return BEACH_UMB.map(u => ({ x: u[0], y: u[1], z: u[2], ry: u[3], sc: 1, v: u[4] }));
     const out = [];
     T.protos().forEach((p, v) => { for (const r of (p && p.rec) || []) { const q = new THREE.Vector3(r.x, r.y, r.z); let ry = r.ry; if (r.m) { q.applyMatrix4(r.m); ry += Math.atan2(r.m.elements[8], r.m.elements[0]); } out.push({ x: q.x, y: q.y, z: q.z, ry, sc: r.sc || 1, v: T.paint ? v : 0 }); } }); // без перекрасок все образцы — одна модель (скамейка и деревянная скамейка)
@@ -58,9 +60,9 @@ export class StreetProps {
   // модели пришли (get — models.js model): все или ничего — без одной вида из кода прятать нельзя
   useModels(get) {
     if (this.on) return false;
-    const ms = {}; for (const [k, T] of Object.entries(STREET)) { const m = get(T.model); if (!m) return false; ms[k] = m; }
+    const ms = {}; for (const [k, T] of Object.entries(this.table)) { const m = get(T.model); if (!m) return false; ms[k] = m; }
     const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
-    for (const [k, T] of Object.entries(STREET)) {
+    for (const [k, T] of Object.entries(this.table)) {
       const m = ms[k], all = this.spots(T), nv = Math.max(1, (T.paint || [null]).length), base = paintOf(m.tex), y0 = CURB - 0.02; // модель стоит низом на тротуаре
       for (let v = 0; v < nv; v++) {
         const list = all.filter(o => o.v === v); if (!list.length) continue;
@@ -89,5 +91,5 @@ export class StreetProps {
     this.drawn = drawn;
   }
   // сколько мест у каждого вида (для проверок)
-  counts() { const o = {}; for (const [k, T] of Object.entries(STREET)) o[k] = this.spots(T).length; return o; }
+  counts() { const o = {}; for (const [k, T] of Object.entries(this.table)) o[k] = this.spots(T).length; return o; }
 }

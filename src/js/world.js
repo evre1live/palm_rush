@@ -15,7 +15,7 @@ export class World {
     this.nightMats = [];
     this.stats = { tris: 0, meshes: 0 };
     this.statics = [];   // неподвижные люди (сидят, стоят, лежат)
-    this.wetK = 0.42;     // сила отражений огней в асфальте (вечером; в дождь будет больше)
+    this.wetK = 0.5;      // сила отражений огней в асфальте (вечером; в дождь будет больше) — этап 6: было 0,42
     this.lmK = 1;         // сила ночного света фонарей и неона на земле и стенах
     this.boats = [];
     this.sites = [];      // знаковые места моделями (см. sites.js)
@@ -103,7 +103,7 @@ export class World {
     M.nglow.color.setScalar((0.12 + 0.5 * n) * (real ? 0.5 : 1));
     M.halo.color.setScalar(Math.max(0, n * 1.1 - 0.1) * (real ? 0.8 : 1));
     const wetNow = U.uWet.value; // в дождь асфальт отражает огни вдвое-втрое сильнее, а зажигаются отражения раньше
-    M.wet.color.setScalar(Math.max(0, n - 0.3 + 0.25 * wetNow) / 0.7 * this.wetK * (1 + 1.5 * wetNow) * (real ? 1 : 0.38) * (1 - 0.7 * Math.max(0, n - 0.5) * 2 * (1 - wetNow))); // без обработки кадра сложение цветов грубее — отражения слабее; ночью сухой асфальт блестит меньше, чем в дождь
+    M.wet.color.setScalar(Math.max(0, n - 0.3 + 0.25 * wetNow) / 0.7 * this.wetK * (1 + 2.0 * wetNow) * (real ? 1 : 0.38) * (1 - 0.7 * Math.max(0, n - 0.5) * 2 * (1 - wetNow))); // без обработки кадра сложение цветов грубее — отражения слабее; ночью сухой асфальт блестит меньше, чем в дождь
     U.uNight.value = n;
     // свет фонарей и вывесок на земле и стенах зажигается к ночи (карта света, lightmap.js)
     const lk = Math.min(1, Math.max(0, (n - 0.4) / 0.5)); U.uLmK.value = lk * lk * (3 - 2 * lk) * this.lmK;

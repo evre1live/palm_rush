@@ -435,6 +435,42 @@ await run('звук', `
   g.police.off = false;
 `);
 
+// этап 6: город как на концептах — улицы, рынок, пляж, птицы, буи, катер, ночь у клуба, низкое солнце к закату
+await run('город', `
+  for (let i = 0; i < 240 && !(d.dress.on && d.birds.on); i++) await new Promise(r => setTimeout(r, 500));
+  fresh(); g.god = true; g.police.off = true; g.police.clear(true);
+  const cnt = d.dress.counts(); eq(d.dress.on && cnt.planter >= 300 && cnt.scooter >= 40 && cnt.fruit >= 10 && cnt.surf >= 4, 'на улицах вазонов ' + cnt.planter + ', мотороллеров ' + cnt.scooter + ', ящиков фруктов ' + cnt.fruit + ', досок ' + cnt.surf + (d.dress.on ? ', модели пришли' : ' — МОДЕЛИ НЕ ПРИШЛИ'));
+  const where = {}; for (const [k, T] of Object.entries(d.dress.table)) for (const o of T.list()) { const v = M.surface(o.x, o.z); where[k + ' ' + v] = (where[k + ' ' + v] || 0) + 1; }
+  eq(!Object.keys(where).some(k => / (road|water)$/.test(k)), 'ничего не стоит на дороге и в воде: ' + Object.entries(where).map(([k, v]) => k + ' ' + v).join(', '));
+  // машины выезжают со стоянок: прямо перед ними (до 12 м, в полосе 1,4 м) нет вазонов и мотороллеров
+  const blockers = [...d.dress.table.planter.list(), ...d.dress.table.scooter.list()]; let inWay = 0;
+  for (const sp of g.vehicles.spots) { const fx = Math.sin(sp.a), fz = Math.cos(sp.a); for (const o of blockers) { const dx = o.x - sp.x, dz = o.z - sp.z, t = dx * fx + dz * fz, l = dx * fz - dz * fx; if (t > 2 && t < 12 && Math.abs(l) < 1.4) inWay++; } }
+  eq(inWay === 0 && g.dressPruned > 0, 'перед стоянками свободно (на пути ' + inWay + '; убрано при сборке ' + g.dressPruned + ')');
+  // рынок: под гирляндами флажков — ящики фруктов у прилавков, голуби на улочке
+  const B = g.birds, L = B.lane; eq(B.on && !!L && B.pg.length >= 12 && B.gs.length >= 12 && B.pel.length >= 5, 'птицы: голубей ' + B.pg.length + ', чаек ' + B.gs.length + ', пеликанов ' + B.pel.length);
+  { const hm = place('home'); tp(hm.x, hm.z); g.forceNight = 0; d.sim(240); } const off = B.pg.filter(b => b.st === 'ground' && !(b.x >= L.x0 && b.x <= L.x1 && Math.abs(b.z - L.z) < 2.5)).length;
+  eq(off === 0, 'голуби и через 4 минуты клюют на рыночной улочке (ушли с неё ' + off + ' из ' + B.pg.length + ')');
+  g.forceNight = 0; d.sim(0.4); const pf = B.pelicansFlying; g.forceNight = 1; d.sim(0.4); const pn = B.pelicansFlying; g.forceNight = 0; d.sim(0.2);
+  eq(pf >= 3 && pn === 0, 'пеликаны днём летают клином (' + pf + '), ночью сидят на пирсе (в воздухе ' + pn + ')');
+  d.sim(9); const pg = B.pg.find(b => b.st === 'ground'), s0 = B.scares;
+  if (pg) { tp(pg.x + 1, pg.z); d.sim(0.4); } eq(!!pg && B.scares > s0 && B.pigeonsUp > 0, 'герой подошёл — голуби вспархивают: в воздухе ' + B.pigeonsUp);
+  d.sim(12); const pg2 = B.pg.find(b => b.st === 'ground'); let up2 = -1;
+  if (pg2) { tp(pg2.x + 14, pg2.z, -Math.PI / 2); S.guns.pistol = 1; S.ammo.pistol = 20; h.cycle(S, 1, 'pistol'); d.sim(0.2); const u0 = B.pigeonsUp; h.cool = 0; g.attack({ x: 0, z: 1 }); d.sim(0.3); up2 = B.pigeonsUp - u0; }
+  eq(up2 > 3, 'выстрел в 14 м — голуби взлетают стаей: ' + up2);
+  // вода: буи и катера — на воде; четыре катера, один — в заливе между островами (концепт 06)
+  const bs = g.buoys.list.filter(q => M.surface(q.x, q.z) === 'water').length; eq(g.buoys.list.length >= 20 && bs === g.buoys.list.length, 'буёв ' + g.buoys.list.length + ', на воде ' + bs);
+  d.sim(3); const bt = g.boats.list.map(q => M.surface(q.m.position.x, q.m.position.z)); eq(bt.length >= 4 && bt.every(v => v === 'water'), 'катеров ' + bt.length + ', все на воде');
+  // люди: на пляже и у отеля вдвое больше; очередь у клуба — только вечером
+  const bw = g.peds.walkers.filter(w => w.path.beach).length, busy = g.peds.walkers.filter(w => w.path.busy).length, sand = g.peds.statics.filter(p => M.surface(p.x, p.z) === 'sand').length;
+  eq(bw >= 30 && busy >= 15 && sand >= 40, 'на пляже гуляют ' + bw + ', отдыхают на песке ' + sand + ', у отеля и на бульварах ' + busy);
+  const nc = g.peds.statics.filter(p => p.night); g.forceNight = 0; d.sim(0.3); const dayV = nc.filter(p => p.vis).length; g.forceNight = 1; d.sim(0.3); const nightV = nc.filter(p => p.vis).length;
+  eq(nc.length >= 10 && dayV === 0 && nightV === nc.length, 'у «Фламинго»: днём никого (' + dayV + '), ночью очередь и охранник (' + nightV + ' из ' + nc.length + ')');
+  // солнце: днём 34°, к закату опускается до 11° — тени длиннее
+  const el = n => { d.engine.setNight(n); return Math.asin(d.engine.sunDir.y) * 180 / Math.PI; }, e0 = el(0), e5 = el(0.5); g.forceNight = null; d.sim(0.2);
+  eq(Math.abs(e0 - 34) < 1 && Math.abs(e5 - 11) < 1, 'высота солнца: днём ' + e0.toFixed(1) + '°, на закате ' + e5.toFixed(1) + '°');
+  g.police.off = false;
+`);
+
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);
 const errs = page.logs.filter(l => !l.includes('GPU stall')); if (errs.length) console.log('--- консоль ---\n' + errs.slice(0, 20).join('\n'));
 await b.close();

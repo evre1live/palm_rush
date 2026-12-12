@@ -105,14 +105,20 @@ export function makeMain(opts = {}) {
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
     patchCommon(sh, true);
-    sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));\n vGlow = aFx.x;');
+    sh.vertexShader = 'varying vec3 vWPw;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));\n vGlow = aFx.x;\n vWPw = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uHdr;\nvarying float vGlow;\nuniform samplerCube uEnv; uniform vec4 uEnvK; float gWin = 0.0;')
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uHdr;\nuniform float uTime;\nvarying float vGlow;\nvarying vec3 vWPw;\nuniform samplerCube uEnv; uniform vec4 uEnvK; float gWin = 0.0;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (vGlow > 0.02) {
     float hk = 1.0 + (uHdr - 1.0) * uNight;
     if (vGlow < 0.26) { // окна: днём стекло, вечером тёплый свет
       vec3 wcol = vGlow < 0.075 ? vec3(1.0,0.78,0.42) : vGlow < 0.125 ? vec3(1.0,0.60,0.30) : vGlow < 0.175 ? vec3(1.0,0.64,0.62) : vGlow < 0.225 ? vec3(0.50,0.72,1.0) : vec3(1.0,0.86,0.55);
+      // комнаты за окнами (этап 6): у каждого окна своя жизнь — где-то темно, где-то лампа у потолка, где-то мерцает телевизор, где-то жалюзи
+      { vec3 cid = floor(vec3(vWPw.x / 2.3, vWPw.y / 3.1, vWPw.z / 2.3)); float rh = fract(sin(dot(cid, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        float fy = fract(vWPw.y / 3.1), lamp = 0.55 + 0.45 * smoothstep(0.25, 0.8, fy), sofa = 1.0 - 0.5 * (1.0 - smoothstep(0.22, 0.34, fy));
+        float blind = rh > 0.82 ? step(0.55, fy) * step(0.5, fract(fy * 16.0)) * 0.65 : 0.0;
+        vec3 room = rh < 0.62 ? wcol : rh < 0.74 ? vec3(0.42, 0.66, 1.0) * (0.78 + 0.22 * sin(uTime * 6.3 + rh * 40.0)) : mix(wcol, vec3(1.0, 0.6, 0.58), 0.5);
+        wcol = room * lamp * sofa * (1.0 - blind) * step(0.2, rh); }
       totalEmissiveRadiance += wcol * uNight * 0.95 * hk; diffuseColor.rgb *= (1.0 - 0.85*uNight); gWin = 1.0 - 0.75 * uNight;
     } else if (vGlow < 0.51) { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.25)*4.0) * (0.3 + uNight) * 1.1 * hk; }
     else { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.5)*2.0) * (0.5+0.8*uNight) * hk; }

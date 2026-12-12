@@ -79,6 +79,46 @@
       "pick": 1,
       "model": "348df18a-7bcc-4a7f-9af0-0b854eb0c858",
       "rig1": "53bfc5a6-7af4-4a1c-8f3b-1494a5e8848d"
+    },
+    "pp-planter": {
+      "concepts": [
+        {
+          "task": "f83142bd-cac5-4107-b200-48b050d881ae",
+          "file": "art/tripo/raw/pp-planter-concept1.jpg"
+        }
+      ],
+      "concept": "f83142bd-cac5-4107-b200-48b050d881ae",
+      "model": "b2324001-aac2-49d4-8934-8edf5d8f3962"
+    },
+    "pp-surf": {
+      "concepts": [
+        {
+          "task": "744fcc31-ccb8-47b3-9f4e-88cee2179ad5",
+          "file": "art/tripo/raw/pp-surf-concept1.jpg"
+        }
+      ],
+      "concept": "744fcc31-ccb8-47b3-9f4e-88cee2179ad5",
+      "model": "f93a1b5b-7eb0-4723-b87b-aca91bc214c0"
+    },
+    "pp-fruit": {
+      "concepts": [
+        {
+          "task": "8eae912f-08ea-45a3-9cc2-4f5b18346707",
+          "file": "art/tripo/raw/pp-fruit-concept1.jpg"
+        }
+      ],
+      "concept": "8eae912f-08ea-45a3-9cc2-4f5b18346707",
+      "model": "8aa9bed7-ab24-4ead-b16f-c69f4a4b9b09"
+    },
+    "pp-scooter": {
+      "concepts": [
+        {
+          "task": "a4b9dbb6-21aa-4c34-a7f6-d465fb6807bb",
+          "file": "art/tripo/raw/pp-scooter-concept1.jpg"
+        }
+      ],
+      "concept": "a4b9dbb6-21aa-4c34-a7f6-d465fb6807bb",
+      "model": "559bdb23-6e77-46d8-b343-9b8d2cfc93ea"
     }
   },
   "ledger": [
@@ -228,6 +268,62 @@
       "type": "animate_rig",
       "task": "53bfc5a6-7af4-4a1c-8f3b-1494a5e8848d",
       "credits": 25
+    },
+    {
+      "at": "2026-12-12T19:26:00.474Z",
+      "label": "pp-planter образец",
+      "type": "text_to_image",
+      "task": "f83142bd-cac5-4107-b200-48b050d881ae",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T19:26:04.936Z",
+      "label": "pp-fruit образец",
+      "type": "text_to_image",
+      "task": "8eae912f-08ea-45a3-9cc2-4f5b18346707",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T19:26:05.198Z",
+      "label": "pp-surf образец",
+      "type": "text_to_image",
+      "task": "744fcc31-ccb8-47b3-9f4e-88cee2179ad5",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T19:26:09.411Z",
+      "label": "pp-scooter образец",
+      "type": "text_to_image",
+      "task": "a4b9dbb6-21aa-4c34-a7f6-d465fb6807bb",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T19:28:16.456Z",
+      "label": "pp-scooter модель",
+      "type": "image_to_model",
+      "task": "559bdb23-6e77-46d8-b343-9b8d2cfc93ea",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T19:28:38.193Z",
+      "label": "pp-planter модель",
+      "type": "image_to_model",
+      "task": "b2324001-aac2-49d4-8934-8edf5d8f3962",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T19:28:45.960Z",
+      "label": "pp-fruit модель",
+      "type": "image_to_model",
+      "task": "8aa9bed7-ab24-4ead-b16f-c69f4a4b9b09",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T19:28:54.649Z",
+      "label": "pp-surf модель",
+      "type": "image_to_model",
+      "task": "f93a1b5b-7eb0-4723-b87b-aca91bc214c0",
+      "credits": 40
     }
   ]
 }

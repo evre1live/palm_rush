@@ -4,6 +4,7 @@
 import { blocks, CURB, ISLANDS, BRIDGES, BEACH, PW, VX, HZ, RT, VT, HT, BW, nodes, surface, groundY, pushOut, sandY } from './map.js';
 import { rng } from './geom.js';
 import { randomLook } from './people.js';
+import { PLACES } from './plan.js';
 
 const O = 2.5;
 const RUN = 4.6;
@@ -57,11 +58,13 @@ export class Peds {
     for (const B of BRIDGES) for (const s of [-1, 1]) line(B.x0 - 4, B.z + s * (B.hw + BW * 0.5), B.x1 + 4, B.z + s * (B.hw + BW * 0.5), { few: true });
     // пляж: вдоль кромки и посередине песка — в купальном
     for (const dx of [7, 22]) line(BEACH.x0 + dx, BEACH.z0 + 10, BEACH.x0 + dx, BEACH.z1 - 10, { beach: true, yOf: (x) => sandY(BEACH, x) });
+    // у отеля «Солана»: тротуар вдоль фасада — людно, как на концепте 01 (этап 6)
+    { const hp = PLACES.find(q => q.id === 'home'); if (hp) { const tx = -hp.nz, tz = hp.nx, ok = (u) => surface(hp.x + tx * u, hp.z + tz * u) === 'walk'; let a = 0, b = 0; while (a > -34 && ok(a - 1)) a--; while (b < 34 && ok(b + 1)) b++; if (b - a > 12) line(hp.x + tx * a, hp.z + tz * a, hp.x + tx * b, hp.z + tz * b, { busy: true, n: 10, y: CURB, wide: 1.4 }); } }
     // рынок: улочка с прилавками
     for (const b of blocks) if (b.lane) line(b.lane.x0 + 1, b.lane.z, b.lane.x1 - 1, b.lane.z, { busy: true, y: CURB + 0.02, wide: 2.2 });
     // расселить
     for (const p of P) {
-      const n = p.busy ? 9 : p.beach ? Math.round(p.len / 46) : p.few ? Math.max(1, Math.round(p.len / 110)) : p.closed ? 3 + (R() < 0.5 ? 1 : 0) : Math.max(1, Math.round(p.len / 75));
+      const n = p.busy ? (p.n || 9) : p.beach ? Math.round(p.len / 23) : p.few ? Math.max(1, Math.round(p.len / 110)) : p.closed ? 3 + (R() < 0.5 ? 1 : 0) : Math.max(1, Math.round(p.len / 75));
       for (let k = 0; k < n; k++) this.spawn(p, R() * p.len);
     }
     void world;

@@ -27,8 +27,13 @@ function landMask() {
     return og.getImageData(0, 0, W, H).data;
   };
   const near = blur(6), wide = blur(40);
+  // синий канал (этап 6): мелководье с песчаным дном — у пляжа, вокруг острова Фламинго и у марины; у причалов порта и стенок материка глубоко
+  b.fillStyle = '#000'; b.fillRect(0, 0, W, H); b.fillStyle = '#fff';
+  for (const L of LANDS) if (L.surf === 'sand' || L.id === 'marina') rect(L);
+  for (const I of ISLANDS) if (I.id === 'S') rect(I);
+  const sand = blur(SHALLOW.blur);
   const img = g.createImageData(W, H);
-  for (let i = 0; i < W * H; i++) { img.data[i * 4] = near[i * 4]; img.data[i * 4 + 1] = wide[i * 4]; img.data[i * 4 + 2] = 0; img.data[i * 4 + 3] = 255; }
+  for (let i = 0; i < W * H; i++) { img.data[i * 4] = near[i * 4]; img.data[i * 4 + 1] = wide[i * 4]; img.data[i * 4 + 2] = sand[i * 4]; img.data[i * 4 + 3] = 255; }
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.flipY = false;
@@ -36,6 +41,8 @@ function landMask() {
   return t;
 }
 
+// мелководье (этап 6): на сколько метров от берега видно дно (размытие маски), и как вода окрашивает песок
+export const SHALLOW = { blur: 30, from: 0.03, to: 0.5 };
 export function makeWater(quality = 'high') {
   const geo = new THREE.PlaneGeometry(BOUNDS.x1 - BOUNDS.x0 + 1600, BOUNDS.z1 - BOUNDS.z0 + 1600, 1, 1); // с запасом: карту можно отвести далеко к порту и аэропорту
   geo.rotateX(-Math.PI / 2);
@@ -63,7 +70,7 @@ float voro(vec2 x, float t){ vec2 n=floor(x), f=fract(x); float md=8.0; for(int 
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(wh1(i),wh1(i+vec2(1,0)),f.x), mix(wh1(i+vec2(0,1)),wh1(i+vec2(1,1)),f.x), f.y); }`)
       .replace('#include <map_fragment>', `
   vec2 p = vWP.xz;
-  vec2 mk = texture2D(uMask, (p - uB.xy) * uB.zw).rg;
+  vec3 mk = texture2D(uMask, (p - uB.xy) * uB.zw).rgb;
   float depth = 1.0 - smoothstep(0.0, 0.5, mk.g);
   float big = vnoise(p*0.018 + vec2(uTime*0.01, 0.0));
   vec3 wc = mix(uShallow, uMid, smoothstep(0.0, 0.55, depth + big*0.25));
@@ -73,6 +80,20 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix
   ${quality === 'low' ? 'float c2 = c1;' : 'float c2 = voro(q*1.83 + 7.3, uTime*1.1 + 2.0);'}
   float net = smoothstep(0.30, 0.95, c1) * 0.75 + smoothstep(0.35, 1.0, c2) * 0.45;
   wc += net * vec3(0.20, 0.34, 0.27) * (1.0 - 0.45*uNight);
+  // мелководье: сквозь воду видно дно — песок с рябью, тёмные камни с водорослями, кораллы, по дну бегут световые сетки (концепт 06)
+  { float sh = smoothstep(${SHALLOW.from.toFixed(2)}, ${SHALLOW.to.toFixed(2)}, mk.b);
+    if (sh > 0.001) {
+      float rk = smoothstep(0.6, 0.7, vnoise(p * 0.17 + 11.0)) * (1.0 - 0.6 * sh);
+      float co = smoothstep(0.62, 0.72, vnoise(p * 0.33 + 5.0)) * (1.0 - rk) * smoothstep(0.05, 0.45, 1.0 - sh * 0.8);
+      vec3 sb = vec3(0.96, 0.93, 0.84) * (0.92 + 0.08 * sin(p.x * 1.9 + p.y * 0.6 + vnoise(p * 0.3) * 5.0));
+      sb = mix(sb, mix(vec3(0.27, 0.34, 0.33), vec3(0.24, 0.42, 0.30), vnoise(p * 0.8)), rk * 0.9);
+      float cv = vnoise(p * 0.7 + 2.0);
+      sb = mix(sb, cv < 0.33 ? vec3(1.0, 0.42, 0.55) : cv < 0.66 ? vec3(0.98, 0.6, 0.28) : vec3(0.72, 0.45, 0.95), co * 0.85);
+      float cau = smoothstep(0.42, 0.85, c1) * 0.65 + smoothstep(0.5, 0.95, c2) * 0.45;
+      sb += cau * vec3(0.36, 0.40, 0.33) * (1.0 - 0.8 * uNight);
+      vec3 seen = sb * vec3(0.30, 0.80, 0.82) * (1.0 - 0.3 * (1.0 - sh)); // вода красит дно в бирюзу: глубже — темнее
+      wc = mix(wc, seen, sh * (1.0 - 0.75 * uNight) * (1.0 - 0.6 * uRain));
+    } }
   // тёмные пятна дна
   float bed = vnoise(p*0.07 + 3.1);
   wc *= 1.0 - smoothstep(0.62, 0.9, bed) * 0.16 * (1.0 - depth*0.6);

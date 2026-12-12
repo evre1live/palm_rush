@@ -18,10 +18,11 @@ import { Missions } from './missions.js';
 import { WEAPONS, WORDER, ARMOR_PRICE, rayCircle, rayCar, Fx, Pickups } from './combat.js';
 import { DriveFx } from './drivefx.js';
 import { Knock, Crates, KNOCK } from './wreck.js';
-import { RouteFx, Boats } from './fx.js';
+import { RouteFx, Boats, Buoys } from './fx.js';
 import { Weather, makeRain } from './weather.js';
 import { Atmos, mistAt, raysAt } from './atmos.js';
 import { PLACES, placeById } from './plan.js';
+import { pruneDress } from './dress.js';
 import { PORT_SPOTS } from './lands.js';
 import { SPOTS, RICH, COMMON, spotNear } from './parking.js';
 import { BLIP } from './minimap.js';
@@ -63,7 +64,7 @@ export class Game {
     this.board = new Boarding(scene, this.people); // посадка через дверь — картинка (этап 2)
     this.carfx = new CarFx(this); // разбитые фары и бамперы, грязь, занос со счётом (этап 4)
     { const p = placeById('hq'); if (p) { const x = p.x - 5.6, z = p.z + 2.4; this.mech = this.people.add({ look: { ...HERO_LOOK, cast: 'mech', top: 0x26242c, bottom: 0xff8a3c, h: 1, glasses: false }, x, z, y: groundY(x, z), a: -Math.PI / 2, static: true, seed: 777 }); this.mech.acts = ['fold', 'talk', 'look', 'relax']; } } // механик у ворот гаража (этап 4)
-    this.vehicles = new Vehicles(scene, this.makeSpots());
+    { const sp = this.makeSpots(); this.dressPruned = pruneDress(sp); this.vehicles = new Vehicles(scene, sp); } // машины выезжают со своих мест: вазоны и мотороллеры на пути убраны (этап 6)
     this.fx = new Fx(scene); this.pickups = new Pickups(scene); this.dfx = new DriveFx(scene);
     this.routeFx = new RouteFx(scene); this.routeFx.setTint(0xff5fb0); this.route = null; this.routeT = 0;
     this.police = new Police({ traffic: this.traffic, people: this.people, peds: this.peds, hooks: {
@@ -73,6 +74,7 @@ export class Game {
     this.places = new Places(this); this.missions = new Missions(this);
     this.weather = new Weather(); this.weather.on = S.set.rain !== false; this.rainFx = makeRain(); scene.add(this.rainFx); this.atmos = new Atmos();
     this.boats = new Boats(scene, this.water); this.boatWays();
+    this.buoys = new Buoys(scene, this.buoyList()); // буи у пляжа, марины и порта (этап 6)
     this.peds.carNear = (x, z) => this.traffic.near(x, z, 11) || (!!this.hero.car && this.hero.car.speed > 1.5 && Math.hypot(this.hero.car.x - x, this.hero.car.z - z) < 12);
     this.vehicles.onExplode = c => this.exploded(c); this.vehicles.onSunk = c => this.carSunk(c);
     // улица ломается: любая настоящая машина сбивает гидранты, урны, скамейки и крушит ящики (car.js зовёт onKnock)
@@ -246,12 +248,21 @@ export class Game {
     this.flams = [];
     for (const [x, z] of F) { if (this.flams.length >= 10) break; const id = 'f' + this.flams.length; if (!ok(x, z)) continue; this.flams.push(id); if (!this.S.flam[id]) at('flam', x, z, { id, size: 1.05 }); }
   }
+  // буи (этап 6): граница купания вдоль пляжа — жёлтые; фарватер у марины и у причала порта — красно-белые
+  buoyList() {
+    const L = [];
+    for (let z = BEACH.z0 + 14; z < BEACH.z1 - 12; z += 19) L.push({ x: BEACH.x1 + 9, z });
+    const mar = LANDS.filter(l => l.id === 'marina'); if (mar.length) { const x0 = Math.min(...mar.map(l => l.x0)), z0 = Math.min(...mar.map(l => l.z0)), z1 = Math.max(...mar.map(l => l.z1)); for (const dz of [-10, 4, 18]) L.push({ x: x0 - 9, z: (z0 + z1) / 2 + dz, red: true }); }
+    for (const dx of [-14, 0, 14]) L.push({ x: (DOCK.x0 + DOCK.x1) / 2 + dx, z: DOCK.z1 + 12, red: true });
+    return L.filter(o => surface(o.x, o.z) === 'water');
+  }
   // катера ходят по открытой воде: океан за пляжем, северная бухта, южный залив
   boatWays() {
     const B = this.boats.list, way = (b, o) => Object.assign(b, o, { rx: o.axis === 'x' ? o.L + o.r : o.r, rz: o.axis === 'x' ? o.r : o.L + o.r, P: 4 * o.L + 2 * Math.PI * o.r });
     if (B[0]) way(B[0], { cx: (MAIN.x1 + EAST.x0) / 2, cz: MAIN.z0 - 62, axis: 'x', L: 120, r: 12, v: 6 });
     if (B[1]) way(B[1], { cx: (DOCK.x1 + EAST.x0) / 2 + 20, cz: EAST.z1 + 70, axis: 'x', L: 90, r: 9, v: 6.5 });
     if (B[2]) way(B[2], { cx: BEACH.x1 + 46, cz: 0, axis: 'z', L: 150, r: 10, v: 4 });
+    if (B[3]) way(B[3], { cx: (STAR.x1 + EAST.x0) / 2, cz: 0, axis: 'z', L: 44, r: 6.5, v: 8 }); // катер в заливе между Фламинго и Бич-Айлендом (этап 6)
   }
   // ---------- начало игры, сохранение ----------
   spawnHero(first) {
@@ -385,7 +396,7 @@ export class Game {
       else if (this.knock) { const tag = this.knock.hit(o, dx / d * v, dz / d * v, true); if (tag) this.knocked(tag, o.x, o.z, v, false); }
     }
     for (const o of this.vehicles.list) if (o !== c && Math.hypot(o.x - c.x, o.z - c.z) < R + 3) this.breakGlass(o, o.x, o.z, (o.x - c.x) / R, (o.z - c.z) / R, 1);
-    for (const o of this.traffic.cars) if (Math.hypot(o.x - c.x, o.z - c.z) < R + 3) this.breakGlass(o, o.x, o.z, (o.x - c.x) / R, (o.z - c.z) / R, 1); this.sound.play('explode', 0.35 + 0.65 * this.vol(c.x, c.z, 120), this.pan(c.x, c.z)); this.shake = Math.max(this.shake, 1.2 * this.vol(c.x, c.z, 45));
+    for (const o of this.traffic.cars) if (Math.hypot(o.x - c.x, o.z - c.z) < R + 3) this.breakGlass(o, o.x, o.z, (o.x - c.x) / R, (o.z - c.z) / R, 1); this.sound.play('explode', 0.35 + 0.65 * this.vol(c.x, c.z, 120), this.pan(c.x, c.z)); if (this.birds) this.birds.scare(c.x, c.z, 45); this.shake = Math.max(this.shake, 1.2 * this.vol(c.x, c.z, 45));
     this.peds.scare(c.x, c.z, 42, 2); this.police.crime('boom', c.x, c.z);
     for (const w of this.peds.walkers) { if (w.st === 'down' || w.held) continue; const d = Math.hypot(w.p.x - c.x, w.p.z - c.z); if (d < R) this.peds.hurt(w, 120 * (1 - d / R), c.x, c.z, 'boom'); }
     for (const ag of [...this.police.cops]) { const d = Math.hypot(ag.p.x - c.x, ag.p.z - c.z); if (d < R && this.police.hurt(ag, 110 * (1 - d / R), c.x, c.z)) this.copDown(ag); }
@@ -463,7 +474,7 @@ export class Game {
     { const rk = W.pellets ? RECOIL.shotgun : W.auto ? RECOIL.auto : RECOIL.pistol; this.camK.x -= dir.x * rk; this.camK.z -= dir.z * rk; }
     const n = W.pellets || 1, a0 = Math.atan2(dir.x, dir.z);
     for (let i = 0; i < n; i++) { const a = a0 + (this.R() - 0.5) * 2 * W.spread; this.shoot(ox, oy, oz, Math.sin(a), Math.cos(a), W, h.car); }
-    this.peds.scare(h.x, h.z, W.noise || 36, 1); this.police.crime('shots', h.x, h.z);
+    this.peds.scare(h.x, h.z, W.noise || 36, 1); this.police.crime('shots', h.x, h.z); if (this.birds) this.birds.scare(h.x, h.z, 30); // голуби вспархивают (этап 6)
     for (const c of this.traffic.cars) if (!c.cop && Math.abs(c.x - h.x) < 26 && Math.abs(c.z - h.z) < 26) c.panic = Math.max(c.panic, 4.5);
     this.ui.setWeapon(W.id, S.ammo[W.id]);
   }
@@ -517,7 +528,7 @@ export class Game {
   // меню: город живёт, герой стоит у отеля
   idle(dt) {
     const h = this.hero; this.time += dt; this.night = this.forceNight != null ? this.forceNight : nightOf(this.S.time);
-    this.signals.update(dt); this.boats.update(dt); this.atmos.update(dt, this.time, 430, this.weather.rain, true); this.atmos.mist = 0; this.atmos.rays = this.forceNight != null ? 0 : raysAt(phaseOf(this.S.time), 430);
+    this.signals.update(dt); this.boats.update(dt); this.buoys.update(dt); this.atmos.update(dt, this.time, 430, this.weather.rain, true); this.atmos.mist = 0; this.atmos.rays = this.forceNight != null ? 0 : raysAt(phaseOf(this.S.time), 430);
     this.traffic.obst.length = 0; this.traffic.update(dt, h, this.peds); this.traffic.events.length = 0;
     this.peds.update(dt, { hero: h, cars: [] }); this.peds.events.length = 0; this.board.update(dt); this.people.update(dt);
     const port = this.engine.height > this.engine.width, tx = h.x + (port ? CF.x * -6 : CR.x * -8 + CF.x * 1.5), tz = h.z + (port ? CF.z * -6 : CR.z * -8 + CF.z * 1.5), k = 1 - Math.exp(-dt * 3);
@@ -530,7 +541,7 @@ export class Game {
     this.time += dt; S.playT += dt; S.time = (S.time + dt) % 1440; this.night = this.forceNight != null ? this.forceNight : nightOf(S.time);
     this.atmos.update(dt, this.time, 430, this.weather.rain, true);
     { const x = phaseOf(S.time), fc = this.forceNight != null; this.atmos.mist = fc ? 0 : mistAt(x, 430) * (1 - Math.min(1, this.weather.rain * 2.5)); this.atmos.rays = fc ? 0 : raysAt(x, 430) * (1 - Math.min(1, this.weather.rain * 2)); }
-    this.signals.update(dt); this.weather.update(dt); this.people.rain = this.weather.rain; this.boats.update(dt);
+    this.signals.update(dt); this.weather.update(dt); this.people.rain = this.weather.rain; this.boats.update(dt); this.buoys.update(dt);
     if (this.fadeT > 0) { this.fadeT -= dt; if (this.fadeT <= 0) ui.fade(false); }
     this.hitCd -= dt;
     const inp = this.auto ? this.auto(dt) : this.input.poll();
@@ -601,6 +612,8 @@ export class Game {
         const k = this.vol(c.x, c.z, 45) * (c.dead ? 0.7 : 1); if (k > bl) { bl = k; bp = this.pan(c.x, c.z); }
       }
       snd.burn(h.down ? 0 : bl, bp); }
+    if (this.birds) this.birds.update(dt, this.night, h.x, h.z, h.mode === 'foot' && h.speed > 3.6); // птицы: пеликаны, чайки, голуби (этап 6)
+    { const on = this.night > 0.45; if (on !== this.nightCrowd) { this.nightCrowd = on; for (const p of this.peds.statics) if (p.night) { p.vis = on; p.dirty = true; } } } // очередь у клуба — только вечером и ночью
     // --- прохожие, полиция, места, задания
     this.peds.update(dt, { hero: h, cars: V.list });
     this.police.update(dt, h);

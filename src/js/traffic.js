@@ -4,7 +4,7 @@ import { nodes, edges, armOffsets, SW, turnPath, edgeBack, edgePoint, dirAt } fr
 import { TEX, U, addKeepA } from './gfx.js';
 import { rng, Batch } from './geom.js';
 import { carSolid, TRAFFIC_LOOKS, CARS } from './vehicles.js';
-import { carMaterials, blobGeo, DYN } from './car.js';
+import { carMaterials, blobGeo, DYN, NIGHT_LIGHT } from './car.js';
 import { model, carMat, repaint, sigUniforms, lampGlow, glassMat, carSeats, lodOf } from './models.js';
 import { C } from './config.js';
 
@@ -94,7 +94,7 @@ export class Traffic {
       let boxPeople = null;
       if (P.model === 'traffic-conv') { const pp = boxPeople = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
       if (P.glass) { const gl = new THREE.Mesh(P.glass, GM); gl.renderOrder = DYN; mesh.add(gl); }
-      const bg = new THREE.PlaneGeometry(6.4, 9.2); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, P.L1 + 4.35);
+      const bg = new THREE.PlaneGeometry(6.4, NIGHT_LIGHT.beamLen - 1.3); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, P.L1 + (NIGHT_LIGHT.beamLen - 1.3) / 2 - 0.25);
       const beam = new THREE.Mesh(bg, M.beamMat); beam.renderOrder = 8; mesh.add(beam);
       let bar = null; if (cop) { bar = lightBar(P.H || 1.6); mesh.add(bar); }
       const c = { kind: P.kind || 'sedan', paint: P.paint == null ? null : P.paint, hp: (CARS[P.kind] || CARS.sedan).hp, panic: 0, cop, hot: false, vHot: 15.5, shift: 0, bar, mesh, sig: sig ? sig.uSig.value : null, spinU: spin ? spin.uSpin.value : null, wr: P.meta ? P.meta.wr : 0.33, wb: P.meta && P.meta.wheels ? P.meta.wheels[0][2] - P.meta.wheels[2][2] : 2.6, spinA: 0, steerV: 0, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: k != null ? k : R.range(0.86, 1.1), honk: 0, boxPeople, seats: P.meta ? carSeats(P.meta) : null, seat(i) { return this.seats ? this.seats[i] || null : null; }, seatObj() { return this.mesh; }, conv: P.model === 'traffic-conv' };

@@ -153,7 +153,7 @@ export class People {
     if (!this.free.length) return null;
     const idx = this.free.pop();
     const R = rng((o.seed || (idx * 7919 + 13)) >>> 0);
-    const p = { idx, x: o.x || 0, y: o.y !== undefined ? o.y : 0.14, z: o.z || 0, a: o.a || 0, pose: o.pose || 'stand', phase: R() * 6.28, speed: 0, moving: false, look: o.look || randomLook(R, o), vis: true, hop: 0, tilt: 0, wave: 0, carry: 0, scale: 1, dirty: true, static: !!o.static, t: 0, act: null, actT: 0, gun: 0, fall: 0, sink: 0 };
+    const p = { idx, x: o.x || 0, y: o.y !== undefined ? o.y : 0.14, z: o.z || 0, a: o.a || 0, pose: o.pose || 'stand', phase: R() * 6.28, speed: 0, moving: false, look: o.look || randomLook(R, o), vis: true, hop: 0, tilt: 0, wave: 0, carry: 0, scale: 1, dirty: true, static: !!o.static, night: !!o.night, t: 0, act: null, actT: 0, gun: 0, fall: 0, sink: 0 };
     this.list.push(p); this.colors(p);
     return p;
   }

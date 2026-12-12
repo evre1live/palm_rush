@@ -14,6 +14,8 @@ import * as MAP from './map.js';
 import { surfaceR } from './map.js';
 import { zonesAt } from './zones.js';
 import { StreetProps, STREET_IDS, SPR } from './streetprops.js';
+import { DRESS, DRESS_IDS } from './dress.js';
+import { Birds } from './birds.js';
 import { carMaterials } from './car.js';
 import { Car } from './cars.js';
 import { CARS } from './vehicles.js';
@@ -105,6 +107,8 @@ async function boot() {
   if (Q.get('night') != null && Q.get('night') !== '') game.forceNight = clamp(+Q.get('night') || 0, 0, 1);
   if (Q.get('rain') != null && Q.get('rain') !== '') game.weather.force = clamp(+Q.get('rain') || 0, 0, 1);
   const sprops = new StreetProps(engine.scene); game.initWreck(sprops);
+  const dress = new StreetProps(engine.scene, DRESS, 'dressProps'); // вазоны, мотороллеры, фрукты, доски (этап 6)
+  const birds = game.birds = new Birds(engine.scene); // пеликаны, чайки, голуби (этап 6)
   mini = new Minimap(ui.el('minimap')); mini.resize(Math.round((ui.touch ? 150 : 176) * ui.hs));
   ui.loading(0.95, 'Рисуем карту…'); await frame();
   mini.bake();
@@ -115,7 +119,8 @@ async function boot() {
   const folkLoad = Q.get('folk') === '0' ? Promise.resolve() : Promise.all([loadClips(), ...FOLK_IDS.map(id => id === 'pd-rico' || id === 'pd-mech' ? loadFolk(id, false, 4) : loadFolk(id, TEXQ.small, 170))]).then(([ok, ...types]) => { if (ok) people.setFolk(types); }).catch(e => console.warn('люди-модели', e));
   const propLoad = (async () => { for (const p of PROPS3D) { try { attachProp(world, p, await loadModel(p.id)); } catch (e) { /* без модели — пусто */ } } })();
   const lateLoad = loadModels([...STREET_IDS, 'bt-yacht', 'bt-motor', 'bt-sail'].filter(id => MODELS[id])).then(() => { try { game.boats.useModels(model); } catch (e) { console.warn('лодки', e); } try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } });
-  G.all = Promise.all([siteRun(), siteRun(), siteRun(), folkLoad, propLoad, lateLoad]).then(() => { G.modelsDone = true; reAO(); });
+  const dressLoad = loadModels([...DRESS_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id])).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
+  G.all = Promise.all([siteRun(), siteRun(), siteRun(), folkLoad, propLoad, lateLoad, dressLoad]).then(() => { G.modelsDone = true; reAO(); });
 
   function applyQuality() {
     let q = S.set.quality; if (q === 'auto') q = G.autoQ || (coarse ? 'mid' : 'high');
@@ -183,7 +188,7 @@ async function boot() {
     // камера
     const shx = game.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * game.shake * 0.5 : 0;
     engine.look(game.cam.x + shx + game.camK.x, game.cam.z + shx * 0.6 + game.camK.z, game.zoom, 0);
-    sprops.update(game.cam.x, game.cam.z, SPR.iso / game.zoom + SPR.isoPad);
+    sprops.update(game.cam.x, game.cam.z, SPR.iso / game.zoom + SPR.isoPad); dress.update(game.cam.x, game.cam.z, SPR.iso / game.zoom + SPR.isoPad);
     const play = st === 'play' || st === 'dead';
     game.dfx.update(play ? gdt : 0, car, engine, ng, play && !!car, wx.wet);
     game.fx.update(play ? gdt : 0, engine, ng);
@@ -202,7 +207,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt };
   ui.loading(1, 'Готово'); await frame();
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

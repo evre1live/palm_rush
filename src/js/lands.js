@@ -277,8 +277,9 @@ export function buildBeach(world) {
     b.stamp(PROTO.lounger[i % 3], ux + 1.2, y, uz + 0.8, Math.PI / 2 + R.range(-0.3, 0.3));
     if (i % 2) b.stamp(PROTO.lounger[(i + 1) % 3], ux + 1.3, y, uz - 0.9, Math.PI / 2 + R.range(-0.3, 0.3));
     else { const tc = R.pick([0xff5a8a, 0x4fa8b8, 0xffc94a, 0xfff6ea]); flat(b, [ux + 0.6, uz - 1.5], [ux + 2.5, uz - 1.4], [ux + 2.5, uz - 0.5], [ux + 0.6, uz - 0.6], y + 0.03, tc); }
-    if (i % 3 === 0) world.person(ux + 1.2, uz + 0.8, Math.PI / 2, { beach: true, pose: 'lie', y: y + 0.32, legs: 'shorts', top: R.pick([0xff5a8a, 0x4fa8b8, 0xfff6ea, 0xffc94a]) });
-    if (i % 4 === 1) world.person(ux + R.range(3, 6), uz + R.range(-2, 2), R() * 6.28, { beach: true, y: yAt(ux + 4) - 0.05, legs: 'shorts', hat: R() < 0.4 ? 'straw' : null });
+    if (i % 3 !== 2) world.person(ux + 1.2, uz + 0.8, Math.PI / 2, { beach: true, pose: 'lie', y: y + 0.32, legs: 'shorts', top: R.pick([0xff5a8a, 0x4fa8b8, 0xfff6ea, 0xffc94a]) });
+    if (i % 2 === 1) world.person(ux + R.range(3, 6), uz + R.range(-2, 2), R() * 6.28, { beach: true, y: yAt(ux + 4) - 0.05, legs: 'shorts', hat: R() < 0.4 ? 'straw' : null }); // этап 6: людей на пляже вдвое больше
+    if (i % 4 === 3) world.person(ux - 1.2, uz + R.range(-1, 1), R() * 6.28, { beach: true, pose: 'sit', y: y + 0.02, legs: 'shorts', top: R.pick([0xff5a8a, 0x4fa8b8, 0xfff6ea, 0xffc94a, 0x62f0b4]) });
     if (i % 5 === 2) b.ball(ux + 3.2, y + 0.3, uz + 1.6, 0.3, 0.3, 0.3, 0xfff6ea, { ws: 8, hs: 5, col2: 0xff5a8a });
   }
   // волейбол

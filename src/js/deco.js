@@ -133,6 +133,16 @@ function marketStall(ch, M, w, R, cA, cB, kind) {
   const p = new THREE.Vector3(0, hF - 0.32, 1.0).applyMatrix4(M), g = new THREE.Vector3(0, 0, 1.7).applyMatrix4(M);
   halo(ch.halo, p.x, p.y, p.z, 1.5, 0xffd9a0); pool(ch.halo, g.x, g.z, 6.5, 0x70481f);
 }
+// флажки-треугольники на шнуре между двумя стенами (этап 6, концепт 02): провисают посередине, цвета по кругу
+export function bunting(ch, xa, za, xb, zb, y, R, sag = 0.7) {
+  const b = ch.main, L = Math.hypot(xb - xa, zb - za), n = Math.max(6, Math.round(L / 0.62)), pts = [], cols = [0xff5a8a, 0xffd23c, 0x3fc9b8, 0xfff6ea, 0xff8a3c, 0x8a6cff];
+  for (let i = 0; i <= n; i++) { const t = i / n; pts.push([xa + (xb - xa) * t, y - Math.sin(Math.PI * t) * sag, za + (zb - za) * t]); }
+  b.tube(pts, 0.012, 3, 0xe9e2d8);
+  const nx = -(zb - za) / L, nz = (xb - xa) / L, k0 = R.int(0, 5);
+  for (let i = 0; i < n; i++) { const p = pts[i], q = pts[i + 1], c = cols[(i + k0) % 6], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - 0.36, (p[2] + q[2]) / 2];
+    b.tri(p, q, m, c); b.tri(q, p, m, c); } // две стороны: флажок видно и с той, и с другой стороны
+  void nx; void nz;
+}
 // гирлянда лампочек между двумя столбиками
 function stringLights(ch, xa, za, xb, zb, y, R) {
   const b = ch.main, L = Math.hypot(xb - xa, zb - za), n = Math.max(4, Math.round(L / 0.95)), pts = [];

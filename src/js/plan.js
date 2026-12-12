@@ -8,7 +8,7 @@ import { rng, shade } from './geom.js';
 import { building, frameS, frameDiag, STYLES } from './buildings.js';
 import { PROTO, pool, halo, glowQuad, bougainvillea, crate, umbrella, tableSet } from './props.js';
 import { houseLot, paveRect, gardenStrip, quadBlock, nextStyle } from './city.js';
-import { neonBB, marketStall, stringLights } from './deco.js';
+import { neonBB, marketStall, stringLights, bunting } from './deco.js';
 import { MODELS } from './models.js';
 import { palmPit } from './street.js';
 import { parkLot, RICH } from './parking.js';
@@ -16,6 +16,8 @@ import { parkLot, RICH } from './parking.js';
 // места игры: { id, kind, name, x, z (точка у входа на тротуаре), nx, nz (наружу от фасада), … }
 export const PLACES = [];
 export const placeById = id => PLACES.find(p => p.id === id);
+// места моделей улицы (этап 6, dress.js): фрукты у прилавков рынка и доски у сёрф-лавки — { x, z, ry }
+export const FRUIT = [], SURF = [];
 function addPlace(o) { if (!o.id) o.id = o.kind + PLACES.filter(p => p.kind === o.kind).length; PLACES.push(o); return o; }
 
 let ART = null;
@@ -82,11 +84,14 @@ function marketBlock(world, blk, R) {
   const cols = [[0xff8fa8, 0xfff6ea], [0x8fd9bb, 0xfff6ea], [0xffc94a, 0xfff6ea], [0xff7f66, 0xfff0d6], [0x6fb8e0, 0xfff6ea]];
   for (let k = 0; k < 7; k++) {
     const sx = x0 + 5 + k * ((x1 - x0 - 10) / 6);
+    if (Math.abs(sx - cx) > hw + 1.4 && k % 3 !== 1) for (const u of [-2.65, 2.65]) FRUIT.push({ x: sx + u, z: zc - lane + 1.7, ry: Math.PI / 2 }); // ящики с фруктами по бокам фруктового прилавка (этап 6)
+    if (k < 6) for (const u of [-2.55, 2.55]) if ((k + (u > 0 ? 1 : 0)) % 2 === 0) FRUIT.push({ x: sx + 4.4 + u, z: zc + lane - 1.7, ry: -Math.PI / 2 });
     if (Math.abs(sx - cx) > hw + 1.4) { marketStall(world.at(sx, zc - lane + 1), frameS(sx, zc - lane + 0.6), 3.6, R, cols[k % 5][0], cols[k % 5][1], k % 3 === 1 ? 'fish' : 'fruit'); addRect(sx - 1.8, zc - lane + 0.5, sx + 1.8, zc - lane + 2.4, 'stall'); world.person(sx + 0.2, zc - lane + 1.1, 0.2, { y: CURB + 0.02, apron: 0xfff6ea, top: R.pick([0xfff6ea, 0xff8fa8, 0x8fd9bb]) }); }
     if (k < 6) { const tx = sx + 4.4; marketStall(world.at(tx, zc + lane - 1), frameDiag(tx, zc + lane - 0.6, Math.PI), 3.4, R, cols[(k + 2) % 5][0], cols[(k + 2) % 5][1], 'fruit'); addRect(tx - 1.7, zc + lane - 2.4, tx + 1.7, zc + lane - 0.5, 'stall'); world.person(tx - 0.2, zc + lane - 1.1, Math.PI + 0.2, { y: CURB + 0.02, apron: 0xfff6ea, hat: 'straw' }); }
   }
   // гирлянды поперёк улочки, ящики, вазоны, покупатели
   for (let k = 0; k < 4; k++) { const gx = x0 + 9 + k * ((x1 - x0 - 18) / 3); stringLights(world.at(gx, zc), gx, zc - lane + 0.3, gx + 2.5, zc + lane - 0.3, CURB + 4.6, R); }
+  for (let k = 0; k < 5; k++) { const gx = x0 + 4 + k * ((x1 - x0 - 8) / 4); bunting(world.at(gx, zc), gx - 1.2, zc - lane - 0.1, gx + 1.6, zc + lane + 0.1, CURB + 5.2, R, 0.9); } // флажки (этап 6)
   for (let k = 0; k < 8; k++) { const px = R.range(x0 + 3, x1 - 3), pz = zc + R.range(-1.6, 1.6); if (k < 4) { crate(world.at(px, pz).main, px, CURB + 0.02, pz + (k % 2 ? 2.4 : -2.4), 0.8, 0.6, 0.6, C.wood, R() * 3); } world.person(px, pz, R() * 6.28, { y: CURB + 0.02, bag: R() < 0.5 ? 'tote' : null }); }
   for (const [px, pz] of [[x0 - 2.3, zc - lane - 0.9], [x0 - 2.3, zc + lane + 0.9], [x1 + 2.3, zc - lane - 0.9], [x1 + 2.3, zc + lane + 0.9]]) { const b = world.at(px, pz).main; b.stamp(PROTO.plants[5], px, CURB, pz, px, 1.25); bougainvillea(b, px, CURB + 0.9, pz, 1.5, 1.0, 1.2, Math.abs(px * 7 + pz) | 0, { dens: 1.2 }); addCircle(px, pz, 0.55, 'pot'); }
   gardenStrip(world, x0 + 0.2, z0 + 0.25, x1 - 0.2, z0 + 1.55, R);
@@ -175,7 +180,7 @@ export function cityPlan(world) {
     NE: site('hs-white', 1), SW: parkLot({ hero: true, fill: 0.45 }) } };
   // ===== Бич-Айленд: Оушен-драйв (ряды 2–3) =====
   P.E02 = { ov: { SE: tall(3, { sign: 'ОТЕЛЬ «КОРАЛЛ»', round: 3.4, fin: true }), NE: site('hs-mint', 1), SW: parkLot() } };
-  P.E12 = { ov: { NE: site('hs-pink', 1, null, neonOf(['surf', 2.0, 0])), SE: jewelLot } };
+  P.E12 = { ov: { NE: site('hs-pink', 1, null, (S, info) => { roofNeon(world, S, [['surf', 2.0, 0]]); const [dx, dz] = info.door, [nx, nz] = info.n; for (const u of [-2.4, 2.4]) SURF.push({ x: dx + nx * 1.3 - nz * u, z: dz + nz * 1.3 + nx * u, ry: Math.atan2(nx, nz) + Math.PI / 2 }); }), SE: jewelLot } }; // доски у сёрф-лавки (этап 6)
   P.E03 = { ov: { SE: site('lm-dealer', 1, { id: 'dealer3', kind: 'spot', name: 'Автосалон «Оушен»' }) } };
   P.E13 = { ov: { SE: site('hs-diner', 1, rob(1, 'Закусочная «Дюна»', 'diner2')), NE: site('hs-motel', 1), SW: parkLot() } };
   // ===== Бич-Айленд: Саут-Пойнт (ряды 4–5) =====

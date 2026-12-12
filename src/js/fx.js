@@ -299,6 +299,26 @@ function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + 
 // пена за лодками (этап 11.10): n сечений; step — секунд хода между сечениями; w0 — полуширина у кормы, spread — на сколько шире на метр;
 // len — полкорпуса (от середины до кормы) у моделей и у лодки из кода
 export const WAKE = { n: 26, step: 0.16, w0: 0.7, spread: 0.16, len: { 'bt-yacht': 6.4, 'bt-motor': 3.0, 'bt-sail': 4.4, code: 3.3 } };
+// буи (этап 6): жёлтые — граница купания у пляжа, красно-белые — фарватер у марины и порта; качаются на волне
+export const BUOY = { bob: 0.06, tilt: 0.07 };
+export class Buoys {
+  // list: [{ x, z, red }]
+  constructor(scene, list) {
+    const M = carMaterials(), mk = (body, band) => { const b = new Batch();
+      b.cyl(0, -0.35, 0, 0.36, 0.42, 0.62, 12, body); b.cyl(0, 0.0, 0, 0.37, 0.37, 0.14, 12, band); b.cyl(0, 0.27, 0, 0.16, 0.05, 0.6, 8, body); b.ball(0, 0.92, 0, 0.11, 0.11, 0.11, band, { ws: 8, hs: 5 }); return b.build(); };
+    this.list = list; this.sets = [];
+    for (const red of [false, true]) {
+      const L = list.filter(o => !!o.red === red); if (!L.length) continue;
+      const m = new THREE.InstancedMesh(mk(red ? 0xe8352f : 0xffd23c, 0xfff6ea), M.sharedMat, L.length); m.castShadow = true; m.frustumCulled = false; m.name = red ? 'buoysRed' : 'buoysYellow'; scene.add(m);
+      this.sets.push({ m, L });
+    }
+    this.t = 0; this.update(0);
+  }
+  update(dt) {
+    this.t += dt; const t = this.t, M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
+    for (const S of this.sets) { S.L.forEach((o, i) => { const ph = o.x * 0.13 + o.z * 0.07; e.set(Math.sin(t * 1.3 + ph) * BUOY.tilt, ph, Math.cos(t * 1.1 + ph) * BUOY.tilt); q.setFromEuler(e); M4.compose(p.set(o.x, WATER_Y + Math.sin(t * 1.6 + ph) * BUOY.bob, o.z), q, s); S.m.setMatrixAt(i, M4); }); S.m.instanceMatrix.needsUpdate = true; }
+  }
+}
 export class Boats {
   constructor(scene, water) {
     this.scene = scene; this.uni = water.userData.uni.uWake.value; this.list = []; this.rings = []; this.t = 0;
@@ -323,6 +343,7 @@ export class Boats {
     this.list.push({ m: mk(0xfff6ea), ...way({ cx: -40, cz: -212, axis: 'x', L: 84, r: 11, v: 6 }), s: 30, want: 'bt-yacht' });
     this.list.push({ m: mk(0xff8fa8), ...way({ cx: 0, cz: 348, axis: 'x', L: 112, r: 5.5, v: 6.5 }), s: 260, want: 'bt-motor' });
     this.list.push({ m: mk(0x8fd9bb), ...way({ cx: 410, cz: 0, axis: 'z', L: 92, r: 8, v: 4 }), s: 120, want: 'bt-sail' });
+    this.list.push({ m: mk(0xff5fa2), ...way({ cx: 167, cz: 0, axis: 'z', L: 44, r: 6.5, v: 8 }), s: 40, want: 'bt-motor' }); // катер в заливе между островами (этап 6, концепт 06)
     this.k = 0;
     // пена за кормой (этап 11.10): лента по пройденной дороге, расширяется и тает; по краям — «усы» волны, в середине — бурун
     const N = WAKE.n, nb = this.list.length, pos = new Float32Array(nb * (N + 1) * 2 * 3), uv = new Float32Array(nb * (N + 1) * 2 * 2), idx = [];

@@ -25,6 +25,11 @@
    "lead": "A single cartoon character, 3D game asset concept, full body, straight front view, standing upright in an A-pose: arms straight, held out to the sides 45 degrees away from the body, open hands, legs straight and slightly apart, feet pointing forward, head straight. Whole figure in frame with margin.",
    "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Chunky simple proportions, slightly oversized head, big simple hands, smooth clean surfaces, soft shading, no outlines",
    "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, nothing in the hands, no bag, no hat, no text"
+  },
+  "prop": {
+   "lead": "A single object, 3D game asset concept, isometric three-quarter view from above, the whole object in frame with margin, standing free on its own.",
+   "style": "Stylized 3D render of a colourful mobile game, sunny 1980s Miami mood, hand-painted textures, rich but clean detail, clean readable shapes, saturated tropical colors, no outlines",
+   "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, no people, no text, no letters, no logos, no signs"
   }
  },
  "groupDefaults": {
@@ -81,6 +86,15 @@
    "faces": 30000,
    "tex": 1024,
    "shell": false
+  },
+  "prop": {
+   "textureQuality": "detailed",
+   "geometry": "standard",
+   "faces": 6000,
+   "tex": 512,
+   "slab": false,
+   "posts": false,
+   "skirt": 0.0
   }
  },
  "models": [
@@ -143,6 +157,40 @@
     "skin": [],
     "hair": []
    }
+  },
+  {
+   "id": "pp-planter",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Вазон с цветами",
+   "prompt": "a big square terracotta planter box on short feet, overflowing with a lush hot pink bougainvillea bush and a few red hibiscus flowers with glossy dark green leaves, the flowers spilling over the edges of the box",
+   "h": 1.25
+  },
+  {
+   "id": "pp-fruit",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Фрукты на рынке",
+   "prompt": "a market fruit display: three wooden crates side by side and one more crate stacked on top, full of bright oranges, green apples, yellow mangoes and limes, two whole pineapples standing on top, a small woven wicker basket of bananas in front",
+   "h": 1.05
+  },
+  {
+   "id": "pp-scooter",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Мотороллер",
+   "faces": 5000,
+   "prompt": "an original classic 1980s motor scooter parked on its centre stand, rounded mint green body panels, a cream seat, a round chrome headlight on the handlebar, chrome mirrors and a small chrome rear rack, small black tyres, no brand and no badges",
+   "h": 1.15
+  },
+  {
+   "id": "pp-surf",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Доски для сёрфинга",
+   "faces": 3000,
+   "prompt": "a simple wooden rack with four vintage longboard surfboards standing upright side by side, the boards painted hot pink, turquoise, sunny yellow and white with a coloured stripe",
+   "h": 2.3
   }
  ]
 }

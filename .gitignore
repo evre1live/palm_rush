@@ -4,3 +4,4 @@ public/
 shots/
 *.log
 art/tripo/raw/
+__pycache__/
