@@ -115,7 +115,7 @@ export class FolkType {
     j.bones.forEach((b, i) => { this.parent[i] = b.parent; this.rp.set(b.p, i * 3); this.rq.set(b.q, i * 4); this.bone[b.name] = i; });
     KEYS.forEach((k, ki) => { this.keyOf[j.keys[k]] = ki; });
     this.canon = new Float32Array(NK * 4); KEYS.forEach((k, ki) => this.canon.set(j.canon[k], ki * 4));
-    this.hipY = j.hipY; this.hips = j.keys.hips; this.head = j.head; this.back = j.back || -0.06; this.kBoneHead = j.keys.head; this.kBoneHandL = j.keys.hL; this.kBoneHandR = j.keys.hR; this.kBoneSpine = j.keys.spine2;
+    this.hipY = j.hipY; this.hips = j.keys.hips; this.head = j.head; this.back = j.back || -0.06; this.kBoneHead = j.keys.head; this.kBoneHandL = j.keys.hL; this.kBoneHandR = j.keys.hR; this.kBoneForeR = j.keys.eR; this.kBoneSpine = j.keys.spine2;
     const cq = new Float32Array(4), v = new Float32Array(3);
     for (let i = 0; i < nb; i++) {
       const p = this.parent[i];

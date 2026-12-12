@@ -124,6 +124,7 @@ export class Peds {
       this.events.push({ t: 'dead', w, x: w.p.x, z: w.p.z, cash: w.mugged ? 0 : w.cash, cop: w.cop, cause });
       return true;
     }
+    if (cause !== 'car') this.people.once(w.p, 'hit'); // вздрогнул от попадания (клип Tripo, этап 2)
     if (cause === 'car') { w.st = 'knock'; w.t = 0; w.p.moving = false; w.p.act = null; w.fx = fx; w.fz = fz; }
     else if (cause === 'punch' && !w.cop && w.brave && !w.fem) { w.st = 'fight'; w.t = 0; w.hitT = 0.5; this.events.push({ t: 'angry', w }); }
     else if (!w.cop) this.flee(w, fx, fz, 10);
@@ -240,7 +241,7 @@ export class Peds {
         case 'knock': {
           // сбили с ног: лежит, встаёт, убегает
           p.moving = false;
-          if (w.t < 2.0) p.fall = Math.min(1, p.fall + dt * 3.2); else { p.fall = Math.max(0, p.fall - dt * 2.4); if (p.fall <= 0) this.flee(w, w.fx, w.fz, 9); }
+          if (w.t < 2.0) p.fall = Math.min(1, p.fall + dt * 3.2); else { p.fall = Math.max(0, p.fall - dt * 2.4); if (p.fall <= 0) { w.st = 'up'; this.flee(w, w.fx, w.fz, 9); } } // встал — убегает (раньше flee() не пускал из 'knock', и сбитый так и стоял)
           p.y = groundY(p.x, p.z);
           break;
         }

@@ -235,6 +235,33 @@ await run('камера', `
   tp(M.BEACH.x0 + 12, 40); for (let i = 0; i < 40; i++) g.hud(0.05); eq(d.U.uSeeD.value.w === 0, 'на открытом месте окно закрыто');
 `);
 
+await run('рико и оружие', `
+  await d.G.all; fresh(); g.police.off = true; g.god = true; tp(M.BEACH.x0 + 12, 40); walk(0, 0); d.sim(1);
+  const P = d.people, p = h.p;
+  eq(P.folk && P.typeOf(p).id === 'pd-rico', 'герой — модель Рико из Tripo (' + P.typeOf(p).id + ')');
+  S.guns.pistol = 1; S.ammo.pistol = 20; h.cycle(S, 1, 'pistol'); d.sim(0.3); P.draw(h.x, h.z, 30);
+  eq(p.wpn === 'pistol' && P.wpn.pistol.count >= 1, 'пистолет виден в руке героя: ' + p.wpn + ', моделей пистолета в кадре ' + P.wpn.pistol.count);
+  h.cycle(S, 1, 'fist'); d.sim(0.3); eq(!p.wpn, 'с кулаками в руке пусто');
+  walk(0, 0, false, true); d.sim(0.1); walk(0, 0); const o1 = p.once && p.once.name; d.sim(0.8); const o1end = p.once;
+  S.guns.bat = 1; h.cycle(S, 1, 'bat'); d.sim(0.3); walk(0, 0, false, true); d.sim(0.1); walk(0, 0); const o2 = p.once && p.once.name; d.sim(0.9);
+  eq(o1 === 'box' && !o1end && o2 === 'bat' && !p.once, 'удар кулаком — клип «box», взмах битой — «bat», оба кончаются сами: ' + o1 + ', ' + o2);
+  g.god = false; h.health = 100; g.hurtHero(6, h.x + 2, h.z); const o3 = p.once && p.once.name; h.health = 100; g.god = true; d.sim(1.2);
+  eq(o3 === 'hit' && !p.once, 'попали в героя — он вздрагивает (клип «hit») и приходит в себя');
+  // падение: убитый — клипом «fall» до конца; сбитый машиной — падает и встаёт тем же клипом назад
+  const near = g.peds.walkers.filter(w => w.st !== 'down' && !w.cop && !w.held).sort((a, b) => Math.hypot(a.p.x - h.x, a.p.z - h.z) - Math.hypot(b.p.x - h.x, b.p.z - h.z));
+  const w1 = near[0], w2 = near[1]; tp(w1.p.x + 3, w1.p.z); w2.p.x = h.x - 1.5; w2.p.z = h.z + 2; g.peds.hurt(w1, 999, h.x, h.z, 'shot'); g.peds.hurt(w2, 1, w2.p.x + 1, w2.p.z, 'car'); d.sim(0.4);
+  const f0 = w1.p.an && w1.p.an.fall ? w1.p.an.fall.t : -1, k0 = w2.p.an && w2.p.an.fall ? w2.p.an.fall.t : -1; d.sim(1.6); const f1 = w1.p.an && w1.p.an.fall ? w1.p.an.fall.t : -1;
+  eq(f0 > 0.75 && f0 < 2.6 && Math.abs(f1 - 2.6) < 0.01, 'убитый падает клипом «fall» и лежит на последнем кадре: ' + f0.toFixed(2) + ' → ' + f1.toFixed(2));
+  d.sim(1.5); eq(k0 > 0.75 && w2.st !== 'knock' && w2.p.fall === 0 && !(w2.p.an && w2.p.an.fall), 'сбитый машиной падает клипом и встаёт: ' + k0.toFixed(2) + ', теперь ' + w2.st + ' (t ' + w2.t.toFixed(1) + ', fall ' + w2.p.fall.toFixed(2) + ')');
+  // посадка: в логике — сразу за рулём; на картинке герой идёт к открытой двери, дверь закрывается за ним
+  const c = g.vehicles.list.filter(c => !c.dead && c.doors && c.doors.length).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+  const dp = c.doorPoint(1, {}); tp(dp.x, dp.z); d.sim(0.2); g.enter();
+  const b0 = g.board.list[0], ghost = b0 && b0.p; eq(h.mode === 'car' && ghost && g.rider && !g.rider.on, 'сел: за рулём сразу, двойник героя идёт к двери, водитель в салоне пока скрыт');
+  d.sim(0.25); const op1 = c.doorOpen[0]; d.sim(0.9);
+  eq(op1 > 0.5 && c.doorOpen[0] < 0.05 && !g.board.list.length && g.rider.on && !P.list.includes(ghost), 'дверь открылась (' + op1.toFixed(2) + ') и закрылась, двойник убран, водитель на месте');
+  g.enter(); d.sim(0.15); const op2 = c.doorOpen[0]; d.sim(1); eq(h.mode === 'foot' && op2 > 0.4 && c.doorOpen[0] < 0.05, 'вышел — водительская дверь открылась (' + op2.toFixed(2) + ') и захлопнулась');
+`);
+
 await run('задания', `
   fresh(); const MS = g.missions, P = g.police, V = g.vehicles; g.god = true;
   const job = () => { const j = MS.job; tp(j.x, j.z); g.hud(0.1); return d.ui.el('hint').textContent; };

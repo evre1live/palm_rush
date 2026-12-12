@@ -1,0 +1,103 @@
+{
+  "models": {
+    "pd-rico": {
+      "concepts": [
+        {
+          "task": "5b51bc55-2859-4ce0-9f35-89aa9e742916",
+          "file": "art/tripo/raw/pd-rico-concept1.jpg"
+        },
+        {
+          "task": "3d865796-ad17-4660-8743-21252202063b",
+          "file": "art/tripo/raw/pd-rico-concept2.jpg"
+        },
+        {
+          "task": "3c1bcc53-0ad4-44bf-9975-060c88432668",
+          "file": "art/tripo/raw/pd-rico-concept3.jpg"
+        }
+      ],
+      "concept": "3c1bcc53-0ad4-44bf-9975-060c88432668",
+      "pick": 2,
+      "model": "55e057fc-1bf8-4f50-9a97-e5e30d945d31",
+      "rig1": "3aa6d72d-fa31-40b5-9df0-dd07c2d0f9c7",
+      "anims1": {
+        "slash": "47bc44ad-73f6-4376-b90d-087e898f0b7f",
+        "box_01": "b2923275-1e08-49be-8ca8-ea7e7692e496",
+        "fall": "047ba094-a9c6-4ca7-8d3a-e783313e26f6",
+        "hit_to_body_01": "6ade2339-cdef-4786-984c-c779a62d1de0",
+        "flee_01": "3e6a328a-323a-4f39-a328-b67c85386cb1"
+      }
+    }
+  },
+  "ledger": [
+    {
+      "at": "2026-12-12T16:22:13.297Z",
+      "label": "pd-rico образец",
+      "type": "text_to_image",
+      "task": "5b51bc55-2859-4ce0-9f35-89aa9e742916",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T16:23:03.091Z",
+      "label": "pd-rico образец",
+      "type": "text_to_image",
+      "task": "3d865796-ad17-4660-8743-21252202063b",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T16:23:34.392Z",
+      "label": "pd-rico образец",
+      "type": "text_to_image",
+      "task": "3c1bcc53-0ad4-44bf-9975-060c88432668",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T16:26:05.816Z",
+      "label": "pd-rico модель",
+      "type": "image_to_model",
+      "task": "55e057fc-1bf8-4f50-9a97-e5e30d945d31",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T16:26:33.029Z",
+      "label": "pd-rico скелет v1.0",
+      "type": "animate_rig",
+      "task": "3aa6d72d-fa31-40b5-9df0-dd07c2d0f9c7",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-12T16:36:18.720Z",
+      "label": "pd-rico движение slash",
+      "type": "animate_retarget",
+      "task": "47bc44ad-73f6-4376-b90d-087e898f0b7f",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-12T16:36:42.938Z",
+      "label": "pd-rico движение box_01",
+      "type": "animate_retarget",
+      "task": "b2923275-1e08-49be-8ca8-ea7e7692e496",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-12T16:37:07.444Z",
+      "label": "pd-rico движение fall",
+      "type": "animate_retarget",
+      "task": "047ba094-a9c6-4ca7-8d3a-e783313e26f6",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-12T16:37:23.050Z",
+      "label": "pd-rico движение hit_to_body_01",
+      "type": "animate_retarget",
+      "task": "6ade2339-cdef-4786-984c-c779a62d1de0",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-12T16:37:33.979Z",
+      "label": "pd-rico движение flee_01",
+      "type": "animate_retarget",
+      "task": "3e6a328a-323a-4f39-a328-b67c85386cb1",
+      "credits": 10
+    }
+  ]
+}

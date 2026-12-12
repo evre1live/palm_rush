@@ -4,7 +4,8 @@ import { CURB, surface, groundY, pushOut, rayHit } from './map.js';
 import { WEAPONS, WORDER } from './combat.js';
 import { turn } from './peds.js';
 
-export const HERO_LOOK = { skin: 0xd09a74, hair: 0x2a1c1c, hairLong: false, top: 0x1fb6a6, bottom: 0x26304a, legs: 'pants', hat: null, hatCol: 0xffffff, beard: false, glasses: true, bag: null, bagCol: 0, sleeves: true, shoes: 0xfff6ea, h: 1.04, cast: 'suit' };
+// Рико: модель pd-rico (рубашка с гибискусами, очки, борода — в самой модели); цвета ниже — для запасной фигурки из кода
+export const HERO_LOOK = { skin: 0xd09a74, hair: 0x2a1c1c, hairLong: false, top: 0x1fb6a6, bottom: 0x26304a, legs: 'pants', hat: null, hatCol: 0xffffff, beard: false, glasses: false, bag: null, bagCol: 0, sleeves: true, shoes: 0xfff6ea, h: 1.03, cast: 'rico' };
 const WALK = 2.5, RUNV = 5.4;
 
 export class Player {
@@ -58,6 +59,7 @@ export class Player {
     if (p.moving) { this.stepAcc += mv * dt; if (this.stepAcc > (mv > 3.5 ? 1.5 : 0.9)) { this.stepAcc = 0; this.events.push({ t: 'step', run: mv > 3.5 }); } }
     this.aimHold = Math.max(0, this.aimHold - dt); this.cool = Math.max(0, this.cool - dt);
     const W = this.gun;
+    p.wpn = W.id === 'fist' ? null : W.id; // что в руке: оружие видно всегда, а не только под прицелом
     if (this.aimHold > 0 && !W.melee) { if (p.act !== 'aim') { p.act = 'aim'; p.actT = 1; } p.gun = W.gun; }
     else if (p.act === 'aim') { p.act = null; p.gun = 0; }
     if (p.act === 'punch' && p.actT > 0.34) p.act = null;
@@ -72,7 +74,7 @@ export class Player {
     return d;
   }
   // герой падает (убит или схвачен)
-  drop() { this.mode = 'down'; this.t = 0; const p = this.p; p.moving = false; p.act = null; p.gun = 0; p.vis = true; }
+  drop() { this.mode = 'down'; this.t = 0; const p = this.p; p.moving = false; p.act = null; p.gun = 0; p.wpn = null; p.vis = true; }
   // видно ли героя из точки
   visibleFrom(x, z) { return rayHit(x, z, this.x, this.z, true) >= 1; }
 }

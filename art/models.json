@@ -1,0 +1,85 @@
+{
+ "version": "v3.1-20260211",
+ "leads": {
+  "person": {
+   "lead": "A single cartoon character, 3D game asset concept, full body, straight front view, standing upright in an A-pose: both arms straight and held out to the sides at 45 degrees away from the body, open hands with fingers together, legs straight and slightly apart, feet flat on the ground pointing forward, head straight, calm friendly face. Whole figure in frame with margin above the head and below the feet.",
+   "style": "Stylized 3D render in the style of a colourful mobile game, 1980s Miami mood. Chunky simple proportions, slightly oversized head, big simple hands, smooth clean surfaces, flat solid colors with soft shading, no patterns on clothes, no logos, no outlines",
+   "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, nothing in the hands, no bag, no hat, no glasses, no text"
+  },
+  "rico": {
+   "from": "Redraw the man from the picture alone as a clean cartoon 3D game character concept, keeping his face, hair, clothes and colors. Full body, straight front view, standing upright in an A-pose: arms straight, held out to the sides 45 degrees away from the body, open hands, legs straight and slightly apart, feet pointing forward, head straight. Whole figure in frame with margin. He is",
+   "lead": "A single cartoon character, 3D game asset concept, full body, straight front view, standing upright in an A-pose: arms straight, held out to the sides 45 degrees away from the body, open hands, legs straight and slightly apart, feet pointing forward, head straight. Whole figure in frame with margin.",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Chunky simple proportions, slightly oversized head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, nothing in the hands, no bag, no hat, no text"
+  }
+ },
+ "groupDefaults": {
+  "person": {
+   "textureQuality": "standard",
+   "geometry": "standard",
+   "faces": 5000,
+   "tex": 512,
+   "tint": {
+    "top": {
+     "hue": [
+      80,
+      165
+     ],
+     "sat": 0.3,
+     "val": 0.15
+    },
+    "bottom": {
+     "hue": [
+      195,
+      260
+     ],
+     "sat": 0.3,
+     "val": 0.15
+    },
+    "skin": {
+     "hue": [
+      5,
+      42
+     ],
+     "sat": 0.18,
+     "satMax": 0.75,
+     "val": 0.5
+    },
+    "hair": {
+     "hue": [
+      340,
+      45
+     ],
+     "sat": 0.12,
+     "val": 0.1,
+     "valMax": 0.48,
+     "y": [
+      0.7,
+      1.1
+     ],
+     "close": 3
+    }
+   }
+  }
+ },
+ "models": [
+  {
+   "id": "pd-rico",
+   "group": "person",
+   "lead": "rico",
+   "name": "Рико",
+   "h": 1.82,
+   "from": "art/ref/rico-07.png",
+   "prompt": "a tall athletic man, six heads tall, long legs, with thick dark brown hair combed back in a pompadour, a full short dark beard and tanned skin, wearing teal mirrored aviator sunglasses, an open bright teal Hawaiian short-sleeve shirt covered with large hot pink hibiscus flowers, a white tank top under it, a thin gold chain, dark navy trousers rolled at the ankle and white sneakers",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   },
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines"
+  }
+ ]
+}

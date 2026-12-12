@@ -67,7 +67,7 @@ export class Police {
   }
   dismiss(ag) {
     const i = this.cops.indexOf(ag); if (i >= 0) this.cops.splice(i, 1);
-    const p = ag.p; p.act = null; p.gun = 0;
+    const p = ag.p; p.act = null; p.gun = 0; p.wpn = null;
     if (ag.w) { const w = ag.w; if (ag.st === 'down') { w.st = 'down'; w.t = Math.max(w.t, 9); } else { w.st = 'return'; w.t = 0; w.rs = this.peds.project(w.path, p.x, p.z); } w.held = false; p.agent = w; }
     else this.people.remove(p);
     if (ag.car) { ag.car.out = Math.max(0, (ag.car.out || 0) - 1); if (!ag.car.out) ag.car.halt = false; }
@@ -76,7 +76,8 @@ export class Police {
   hurt(ag, dmg, fx, fz) {
     if (ag.st === 'down') return false;
     ag.hp -= dmg;
-    if (ag.hp <= 0) { ag.st = 'down'; ag.t = 0; const p = ag.p; p.moving = false; p.act = null; p.gun = 0; p.a = Math.atan2(fx - p.x, fz - p.z); if (ag.car) { ag.car.out = Math.max(0, (ag.car.out || 0) - 1); if (!ag.car.out) ag.car.halt = false; ag.car = null; } return true; }
+    if (ag.hp <= 0) { ag.st = 'down'; ag.t = 0; const p = ag.p; p.moving = false; p.act = null; p.gun = 0; p.wpn = null; p.a = Math.atan2(fx - p.x, fz - p.z); if (ag.car) { ag.car.out = Math.max(0, (ag.car.out || 0) - 1); if (!ag.car.out) ag.car.halt = false; ag.car = null; } return true; }
+    if (!ag.car) this.people.once(ag.p, 'hit');
     return false;
   }
   step(ag, dx, dz, v, dt) {
@@ -128,11 +129,11 @@ export class Police {
       // стрельба: на двух звёздах и выше, если видит и недалеко
       const range = gun === 'smg' ? 20 : 16;
       if (armed && los && d < range && d > 1.6) {
-        p.act = 'aim'; p.gun = 1; if (p.actT < 0.5) p.actT = 0.5;
+        p.act = 'aim'; p.gun = 1; p.wpn = gun === 'smg' ? 'smg' : 'pistol'; if (p.actT < 0.5) p.actT = 0.5;
         if (d < range * 0.55) { p.moving = false; p.a = turn(p.a, Math.atan2(dx, dz), dt * 9); } else this.step(ag, dx, dz, 3.0, dt);
         if (ag.cool <= 0) { ag.cool = gun === 'smg' ? 0.16 + (this.R() < 0.2 ? 1.1 : 0) : 0.85 + this.R() * 0.6; p.a = Math.atan2(dx, dz); p.actT = 0; p.kick = 1; if (this.hooks.copFire) this.hooks.copFire(ag, gun); }
       } else {
-        if (p.act === 'aim' && (!armed || d > range + 3 || !los)) { p.act = null; p.gun = 0; }
+        if (p.act === 'aim' && (!armed || d > range + 3 || !los)) { p.act = null; p.gun = 0; p.wpn = null; }
         // погоня: прямо к герою (или туда, где его видели); упёрся — обходит вдоль стены
         let tx = los ? dx : this.lastSeen.x - p.x, tz = los ? dz : this.lastSeen.z - p.z;
         if (ag.det > 0) { ag.det -= dt; const l = Math.hypot(tx, tz) || 1; const ex = -tz / l * ag.side, ez = tx / l * ag.side; tx = ex * 0.85 + tx / l * 0.3; tz = ez * 0.85 + tz / l * 0.3; }
