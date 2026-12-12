@@ -68,7 +68,8 @@ export class Game {
     this.routeFx = new RouteFx(scene); this.routeFx.setTint(0xff5fb0); this.route = null; this.routeT = 0;
     this.police = new Police({ traffic: this.traffic, people: this.people, peds: this.peds, hooks: {
       stars: (n, up) => this.onStars(n, up), cleared: () => { this.sound.play('clear'); this.ui.toast('Вы оторвались от погони', 2.6, 'good'); this.missions.event('cleared'); },
-      copFire: (ag, gun) => this.copFire(ag, gun), copHit: (ag, dmg) => { this.hurtHero(dmg, ag.p.x, ag.p.z); this.sound.play('punch', 0.9); }, busted: () => this.busted() } });
+      copFire: (ag, gun) => this.copFire(ag, gun), copHit: (ag, dmg) => { this.hurtHero(dmg, ag.p.x, ag.p.z); this.sound.play('punch', 0.9); }, busted: () => this.busted(),
+      shout: (x, z, car) => { const k = this.vol(x, z, 50); if (k > 0.05) this.sound.play(car ? 'cop_car' : 'cop_foot', 0.55 + 0.45 * k, this.pan(x, z)); } } }); // «Стоять! Полиция!», рупор (этап 5)
     this.places = new Places(this); this.missions = new Missions(this);
     this.weather = new Weather(); this.weather.on = S.set.rain !== false; this.rainFx = makeRain(); scene.add(this.rainFx); this.atmos = new Atmos();
     this.boats = new Boats(scene, this.water); this.boatWays();
@@ -186,7 +187,7 @@ export class Game {
     this.fx.wallHit(x, y, z, -dx, -dz);
     for (const p of PLACES) {
       if (p.kind !== 'rob' || Math.abs(p.x - x) > 5.5 || Math.abs(p.z - z) > 5.5 || this.time - (this.shopGlass[p.id] || -1e9) < 70) continue;
-      this.shopGlass[p.id] = this.time; this.fx.glass(x - dx * 0.2, y, z - dz * 0.2, -dx, -dz, 16); this.say('glass', x, z, 1); this.say('alarm', x, z, 0.8); break;
+      this.shopGlass[p.id] = this.time; this.fx.glass(x - dx * 0.2, y, z - dz * 0.2, -dx, -dz, 16); this.say('glass', x, z, 1); this.say('shop_alarm', x, z, 0.8); break;
     }
   }
   // стёкла машины бьются от пули, сильного удара и взрыва: летят осколки, в окнах остаются тёмные проёмы (models.js: uSig.w).
@@ -438,7 +439,7 @@ export class Game {
       const t = this.pickTarget(h.x, h.z, dir.x, dir.z, W.range + 0.5, 1.15, true);
       if (t) h.a = Math.atan2(t.x - h.x, t.z - h.z);
       if (t && t.d <= W.range + 0.25) {
-        this.sound.play('punch', W.id === 'bat' ? 1 : 0.8); this.fx.bonk(t.x, 1.3, t.z); this.hitStop(W.id === 'bat' ? STOP.bat : STOP.punch); this.shake = Math.max(this.shake, W.id === 'bat' ? 0.16 : 0.08);
+        this.sound.play(W.id === 'bat' ? 'thud' : 'punch', W.id === 'bat' ? 1 : 0.8); this.fx.bonk(t.x, 1.3, t.z); this.hitStop(W.id === 'bat' ? STOP.bat : STOP.punch); this.shake = Math.max(this.shake, W.id === 'bat' ? 0.16 : 0.08);
         if (t.kind === 'ped') { this.peds.hurt(t.ref, W.dmg, h.x, h.z, 'punch'); this.police.crime('punch', t.x, t.z); this.peds.scare(h.x, h.z, 9, 1); }
         else if (this.police.hurt(t.ref, W.dmg, h.x, h.z)) this.copDown(t.ref); else this.police.crime('hitcop', t.x, t.z, true);
       } else {
@@ -471,7 +472,7 @@ export class Game {
   use() {
     const h = this.hero; if (h.down) return;
     if (this.places.near && this.places.use(h)) return;
-    if (h.mode === 'foot' && h.armed && this.mugCand) { const w = this.mugCand; this.mug = { w, t: 2.6 }; this.ui.toast('Кошелёк или жизнь!', 1.6, 'bad'); this.sound.play('scream', w.fem ? 1 : 0, this.pan(w.p.x, w.p.z)); this.peds.scare(h.x, h.z, 10, 1); if (w.st === 'flee' || w.st === 'return' || w.st === 'walk' || w.st === 'wait' || w.st === 'cross') { w.st = 'cower'; w.t = 0; w.aimed = 0.6; w.mugT = 0; w.p.moving = false; w.p.act = 'hands'; w.p.actT = 0; } }
+    if (h.mode === 'foot' && h.armed && this.mugCand) { const w = this.mugCand; this.mug = { w, t: 2.6 }; this.ui.toast('Кошелёк или жизнь!', 1.6, 'bad'); this.sound.play(w.fem && Math.random() < 0.5 ? 'gun_alert' : 'scream', w.fem ? 1 : 0, this.pan(w.p.x, w.p.z)); this.peds.scare(h.x, h.z, 10, 1); if (w.st === 'flee' || w.st === 'return' || w.st === 'walk' || w.st === 'wait' || w.st === 'cross') { w.st = 'cower'; w.t = 0; w.aimed = 0.6; w.mugT = 0; w.p.moving = false; w.p.act = 'hands'; w.p.actT = 0; } }
   }
   horn() { if (this.hero.mode !== 'car') return; this.sound.play('horn'); for (const c of this.traffic.cars) if (!c.cop && Math.hypot(c.x - this.hero.x, c.z - this.hero.z) < 14) c.honk = Math.min(c.honk, 0.4); }
   // оружейная
@@ -591,7 +592,15 @@ export class Game {
       if (T.cars.filter(c => !c.extra).length < T.want) T.refill(h.x, h.z, 105, T.cars.filter(c => c.cop && !c.extra).length < this.police.base);
     }
     V.update(dt, h.x, h.z, h.car, T.dyn);
-    for (const c of V.list) if (c.burn > 0 || (c.dead && c.wreckT < 28)) { if (this.R() < dt * (c.dead ? 9 : 22)) this.fx.burn(c.x, 0.9, c.z, c.dead ? 0.8 : 1); if (c.burn > 0 && this.R() < dt * 2) snd.play('fire', this.vol(c.x, c.z, 40), this.pan(c.x, c.z)); }
+    { let bl = 0, bp = 0; // огонь: вспышка, когда машина загорелась, потом треск — громче у ближней горящей (этап 5)
+      for (const c of V.list) {
+        if (!(c.burn > 0)) c.fireSaid = false;
+        if (!(c.burn > 0 || (c.dead && c.wreckT < 28))) continue;
+        if (this.R() < dt * (c.dead ? 9 : 22)) this.fx.burn(c.x, 0.9, c.z, c.dead ? 0.8 : 1);
+        if (c.burn > 0 && !c.fireSaid) { c.fireSaid = true; if (c !== h.car) snd.play('fire', this.vol(c.x, c.z, 40), this.pan(c.x, c.z)); }
+        const k = this.vol(c.x, c.z, 45) * (c.dead ? 0.7 : 1); if (k > bl) { bl = k; bp = this.pan(c.x, c.z); }
+      }
+      snd.burn(h.down ? 0 : bl, bp); }
     // --- прохожие, полиция, места, задания
     this.peds.update(dt, { hero: h, cars: V.list });
     this.police.update(dt, h);
@@ -663,7 +672,7 @@ export class Game {
   }
   pedEvent(e) {
     const snd = this.sound, h = this.hero;
-    if (e.t === 'scream') { if (this.time - this.sayT > 0.3) { this.sayT = this.time; const k = this.vol(e.x, e.z, 45); if (k > 0.05) snd.play('scream', e.fem ? 1 : 0, this.pan(e.x, e.z)); } }
+    if (e.t === 'scream') { if (this.time - this.sayT > 0.3) { this.sayT = this.time; const k = this.vol(e.x, e.z, 45); if (k > 0.05) snd.play(e.fem && h.armed && Math.random() < 0.35 ? 'gun_alert' : 'scream', e.fem ? 1 : 0, this.pan(e.x, e.z)); } } // «Он с пистолетом!»
     else if (e.t === 'dead') { this.S.stats.kills++; this.police.crime(e.cop ? 'killcop' : 'kill', e.x, e.z, !!e.cop); if (e.cash > 0) this.pickups.add('cash', e.x, e.z, { val: e.cash, life: 50 }); else if (e.cop) this.pickups.add('pistol', e.x, e.z, { val: 12, life: 45 }); this.peds.scare(e.x, e.z, 16, 2); }
     else if (e.t === 'runover') { snd.play('thud', clamp(e.v / 12, 0.4, 1), this.pan(e.x, e.z)); this.fx.bonk(e.x, 1.1, e.z); if (e.v > 6 && h.mode === 'car') this.hitStop(STOP.runover); if (!e.killed) this.police.crime('runover', e.x, e.z); this.shake = Math.max(this.shake, 0.2); }
     else if (e.t === 'scare') this.police.crime('scare', e.w.p.x, e.w.p.z);
@@ -674,7 +683,7 @@ export class Game {
   // подобрать предмет: true — взял
   take(it) {
     const S = this.S, h = this.hero, ui = this.ui, k = it.kind;
-    if (k === 'cash') { this.pay(it.val); this.sound.play('cash', 0.7); return true; }
+    if (k === 'cash') { this.pay(it.val); this.sound.play('cash', 0.7); this.sound.play('notes', 0.8); return true; }
     if (k === 'health') { if (h.health >= 100) return false; h.health = 100; ui.setHealth(100, h.armor); this.sound.play('pickup'); return true; }
     if (k === 'armor') { if (h.armor >= 100) return false; h.armor = 100; ui.setHealth(h.health, 100); this.sound.play('pickup'); ui.toast('Бронежилет', 1.6, 'good'); return true; }
     if (k === 'bribe') { const P = this.police; if (!P.stars) return false; P.heat = P.stars > 1 ? WANTED.heat[P.stars - 2] : 0; P.sync(); if (!P.stars) P.clear(true); this.sound.play('pickup'); ui.toast('Значок полиции: минус звезда розыска', 2.4, 'good'); return true; }

@@ -15,7 +15,7 @@ export const WEAPONS = {
   pistol: { id: 'pistol', name: 'Пистолет', dmg: 24, rate: 0.34, range: 30, spread: 0.03, gun: 1, snd: 'shot', price: 280, clip: 34, ammoPrice: 60, noise: 38 },
   smg: { id: 'smg', name: 'Узи', dmg: 13, rate: 0.085, range: 26, spread: 0.085, gun: 1, snd: 'smg', auto: true, price: 900, clip: 90, ammoPrice: 140, noise: 42 },
   shotgun: { id: 'shotgun', name: 'Дробовик', dmg: 13, pellets: 7, rate: 0.95, range: 15, spread: 0.2, gun: 2, snd: 'shotgun', price: 700, clip: 16, ammoPrice: 110, noise: 48 },
-  rifle: { id: 'rifle', name: 'Винтовка', dmg: 30, rate: 0.12, range: 40, spread: 0.045, gun: 2, snd: 'smg', auto: true, price: 2400, clip: 90, ammoPrice: 260, noise: 50 },
+  rifle: { id: 'rifle', name: 'Винтовка', dmg: 30, rate: 0.12, range: 40, spread: 0.045, gun: 2, snd: 'rifle', auto: true, price: 2400, clip: 90, ammoPrice: 260, noise: 50 },
 };
 export const WORDER = ['fist', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
 export const ARMOR_PRICE = 300;

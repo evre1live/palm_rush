@@ -1,0 +1,1100 @@
+{
+ "about": "Звуки PALM RUSH. Записи ElevenLabs: этап 5 — холст «PALM RUSH — звуки (этап 5)» (vZTBTCetHi6CNRGWzCcr); звуки, петли и музыка из «Такси» (from_game: taxi) — его холсты (поле flow). Исходники — art/audio/raw/<имя>-<дубль>.mp3. lufs — громкость в игре; use — какие дубли брать; from — из каких записей собран звук; fx — обработка (megaphone — рупор, street — эхо улицы); maxDur — сколько секунд записи брать; keep — петля или тема уже собрана (из «Такси») и берётся как есть из assets/audio.",
+ "flow": "vZTBTCetHi6CNRGWzCcr",
+ "sfx": [
+  {
+   "name": "ui_click",
+   "node": "1MjFVLHqpMHsnAI9dg7C",
+   "sec": 0.5,
+   "takes": 2,
+   "gens": [
+    "9TyKdd6a5aozYfI88iIr",
+    "Uo54nPKSWbqL6t46Gt79"
+   ],
+   "lufs": -25,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "ui_deny",
+   "node": "kPunGZQBqUxPrWNSC47M",
+   "sec": 0.6,
+   "takes": 2,
+   "gens": [
+    "3YxLzgh1Q6y8HWtTx3vE",
+    "95Wbs7OOoKCsYNhap7dp"
+   ],
+   "lufs": -23,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "offer",
+   "node": "EiB4ALAOsCns2b3vqMhI",
+   "sec": 1.4,
+   "takes": 2,
+   "gens": [
+    "2cWHFEyXzqnG6h9DpBPN",
+    "YbozPiBJYmN1aXc9wUm3"
+   ],
+   "lufs": -18,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "accept",
+   "node": "zwdroGzq18xCGRPb6w7S",
+   "sec": 1.0,
+   "takes": 2,
+   "gens": [
+    "uFHt79ikCwrDTuaFZVgx",
+    "CZJpjEOpvKqGfM4Kpj1c"
+   ],
+   "lufs": -21,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "cash",
+   "node": "7YcEDeAMqYJbKJsqKeC4",
+   "sec": 1.5,
+   "takes": 2,
+   "gens": [
+    "BIoELHJKuAqCHGWwGOEA",
+    "10RKa1KdIisLv7vB09AW"
+   ],
+   "lufs": -18,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "fanfare",
+   "node": "qs262DiNXOGPIxx5D0pA",
+   "sec": 2.2,
+   "takes": 2,
+   "gens": [
+    "vu87ZatxzL2KcvKjIYMg",
+    "XTu2mEtpfq5PNPyH5EuX"
+   ],
+   "lufs": -19,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "upgrade",
+   "node": "6D2kjmT5kEfbbTRTzyQn",
+   "sec": 1.6,
+   "takes": 2,
+   "gens": [
+    "7Bh6mTZGNUMoO8uR6cRy",
+    "SYDxhoasNourBiK0wu5b"
+   ],
+   "lufs": -18,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "door_open",
+   "node": "3YaqDjoYFGfDzVh8ozEI",
+   "sec": 0.8,
+   "takes": 2,
+   "gens": [
+    "EnHzli9w2r0Ra98KqBMo",
+    "RzYyeB4PvcMspzvgapde"
+   ],
+   "lufs": -22,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "door_close",
+   "node": "K1Alr9VNb2cmX8eTxjUT",
+   "sec": 0.8,
+   "takes": 2,
+   "gens": [
+    "HzNnQdkQ3Q46WMb8ilsU",
+    "VAO05ISRhOj13ZoTNMkl"
+   ],
+   "lufs": -21,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "trunk_open",
+   "node": "6QqnbFAOIrIrfnGNBpvi",
+   "sec": 0.9,
+   "takes": 2,
+   "gens": [
+    "WquwDrHHw335VMtKGGAk",
+    "VcOuiCmoGa5Czt9pbVcj"
+   ],
+   "use": [
+    2
+   ],
+   "lufs": -22,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "trunk_close",
+   "node": "hYLYHe1HZCPGt9raMcII",
+   "sec": 0.8,
+   "takes": 2,
+   "gens": [
+    "deQDgC9zhlSmYhY3PMKc",
+    "6I1aQEeCKOc5fFNkMGu4"
+   ],
+   "lufs": -21,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "horn",
+   "node": "ejCdH9J9yOc2wZma4Yp8",
+   "sec": 0.7,
+   "takes": 2,
+   "gens": [
+    "wpZLFTEbpeuR5KuI2fp1",
+    "RoNpNlHziOYA1S1lX59q"
+   ],
+   "lufs": -14,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "honk",
+   "node": "HOZnlY5XvlcvCnTeCODT",
+   "sec": 0.7,
+   "takes": 4,
+   "gens": [
+    "hasDsuplkK7SWz5kAycV",
+    "0Vaj7T2DOtSkMInhAy4f",
+    "RqQwrOt8GXS3JCh1p8tk",
+    "iQxEgcK4V9z4HJ46z3D1"
+   ],
+   "note": "первые два дубля вышли почти тишиной — перезаписан с подсказкой «loud and close»",
+   "use": [
+    3,
+    4
+   ],
+   "lufs": -17,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "crash_light",
+   "node": "LGeOKTYoi6VgRzJXGtkm",
+   "sec": 0.8,
+   "takes": 2,
+   "gens": [
+    "gZ6x2sxj5mlCgv90tWuq",
+    "CX0x5gHm5rSBC6ikuMby"
+   ],
+   "lufs": -17,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "crash_heavy",
+   "node": "mQqHimCLwMlUlJqXy7iK",
+   "sec": 1.4,
+   "takes": 2,
+   "gens": [
+    "ao7pufyD8ojcknR2HktU",
+    "LlZFvO0J2lCEDe1WO1A6"
+   ],
+   "lufs": -13,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "curb",
+   "node": "WsW418fY5G6kNObrByo4",
+   "sec": 0.6,
+   "takes": 2,
+   "gens": [
+    "fu3f3ZxyONFoFyNeGWC1",
+    "OOqLmUOlmzGF9XhYXnqE"
+   ],
+   "use": [
+    1
+   ],
+   "lufs": -20,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "hey_man",
+   "node": "j4Ai6poB3QRdNibZQBTz",
+   "sec": 1.0,
+   "takes": 2,
+   "gens": [
+    "YgitKB7XB0IIAmlkZQr8",
+    "SKuverF0EFc85cktgBd3"
+   ],
+   "lufs": -17,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "hey_woman",
+   "node": "CvUoz56EDDNlrVJGC1ke",
+   "sec": 1.0,
+   "takes": 2,
+   "gens": [
+    "LGuhiTRqf8FUHT7S1Q5M",
+    "eAuAcF6exRQVXQHIsG2O"
+   ],
+   "lufs": -17,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "splash",
+   "node": "i9xNOmJmHwdvJOshcrfA",
+   "sec": 2.0,
+   "takes": 2,
+   "gens": [
+    "5bAm2aRaukV0Hvth5r6U",
+    "nT4WCR3TDf9kpTbMjoNW"
+   ],
+   "lufs": -16,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "engine_start",
+   "node": "y7G7iJjfhAO17ouUyfRw",
+   "sec": 2.2,
+   "takes": 2,
+   "gens": [
+    "33zdkfqbk9CAABzte1uR",
+    "QMWL2MSxHEcjWRSTQPaK"
+   ],
+   "tail": 0.15,
+   "fade": 0.25,
+   "lufs": -20,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "whistle",
+   "node": "5TkIV1kEbkLoThWls1MO",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 1.2,
+   "takes": 2,
+   "gens": [
+    "8DTRhBskbyJaCAVQVKxt",
+    "eY3jl24J3ezxgOvneqFN"
+   ],
+   "lufs": -17,
+   "from_game": "taxi"
+  },
+  {
+   "name": "ticket",
+   "node": "zG1iuhOCrqxifYJ06RL8",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 1.2,
+   "takes": 1,
+   "gens": [
+    "zdsXEEz8pkkGWzxW3wFk"
+   ],
+   "lufs": -20,
+   "trim": -28,
+   "note": "в записи полсекунды тихого шороха до самого звука — берётся только сам отрыв квитанции",
+   "from_game": "taxi"
+  },
+  {
+   "name": "nozzle",
+   "node": "McYtQMxDhqUwSAcK0LEQ",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 1.5,
+   "takes": 1,
+   "gens": [
+    "uHBNcaVFr5UQoMhCX22T"
+   ],
+   "lufs": -19,
+   "trim": -36,
+   "from_game": "taxi"
+  },
+  {
+   "name": "pump_ding",
+   "node": "un8yCC3zSlJQt9rOW6sH",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 1.5,
+   "takes": 1,
+   "gens": [
+    "OmzjKJTnD9j5QPVRBxox"
+   ],
+   "lufs": -19,
+   "tail": 0.3,
+   "fade": 0.25,
+   "from_game": "taxi"
+  },
+  {
+   "name": "stall",
+   "node": "ocCaJKPKXnsqRP1uvmVp",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 3.0,
+   "takes": 1,
+   "gens": [
+    "2JVQNjOznOVaCfRT0KnX"
+   ],
+   "lufs": -18,
+   "tail": 0.1,
+   "fade": 0.2,
+   "from_game": "taxi"
+  },
+  {
+   "name": "tow",
+   "node": "LM6uzLrztPr4Mcgh5tnG",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 3.0,
+   "takes": 1,
+   "gens": [
+    "e9qbPfGl95iZD0ODXO8g"
+   ],
+   "lufs": -19,
+   "fade": 0.15,
+   "from_game": "taxi"
+  },
+  {
+   "name": "repair",
+   "node": "Zc1nFNGitTt8J7SJL23P",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 2.0,
+   "takes": 2,
+   "gens": [
+    "O3NWER16kcLvgJIxjGko",
+    "ZO5kIB1qDcwpPtvCXTQB"
+   ],
+   "lufs": -18,
+   "trim": -36,
+   "tail": 0.1,
+   "fade": 0.1,
+   "from_game": "taxi"
+  },
+  {
+   "name": "thunder",
+   "node": "tdfDzO00KO6WDYZHNNcJ",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 5.0,
+   "takes": 2,
+   "gens": [
+    "GrzGUr0LUXzx4Lr1YXPH",
+    "fSassKa1h2EQIFmD2S5U"
+   ],
+   "lufs": -21,
+   "trim": -46,
+   "tail": 0.2,
+   "fade": 0.6,
+   "from_game": "taxi"
+  },
+  {
+   "name": "ev_plug",
+   "node": "GFDdYsJOYiukNX2jHwsn",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 1.0,
+   "takes": 1,
+   "gens": [
+    "6Z0RCtvYRHOnme3nuLoY"
+   ],
+   "lufs": -19,
+   "trim": -40,
+   "note": "разъём зарядки: вставили и вынули",
+   "from_game": "taxi"
+  },
+  {
+   "name": "ev_charged",
+   "node": "3RNsIy2m8mR5oS7nw6I6",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 1.0,
+   "takes": 1,
+   "gens": [
+    "BO7AwXTjiafHYdrW0Hyz"
+   ],
+   "lufs": -21,
+   "trim": -30,
+   "maxDur": 0.32,
+   "fade": 0.08,
+   "note": "в записи один ровный писк — берётся его начало; игра играет его дважды, второй выше: «заряжено»; запись тихая (пик −34 дБ) — берётся принудительно и выравнивается по громкости",
+   "use": [
+    1
+   ],
+   "from_game": "taxi"
+  },
+  {
+   "name": "shot",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "EXuyaHNJpSuSKL1uVV9b",
+   "lufs": -15,
+   "use": [
+    1,
+    2,
+    3
+   ],
+   "maxDur": 0.75,
+   "fade": 0.2,
+   "note": "первые два дубля (промпт «на улице, эхо от домов») вышли тихими: пик −21 и −31 дБ; третий записан заново с «close-mic, punchy transient», четвёртый слабый — не берётся",
+   "gens": [
+    "uHvqI9IqSmGYq6Fo8bCU",
+    "X71vfV0HpfbL9ksC5tdX",
+    "AjLaDM77wGdK8VV8lhFz",
+    "yPQNzPgDtqNKjH9Gisf0"
+   ]
+  },
+  {
+   "name": "smg",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "KNVzCpzMM1x6vgWFowo3",
+   "lufs": -16,
+   "use": [
+    3,
+    4
+   ],
+   "maxDur": 0.34,
+   "fade": 0.1,
+   "note": "дубли 1–2 (0,6 с) и 3–4 (1 с, «close-mic») вышли тихими (пик около −30 дБ), но выстрел в них есть: после выравнивания удар над хвостом 13–15 дБ; берутся 3 и 4, короткими — узи стреляет 12 раз в секунду",
+   "gens": [
+    "8AZKezx7bCLX7rzHUuh1",
+    "W2YyFSVMqREdGEniEx4W",
+    "QQjvKFxD6SskwVsx4K8S",
+    "SYrJyT1i1ondi3I6idVS"
+   ]
+  },
+  {
+   "name": "rifle",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "lufs": -15,
+   "maxDur": 0.5,
+   "fade": 0.15,
+   "gens": [
+    "naNgASLTsPDPsMDxDsKO",
+    "FsbioJbXXNkHAhH9Ige6"
+   ],
+   "node": "rfuid47CNJ0n8rMb1ECk"
+  },
+  {
+   "name": "shotgun",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "xZilZ9ZHeKmjv9FQHbld",
+   "lufs": -14,
+   "maxDur": 1.3,
+   "fade": 0.3,
+   "gens": [
+    "71p2P9oxea7nfjuPa509",
+    "GTkGyZdiWRAXbOUEfME4"
+   ]
+  },
+  {
+   "name": "explode",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "BZwQj2UK2Goa5toCajv6",
+   "lufs": -12,
+   "maxDur": 2.6,
+   "fade": 0.6,
+   "tail": 0.2,
+   "gens": [
+    "22cjTSDnaoSzhXYAuVGt",
+    "UYbHqyO2sDU3FzeIEw4M"
+   ]
+  },
+  {
+   "name": "glass",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "Z51bQtm7ZelsvMYXCXzS",
+   "lufs": -17,
+   "maxDur": 1.0,
+   "fade": 0.25,
+   "gens": [
+    "p4LTNtjrrjGzHfdHqdH5",
+    "mCd9FeG913svn81wjOQs"
+   ]
+  },
+  {
+   "name": "punch",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "LUKkXPnQhTRRKSv9snkU",
+   "lufs": -18,
+   "maxDur": 0.3,
+   "fade": 0.08,
+   "gens": [
+    "Q7rSxvEOPUWRerGwqWtO",
+    "8zAbgUosWJlRKyL5sed2"
+   ]
+  },
+  {
+   "name": "swing",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "wrNRDvAZWlQ5t3aO5HqN",
+   "lufs": -22,
+   "maxDur": 0.45,
+   "fade": 0.08,
+   "gens": [
+    "VWjId53eAFeg251TvWVv",
+    "BCb9p89wUkRDtbhluPas"
+   ]
+  },
+  {
+   "name": "thud",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "WdvKCtpxAClbUwiO5x0d",
+   "lufs": -16,
+   "use": [
+    3,
+    4
+   ],
+   "maxDur": 0.3,
+   "fade": 0.08,
+   "note": "дубли 1–2 вышли почти тишиной (пик −31 и −47 дБ) — записан заново с «close-mic, punchy»",
+   "gens": [
+    "UP7VoDz49WNZQCdeCOtK",
+    "anu5AXSl0PWfy9Cdcc3D",
+    "kivkrFeH6RnGatUKTxxd",
+    "QN5lJBQxYxDRz1kbyZBx"
+   ]
+  },
+  {
+   "name": "ping",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "P0bN3dyqvnumY5Wx32WT",
+   "lufs": -20,
+   "maxDur": 0.5,
+   "fade": 0.15,
+   "gens": [
+    "IrvSgavq8WFWiVEOWSMi",
+    "G8vORxYbwKiotdvwLFzL"
+   ]
+  },
+  {
+   "name": "clang",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "eUhBzFIGhK4njyOOFyQV",
+   "lufs": -18,
+   "use": [
+    3,
+    4
+   ],
+   "maxDur": 0.9,
+   "fade": 0.3,
+   "note": "дубли 1–2 — звон без удара; 3–4 записаны заново («metal pipe striking a steel lamp post»)",
+   "gens": [
+    "ctCBeSwruDu2a7BXuUl0",
+    "LqfgEPrcWyZZVct9m5Uw",
+    "bjcb964Jl2icC0KCXFtm",
+    "vBQ9Fv5zQaN95AFjErWT"
+   ]
+  },
+  {
+   "name": "wood",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "wdIpW3bwTSTgvlXLWsyj",
+   "lufs": -18,
+   "maxDur": 0.6,
+   "fade": 0.15,
+   "gens": [
+    "UUMGkmCOGWnQkmE8Vce5",
+    "3CWbpWDDhapWnC9dmuRc"
+   ]
+  },
+  {
+   "name": "scream_f",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "usITckXZcjAvKRiTpv1s",
+   "lufs": -18,
+   "maxDur": 1.2,
+   "fade": 0.12,
+   "gens": [
+    "kcW0W0xCZn89yCFrrW30",
+    "tS5xbj6ErSl439Ivl1OG"
+   ]
+  },
+  {
+   "name": "scream_m",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "LFZ8m8EEcjFeARxxYeME",
+   "lufs": -18,
+   "maxDur": 1.0,
+   "fade": 0.12,
+   "gens": [
+    "PeluFGQUzCKjU0Sdn6h0",
+    "ptBd8of8gaUAKe2alWin"
+   ]
+  },
+  {
+   "name": "empty",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "556KEZzj6GUWMypXtYUZ",
+   "lufs": -22,
+   "maxDur": 0.45,
+   "fade": 0.06,
+   "gens": [
+    "UAyCbuCNhlebAHrpQZjK",
+    "XKQsIrIdqs5FeGCjw2n9"
+   ]
+  },
+  {
+   "name": "notes",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "iOTd6Bg3bA7H22YqyVrK",
+   "lufs": -21,
+   "from": [
+    "pickup"
+   ],
+   "maxDur": 0.4,
+   "fade": 0.08,
+   "note": "шелест купюр (на холсте — узел pickup): деньги с земли и из кассы",
+   "gens": [
+    "yMLEmG8mQobqWbaLk2Vi",
+    "WHrSDyEqihbE6HeiwpsE"
+   ]
+  },
+  {
+   "name": "bag",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "df40RMlhgbSTIc8sY5Fv",
+   "lufs": -22,
+   "maxDur": 0.6,
+   "fade": 0.08,
+   "gens": [
+    "Zf8njLxhDNhDZVK3M3ws",
+    "9ZqMxvLTnjglFvx2lvBp"
+   ]
+  },
+  {
+   "name": "busted",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "yGg7J1lFCwbh0YnxaWQj",
+   "lufs": -18,
+   "maxDur": 0.7,
+   "fade": 0.08,
+   "note": "наручники",
+   "gens": [
+    "rzKq7D0H6EnppAVMkJsm",
+    "2nSkUbM1rKvl03GVLSpN"
+   ]
+  },
+  {
+   "name": "fire",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "EbuF6cRHDxCXysYqydra",
+   "lufs": -18,
+   "maxDur": 1.2,
+   "fade": 0.3,
+   "note": "вспышка: машина загорелась",
+   "gens": [
+    "MWUfY3wD1WMzg1rCEwoY",
+    "LTu1s0T1C7RtBFMjAVWN"
+   ]
+  },
+  {
+   "name": "cop_foot",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "lufs": -16,
+   "from": [
+    "cop1",
+    "cop2"
+   ],
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "полицейский пешком: «Стоять! Полиция!», «Руки вверх! Бросай оружие!» (голос Ivan-Pirat, eleven_v3); fx street — короткое эхо от домов",
+   "gens": [
+    "6VRA36OUrFfImnWL0Elv",
+    "NNRgpyQsenWTbOTdp4gq",
+    "nzW9Kzpcz8DisRelcQpo",
+    "xUEC4dlVADO5yzUMlm6d"
+   ]
+  },
+  {
+   "name": "cop_car",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "lufs": -16,
+   "from": [
+    "cop3",
+    "cop1"
+   ],
+   "fx": "megaphone",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "рупор патрульной машины: «Остановите машину! Немедленно!», «Стоять! Полиция!»",
+   "gens": [
+    "mLuz0YBHb0xXq8b87cyk",
+    "FWZBppH0eGc6x5O5TkFn",
+    "6VRA36OUrFfImnWL0Elv",
+    "NNRgpyQsenWTbOTdp4gq"
+   ]
+  },
+  {
+   "name": "help",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "lufs": -17,
+   "from": [
+    "help_f"
+   ],
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Помогите!» (голос Julianna Evergreen, eleven_v3)",
+   "gens": [
+    "tEsw7rrAi42glPgH789l",
+    "6ZFFzLZsh4ZrYOiLcLFo"
+   ]
+  },
+  {
+   "name": "gun_alert",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "lufs": -17,
+   "from": [
+    "help_f2"
+   ],
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Он с пистолетом!»",
+   "gens": [
+    "s5UIymAZBWXGdzUXzZpN",
+    "09ZyfuIagDmvd2odWY7M"
+   ]
+  }
+ ],
+ "loops": [
+  {
+   "name": "engine_idle",
+   "node": "8zBhs7HCUmBf80Nvq3JM",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "dClEG6fo2LY19DDbRrdi"
+   ],
+   "ch": 1,
+   "lufs": -22,
+   "xfade": 0.06,
+   "search": 0.4,
+   "match": 0.15,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "engine_run",
+   "node": "okrUB7JzzSvbZNRyJ6ff",
+   "sec": 8,
+   "takes": 1,
+   "gens": [
+    "pENO92WBN3hOfDuOuu7F"
+   ],
+   "ch": 1,
+   "lufs": -20,
+   "xfade": 0.06,
+   "search": 0.4,
+   "match": 0.15,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "skid",
+   "node": "VQbx6Znl3RyQfdf015F2",
+   "sec": 4,
+   "takes": 1,
+   "gens": [
+    "S8FHOyCo9k26cIYxixI5"
+   ],
+   "ch": 1,
+   "lufs": -20,
+   "cut": [
+    1.45,
+    3.95
+   ],
+   "flat": 0.85,
+   "xfade": 0.2,
+   "search": 0.25,
+   "head": 0.0,
+   "tail": 0.0,
+   "match": 0.2,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "amb_day",
+   "node": "55u3XbRyyFoEi4QILvJg",
+   "sec": 20,
+   "takes": 1,
+   "gens": [
+    "wf0CmqJgbRP22pZMR1gX"
+   ],
+   "ch": 2,
+   "lufs": -26,
+   "xfade": 1.0,
+   "notch": [
+    117.2
+   ],
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "amb_night",
+   "node": "XIkDjdf6iNwmM2HfMp4L",
+   "sec": 20,
+   "takes": 1,
+   "gens": [
+    "pw5rgUC19PyA8tkgOjIV"
+   ],
+   "ch": 2,
+   "lufs": -26,
+   "xfade": 1.0,
+   "notch": [
+    117.2
+   ],
+   "flat": 0.4,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "sea",
+   "node": "W3EM4lPjkzL8Yvp5olwz",
+   "sec": 15,
+   "takes": 1,
+   "gens": [
+    "Tc4JnTrjSTVG0Az7mMEg"
+   ],
+   "ch": 2,
+   "lufs": -26,
+   "xfade": 1.0,
+   "hp": 150,
+   "ceil": -9,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "garage",
+   "node": "BwzVF789SkqPvvUSuFBU",
+   "sec": 15,
+   "takes": 1,
+   "gens": [
+    "unDti9eNusnyPNK8bBD9"
+   ],
+   "ch": 2,
+   "lufs": -28,
+   "xfade": 0.8,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi"
+  },
+  {
+   "name": "rain",
+   "node": "0RymOUbNiGOBifjEy4MP",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 12,
+   "takes": 1,
+   "gens": [
+    "RYVnwNMRMYJRJVvuJ6pV"
+   ],
+   "ch": 2,
+   "lufs": -22,
+   "xfade": 1.0,
+   "hp": 100,
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "wet",
+   "node": "P5fij1vBqLjOQ8YTuOw7",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "3Ok4pbcXwN7zzYuV7FV6"
+   ],
+   "ch": 1,
+   "lufs": -24,
+   "xfade": 0.5,
+   "hp": 200,
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "siren",
+   "node": "aAY6sxzjeZy3WJDQgPhD",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "UjS8g8vs7f4IWAM5CZkE"
+   ],
+   "ch": 1,
+   "lufs": -17,
+   "cut": [
+    0.03,
+    3.58
+   ],
+   "head": 0.0,
+   "tail": 0.0,
+   "xfade": 0.03,
+   "search": 0.05,
+   "match": 0.03,
+   "flat": 0.5,
+   "note": "в записи один долгий вой с провалом громкости в середине подъёма; в петлю взяты спад и быстрый подъём до той же высоты тона — обычный «вой» сирены",
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "amb_beach",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "967dMuSiR9GmOCKkwMEl",
+   "sec": 20,
+   "takes": 1,
+   "gens": [
+    "IYfiilCmrUZvWoztfBGB"
+   ],
+   "ch": 2,
+   "lufs": -27,
+   "xfade": 1.0
+  },
+  {
+   "name": "amb_port",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "zJSk68n5cyPktY7XgYIT",
+   "sec": 20,
+   "takes": 1,
+   "gens": [
+    "QN9BOxNC7iwhtulGsc8K"
+   ],
+   "ch": 2,
+   "lufs": -27,
+   "xfade": 1.0
+  },
+  {
+   "name": "amb_market",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "XKed6KHO3CK3DZ9KUq5l",
+   "sec": 20,
+   "takes": 1,
+   "gens": [
+    "UmdokDS7jkplOVk6w3Uj"
+   ],
+   "ch": 2,
+   "lufs": -27,
+   "xfade": 1.0
+  },
+  {
+   "name": "amb_club",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "fOl21uZOk18sGSZ1Lbuy",
+   "sec": 20,
+   "takes": 1,
+   "gens": [
+    "U80rU3oPFkSgOBKpjnJb"
+   ],
+   "ch": 2,
+   "lufs": -25,
+   "xfade": 0.08,
+   "note": "клуб «Фламинго»: музыка из-за стен (около 130 ударов в минуту); конец петли — там, где удары совпадают с её началом (beat: искать не раньше 12 с), чтобы ритм на шве не сбивался",
+   "beat": 12.0
+  },
+  {
+   "name": "burn",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "n4DVAT7MEZgQHud7Ofv8",
+   "sec": 10,
+   "takes": 1,
+   "gens": [
+    "OrGzLxgYCYXnf5LL9ihK"
+   ],
+   "ch": 1,
+   "lufs": -21,
+   "xfade": 0.6,
+   "note": "горящая машина: треск огня"
+  },
+  {
+   "name": "alarm",
+   "flow": "vZTBTCetHi6CNRGWzCcr",
+   "node": "kvVy7kf6UljEGlmoENaG",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "aW1uheUMmCmZUW0ygCD7"
+   ],
+   "ch": 1,
+   "lufs": -19,
+   "xfade": 0.05,
+   "search": 0.6,
+   "match": 0.2,
+   "note": "автосигнализация"
+  }
+ ],
+ "music": [
+  {
+   "name": "radio_day_1",
+   "node": "D91mvwRJlUVJMHF9dNT6",
+   "sec": 80,
+   "takes": 1,
+   "gens": [
+    "I5cHe7Ull6Ix0pxDxCr8"
+   ],
+   "lufs": -15,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "radio_day_2",
+   "node": "XATHhVsIg1qHVqXUMPNJ",
+   "sec": 80,
+   "takes": 1,
+   "gens": [
+    "pFwy4PsmsX71LUTE35uJ"
+   ],
+   "lufs": -15,
+   "end": 78.0,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "radio_night",
+   "node": "2ud4cfBJMRIn7L0csxYp",
+   "sec": 80,
+   "takes": 1,
+   "gens": [
+    "Tb12uCnZsa5kDfHgcOAm"
+   ],
+   "lufs": -15,
+   "end": 78.6,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi",
+   "keep": true
+  },
+  {
+   "name": "menu",
+   "node": "Qatou2L2LQLvVR5NBLIT",
+   "sec": 50,
+   "takes": 1,
+   "gens": [
+    "o3kbQLRVkr55D6bLvo7h"
+   ],
+   "lufs": -15,
+   "end": 47.6,
+   "flow": "3XgWca8fLnklfO3q7d7P",
+   "from_game": "taxi",
+   "keep": true
+  }
+ ],
+ "spent": {
+  "stage5": {
+   "sfx": 62,
+   "loops": 159,
+   "tts": 162,
+   "redo": 18,
+   "note": "по счётчику аккаунта: 72 030 → 72 413 после первых записей; перезапись пистолета, узи, биты, металла и новая винтовка — 18 (оценка была 50)"
+  }
+ }
+}

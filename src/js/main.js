@@ -12,6 +12,7 @@ import { PROPS3D, attachProp } from './lands.js';
 import { PLACES } from './plan.js';
 import * as MAP from './map.js';
 import { surfaceR } from './map.js';
+import { zonesAt } from './zones.js';
 import { StreetProps, STREET_IDS, SPR } from './streetprops.js';
 import { carMaterials } from './car.js';
 import { Car } from './cars.js';
@@ -159,14 +160,15 @@ async function boot() {
     const gdt = live ? game.warp(dt) : dt; // остановка кадра на ударе и замедление на трюке: игра идёт медленнее настоящего времени
     if (live) { const n = G.steps || 1; for (let i = 0; i < n; i++) game.step(gdt); } else if (st === 'menu') game.idle(dt);
     U.uTime.value = game.time;
-    if (st === 'garage' && game.hall) { game.hall.update(dt); game.hall.render(); window.__frames = (window.__frames || 0) + 1; return; } // зал гаража (этап 4)
+    if (st === 'garage' && game.hall) { sound.ambient(game.night, 0, 'garage', 0); sound.space('hall'); game.hall.update(dt); game.hall.render(); window.__frames = (window.__frames || 0) + 1; return; } // зал гаража (этап 4): свой гул и отзвук (этап 5)
+    sound.space('open');
     const ng = game.night, wx = game.weather, at = game.atmos;
     // звук: мотор, море, дождь
     if (st === 'play' && car) sound.engine(car.speed / car.P.vmax, input.abs ? input.abs.mag : (Math.abs(car.speed) < 1 || input.thr * car.vf > 0 ? Math.abs(input.thr) : 0), car.skid, true); else sound.engine(0, 0, 0, false);
     if (st !== 'load') sound.tick();
     G.seaT = (G.seaT || 0) - dt;
-    if (G.seaT <= 0) { G.seaT = 0.33; let w = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, cx = Math.cos(a), sz = Math.sin(a); if (surfaceR(h.x + cx * 15, h.z + sz * 15) === 'water') w += 1.5; if (surfaceR(h.x + cx * 30, h.z + sz * 30) === 'water') w += 1; } G.seaK = Math.min(1, w / 8); }
-    sound.ambient(ng, G.seaK || 0, 'city', wx.rain);
+    if (G.seaT <= 0) { G.seaT = 0.33; let w = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, cx = Math.cos(a), sz = Math.sin(a); if (surfaceR(h.x + cx * 15, h.z + sz * 15) === 'water') w += 1.5; if (surfaceR(h.x + cx * 30, h.z + sz * 30) === 'water') w += 1; } G.seaK = Math.min(1, w / 8); G.zone = zonesAt(h.x, h.z, G.zone || {}); }
+    sound.ambient(ng, G.seaK || 0, 'city', wx.rain, G.zone);
     sound.wetRoad(st === 'play' && car ? wx.wet * clamp((car.speed - 2) / 11, 0, 1) : 0);
     // свет: время суток и дождь
     if (Math.abs(ng - engine.night) > 0.002 || !G.nightInit) { G.nightInit = true; engine.setNight(ng); world.setNight(ng); Car.prototype.setNight(ng); signals.setNight(ng); }
@@ -200,7 +202,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt };
   ui.loading(1, 'Готово'); await frame();
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

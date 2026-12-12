@@ -97,6 +97,7 @@ export class Police {
       const cars = T.cars.filter(c => c.cop); let hot = 0;
       cars.sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z));
       const want = WANTED.cars[st];
+      if (!hero.foot && cars.length && cars[0].hot && this.time > (this.shoutT || 0) && Math.hypot(cars[0].x - hero.x, cars[0].z - hero.z) < 34) { this.shoutT = this.time + 6 + Math.random() * 4; if (this.hooks.shout) this.hooks.shout(cars[0].x, cars[0].z, true); } // рупор: «Остановите машину!»
       for (const c of cars) { const on = hot < want && (Math.hypot(c.x - hero.x, c.z - hero.z) < 240 || c.hot); if (on) hot++; if (c.hot !== on && !(c.out > 0)) { T.setHot(c, on); if (on) c.vHot = 15 + st * 1.6; } else if (on) c.vHot = 15 + st * 1.6; }
       // не хватает машин — вызывают подмогу: она появляется за кадром
       this.spawnT -= dt;
@@ -125,6 +126,7 @@ export class Police {
       if (los && d < 48) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; }
       near = Math.min(near, d);
       if (st === 0 || hero.down || d > 85) { this.dismiss(ag); continue; }
+      if (los && d < 26 && this.time > (this.shoutT || 0)) { this.shoutT = this.time + 5 + Math.random() * 4; if (this.hooks.shout) this.hooks.shout(p.x, p.z, false); } // «Стоять! Полиция!» (этап 5); случай — не из this.R: крик не меняет ход погони
       const armed = !!gun && (st >= 3 || hero.armed || !hero.foot || hero.speed > 3.6); // на двух звёздах в безоружного, который не бежит, не стреляют — вяжут
       // стрельба: на двух звёздах и выше, если видит и недалеко
       const range = gun === 'smg' ? 20 : 16;

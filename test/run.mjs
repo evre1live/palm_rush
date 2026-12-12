@@ -380,6 +380,61 @@ await run('выносливость', `
   g.god = true; g.police.clear(true); g.police.off = true; if (h.car) g.leaveCar(true); const pl = place('home'); tp(pl.x - 3, pl.z - 12); for (const c of [...V.list]) V.remove(c); d.sim(90);
   const stuck = T.cars.filter(c => (c.idle || 0) > 45).length; eq(stuck <= 3, 'заторов нет: стоят дольше 45 с — ' + stuck + ' из ' + T.cars.length);
 `);
+await run('звук', `
+  // этап 5 (группа в конце: её действия не меняют путь бота в «выносливости» и других прежних проверках): записи ElevenLabs — выстрелы, удары, крики, голоса, шум районов, огонь, сигнализация, отзвук зала
+  fresh(); const snd = d.sound; const wait = ms => new Promise(r => setTimeout(r, ms));
+  const need = ['amb_beach', 'amb_port', 'amb_market', 'amb_club', 'burn', 'alarm', 'garage'];
+  for (let i = 0; i < 150 && !(snd.bank && need.every(k => snd.L[k])); i++) await wait(100);
+  eq(!!snd.bank && need.every(k => snd.L[k]), 'дорожка коротких звуков и новые петли раскодированы: ' + need.filter(k => snd.L[k]).join(', '));
+  const rec = n => snd.recs[n] || 0, r0 = {};
+  for (const n of ['shot', 'smg', 'rifle', 'shotgun', 'punch', 'thud', 'swing', 'notes', 'fire', 'cop_foot', 'cop_car', 'gun_alert', 'help', 'scream_f', 'scream_m', 'explode', 'empty']) r0[n] = rec(n);
+  // оружие: каждый ствол звучит своей записью (винтовка — своей, а не узи)
+  const pl = place('home'); tp(pl.x - 3, pl.z - 12); g.police.off = true;
+  for (const w of ['pistol', 'smg', 'rifle', 'shotgun']) { S.guns[w] = 1; S.ammo[w] = 20; h.weapon = w; h.cool = 0; g.attack({ x: 1, z: 0 }); }
+  eq(['shot', 'smg', 'rifle', 'shotgun'].every(n => rec(n) > r0[n]), 'выстрелы записями: пистолет ' + (rec('shot') - r0.shot) + ', узи ' + (rec('smg') - r0.smg) + ', винтовка ' + (rec('rifle') - r0.rifle) + ', дробовик ' + (rec('shotgun') - r0.shotgun));
+  S.ammo.pistol = 0; h.weapon = 'pistol'; h.cool = 0; g.attack({ x: 1, z: 0 }); eq(rec('empty') > r0.empty, 'пустой магазин — сухой щелчок записью');
+  // бита по человеку — глухой удар, кулак — свой
+  const v = lone(1.2); eq(!!v, 'прохожий для удара найден');
+  if (v) { tp(v.p.x - 1.1, v.p.z); v.st = 'wait'; v.p.moving = false; S.guns.bat = 1; h.weapon = 'bat'; h.cool = 0; g.attack({ x: 1, z: 0 }); h.cool = 0; h.weapon = 'fist'; g.attack({ x: 1, z: 0 }); }
+  eq(rec('thud') > r0.thud && rec('punch') + rec('swing') > r0.punch + r0.swing, 'бита — удар записью (' + (rec('thud') - r0.thud) + '), кулак — удар или взмах (' + (rec('punch') - r0.punch + rec('swing') - r0.swing) + ')');
+  // деньги с земли — касса и шелест купюр
+  g.take({ kind: 'cash', val: 5 }); eq(rec('notes') > r0.notes, 'деньги с земли: шелест купюр записью');
+  // крики: женщина — крик или «Помогите!», мужчина — свой; «Он с пистолетом!»
+  snd.vNext = 0; snd.play('gun_alert', 1, 0); snd.play('scream', 0, 0.3); snd.vNext = 0; for (let i = 0; i < 6; i++) snd.play('scream', 1, -0.3);
+  eq(rec('gun_alert') > r0.gun_alert && rec('scream_m') > r0.scream_m && rec('scream_f') + rec('help') > r0.scream_f + r0.help, '«Он с пистолетом!», мужской крик, женский крик или «Помогите!» — записями');
+  // полиция: пеший полицейский рядом кричит «Стоять! Полиция!», патрульная машина у героя за рулём — в рупор
+  g.police.off = false; snd.vNext = 0; g.police.shoutT = 0; g.police.atLeast(1); const cop = g.police.addCop(h.x + 9, h.z, -Math.PI / 2); d.sim(0.3);
+  eq(rec('cop_foot') > r0.cop_foot, 'полицейский пешком кричит записью (' + (rec('cop_foot') - r0.cop_foot) + ')');
+  g.police.clear(true); for (const c of [...g.police.cops]) g.police.dismiss(c);
+  const car = g.vehicles.list.find(c => !c.dead && c.tag !== 'job'); tp(car.x + 3, car.z); g.enter(); d.sim(0.2);
+  const pc = g.traffic.cars.find(c => c.cop); snd.vNext = 0; g.police.shoutT = 0; g.police.atLeast(1);
+  if (pc && h.car) { h.car.place(pc.x + Math.sin(pc.a) * 12, pc.z + Math.cos(pc.a) * 12, pc.a); g.cam.x = h.car.x; g.cam.z = h.car.z; g.traffic.setHot(pc, true); } d.sim(0.2);
+  eq(h.mode === 'car' && rec('cop_car') > r0.cop_car, 'патрульная машина рядом — голос в рупор (' + (rec('cop_car') - r0.cop_car) + ')');
+  g.police.clear(true); g.police.off = true; if (h.car) g.leaveCar(true);
+  // горящая машина: вспышка, потом треск тем громче, чем ближе
+  const bc = g.vehicles.list.find(c => !c.dead && c !== h.car); tp(bc.x + 4, bc.z); bc.burn = 6; d.sim(0.3);
+  eq(rec('fire') > r0.fire && snd.burnK > 0.6, 'машина загорелась: вспышка записью, треск рядом ' + (snd.burnK || 0).toFixed(2));
+  tp(bc.x + 60, bc.z); d.sim(0.2); eq(snd.burnK < 0.01, 'отошёл на 60 м — треска не слышно: ' + (snd.burnK || 0).toFixed(2)); bc.burn = 0; d.sim(0.1);
+  // автосигнализация: воет 6 с
+  snd.play('alarm', 1); await wait(900); const ag = snd.L.alarm.g.gain.value; eq(ag > 0.5, 'сигнализация воет: громкость ' + ag.toFixed(2));
+  // шум районов: у пляжа — прибой и люди, в порту — порт, у рынка — рынок, у клуба — клуб
+  const Z = (x, z) => d.zonesAt(x, z, {}), mk = place('market'), cl = place('club');
+  const zs = { 'пляж': Z(M.BEACH.x0 + 4, 0).beach, 'порт': Z((M.PORT.x0 + M.PORT.x1) / 2, M.PORT.z0 + 20).port, 'рынок': Z(mk.x, mk.z + 3).market, 'клуб': Z(cl.x, cl.z + 3).club, 'даунтаун': Math.max(...Object.values(Z(-190, -190))) };
+  eq(zs['пляж'] > 0.95 && zs['порт'] > 0.95 && zs['рынок'] > 0.95 && zs['клуб'] > 0.95 && zs['даунтаун'] < 0.05, 'районы: ' + Object.entries(zs).map(([k, v]) => k + ' ' + v.toFixed(2)).join(', '));
+  snd.ambient(0, 0.3, 'city', 0, Z(M.BEACH.x0 + 4, 0)); await wait(1800);
+  const gv = k => snd.L[k] ? snd.L[k].g.gain.value : -1;
+  eq(gv('amb_beach') > 0.6 && gv('amb_port') < 0.05 && gv('amb_club') < 0.05, 'на пляже днём: прибой и люди ' + gv('amb_beach').toFixed(2) + ', порт ' + gv('amb_port').toFixed(2) + ', клуб ' + gv('amb_club').toFixed(2));
+  snd.ambient(1, 0, 'city', 0, Z(cl.x, cl.z + 3)); await wait(1800);
+  eq(gv('amb_club') > 0.8 && gv('amb_beach') < 0.1, 'у клуба ночью: музыка из-за стен ' + gv('amb_club').toFixed(2) + ', пляж ' + gv('amb_beach').toFixed(2));
+  // зал гаража: свой гул и отзвук; в городе отзвука нет
+  snd.ambient(0, 0, 'garage', 0); snd.space('hall'); await wait(1200);
+  eq(!!snd.rev && snd.revg.gain.value > 0.2 && gv('garage') > 0.8 && gv('amb_day') < 0.1, 'в зале гаража: отзвук ' + (snd.revg ? snd.revg.gain.value.toFixed(2) : '—') + ', гул гаража ' + gv('garage').toFixed(2) + ', город ' + gv('amb_day').toFixed(2));
+  snd.space('open'); await wait(900); eq(!snd.revg || snd.revg.gain.value < 0.03, 'вышли из зала — отзвук стих');
+  // голоса не наслаиваются: второй крик сразу после первого не звучит
+  snd.vNext = 0; const c1 = rec('cop_foot'); snd.play('cop_foot', 1); snd.play('cop_foot', 1); eq(rec('cop_foot') - c1 === 1, 'два голоса подряд — звучит один');
+  g.police.off = false;
+`);
+
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);
 const errs = page.logs.filter(l => !l.includes('GPU stall')); if (errs.length) console.log('--- консоль ---\n' + errs.slice(0, 20).join('\n'));
 await b.close();

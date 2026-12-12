@@ -131,8 +131,8 @@ export class Places {
     hero.aimHold = 0.5; hero.aimX = -r.p.nx; hero.aimZ = -r.p.nz;
     if (r.t > 1.6 && !r.called) { r.called = true; g.police.crime('rob' + r.tier, r.p.x, r.p.z, true); g.police.atLeast(ROB.stars[r.tier - 1] - (r.tier === 3 ? 1 : 0)); g.ui.toast('Сработала сигнализация!', 2.2, 'bad'); }
     if (r.tier === 3 && r.t > r.T * 0.6) g.police.atLeast(ROB.stars[2]);
-    if (r.bell <= 0 && r.called) { r.bell = 0.5; g.sound.play('alarm', 1); }
-    if (Math.floor(r.t * 2) !== Math.floor((r.t - dt) * 2)) g.sound.play('bag');
+    if (r.bell <= 0 && r.called) { r.bell = 0.5; g.sound.play('shop_alarm', 1); }
+    if (Math.floor(r.t * 2) !== Math.floor((r.t - dt) * 2)) g.sound.play(Math.floor(r.t * 2) % 2 ? 'notes' : 'bag'); // деньги в сумку: шелест купюр и молния
     g.ui.progress(`В сумке ${fmt(r.got)} из ${fmt(r.total)}`, r.t / r.T);
     if (r.t >= r.T) this.endRob(true);
   }
