@@ -47,7 +47,7 @@ async function boot() {
     back: () => { sound.play('click'); save(); back(G.setRet); },
     pause: () => { if (G.state !== 'play' || game.hero.down) return; sound.play('click'); sound.pause(true); sound.siren(0); showPause(); },
     resume: () => { if (G.state !== 'pause') return; sound.play('click'); sound.pause(false); ui.show('play'); },
-    menu: () => { sound.play('click'); sound.pause(false); sound.engine(0, 0, 0, false); if (!game.police.stars && !game.missions.cur) game.save(); sound.setScene('menu'); ui.menu(hasSave()); },
+    menu: () => { sound.play('click'); sound.pause(false); sound.engine(0, 0, 0, false); if (!game.police.stars && !game.missions.cur) game.save(); sound.setScene('menu'); ui.menu(hasSave() || !!G.started); },
     shopclose: () => { sound.play('click'); ui.show('play'); },
     storyok: () => { const f = ui._ok; ui._ok = null; ui.show('play'); if (f) f(); },
     storyno: () => { sound.play('click'); const f = ui._no; ui._no = null; ui.show('play'); if (f) f(); },
@@ -62,7 +62,7 @@ async function boot() {
       else if (k === 'fps') { S.set.fps = !!v; if (!v) ui.setFps(null); }
     },
   };
-  const back = (to) => { if (to === 'menu') ui.menu(hasSave()); else if (to === 'pause') showPause(); else ui.show('play'); };
+  const back = (to) => { if (to === 'menu') ui.menu(hasSave() || !!G.started); else if (to === 'pause') showPause(); else ui.show('play'); };
   const showPause = () => { ui.pause(S, game.legend(), game.police.stars); const cv = ui.el('bigmap'); mini.drawFull(cv, game.hero, game.blips(), game.time); };
   const ui = new UI(root, H);
   input.on = {
@@ -126,7 +126,7 @@ async function boot() {
   signals.faceCam(null);
 
   function start(fresh) {
-    sound.start(); sound.setScene('foot');
+    sound.start(); sound.setScene('foot'); G.started = true;
     if (fresh) reset(); else load();
     sound.setVol(S.set.music, S.set.sfx);
     game.restart(); ui.show('play');
@@ -197,11 +197,12 @@ async function boot() {
   window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS };
   ui.loading(1, 'Готово'); await frame();
   sound.setScene('menu');
-  ui.menu(hasSave());
+  ui.menu(hasSave() || !!G.started);
   requestAnimationFrame(loop);
 }
 boot().catch(e => {
   console.error(e);
-  const el = document.getElementById('ld-text'); if (el) el.textContent = 'Игра не запустилась: ' + (e && e.message || e);
+  const msg = String(e && e.message || e), el = document.getElementById('ld-text');
+  if (el) el.textContent = /webgl/i.test(msg) ? 'Игра не запустилась: браузер не дал доступ к 3D-графике (WebGL). Включите аппаратное ускорение или откройте игру в другом браузере.' : 'Игра не запустилась: ' + msg;
   else document.body.insertAdjacentHTML('beforeend', '<pre style="position:fixed;top:0;left:0;right:0;margin:0;padding:12px;color:#fff;background:#a01040;z-index:99;white-space:pre-wrap">' + (e && e.stack || e) + '</pre>');
 });
