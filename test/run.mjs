@@ -68,6 +68,14 @@ await run('машины', `
   eq(h.mode === 'car' && T.cars.length === n0 - 1 && S.stats.cars === cars0 + 1, 'угнал машину потока: в потоке ' + T.cars.length + ', за рулём ' + h.car.kind);
   eq(g.peds.walkers.length === w0 + 1, 'водитель оказался на улице');
   d.sim(8); eq(T.cars.length >= n0 - 1, 'поток пополняется: ' + T.cars.length);
+  // автобус и скорая: редкие машины потока; скорая ещё и стоит у клиники
+  g.leaveCar(true); g.god = true; g.police.clear(true);
+  eq(T.protos.some(q => q.kind === 'bus') && T.protos.some(q => q.kind === 'amb'), 'в потоке бывают автобус и скорая (видов машин потока ' + new Set(T.protos.map(q => q.kind)).size + ')');
+  const hp = place('hospital'), sa = V.spots.find(q => q.tag === 'amb'); tp(hp.x + 60, hp.z + 6); d.sim(1.5);
+  const am = V.list.find(q => q.kind === 'amb'); eq(!!sa && !!am && Math.hypot(am.x - hp.x, am.z - hp.z) < 12, 'у клиники стоит скорая: ' + (am ? Math.hypot(am.x - hp.x, am.z - hp.z).toFixed(1) + ' м от входа' : 'нет'));
+  if (am) { tp(am.x + Math.cos(am.a) * (am.wid / 2 + 1), am.z - Math.sin(am.a) * (am.wid / 2 + 1)); g.hud(0.1); g.enter(); drive(1); d.sim(2.5); eq(h.mode === 'car' && h.car === am && am.speed > 5, 'скорую можно угнать: ' + am.speed.toFixed(1) + ' м/с'); drive(0); g.leaveCar(true); }
+  { const q = M.PORT, bus = V.spawn('bus', null, q.x1 - 8.2 - 110, q.z1 - 11.5, Math.PI / 2, {}); tp(bus.x, bus.z + bus.wid / 2 + 1); g.hud(0.1); g.enter(); drive(1); d.sim(4);
+    eq(h.mode === 'car' && h.car === bus && bus.len > 8 && bus.speed > 5, 'автобус ведётся: длина ' + bus.len.toFixed(1) + ' м, ' + bus.speed.toFixed(1) + ' м/с'); drive(0); g.leaveCar(true); V.remove(bus); }
 `);
 
 await run('бой', `

@@ -92,6 +92,8 @@ export class Game {
     // автосалоны: по две машины на тротуаре у витрины — дорогие и с сигнализацией
     for (const id of ['dealer', 'dealer2', 'dealer3']) { const p = placeById(id); if (!p) continue; const ax = p.nz, az = -p.nx, a = Math.atan2(ax, az);
       for (const d of [-6.5, 6.5]) add(spotNear(p.x - p.nx * 0.9 + ax * d, p.z - p.nz * 0.9 + az * d, a, { kinds: RICH, alarm: true, tag: 'dealer' })); }
+    // клиника: скорая у входа
+    { const p = placeById('hospital'); if (p) { const ax = p.nz, az = -p.nx; add(spotNear(p.x - p.nx * 0.9 + ax * 7.5, p.z - p.nz * 0.9 + az * 7.5, Math.atan2(ax, az), { kinds: ['amb'], tag: 'amb' })); } }
     // порт: рабочие машины у конторы и на восточном причале
     if (PORT_SPOTS.office) for (let k = 0; k < 4; k++) add(spotNear(PORT_SPOTS.office.x - 10 - k * 3.2, PORT_SPOTS.office.z + 4.5, Math.PI, { kinds: k % 2 ? ['van', 'sedan', 'wagon'] : COMMON }));
     add(spotNear(DOCK.x0 + 34, DOCK.z0 + 14, Math.PI / 2, { kinds: ['van', 'suv'] })); add(spotNear(DOCK.x0 + 34, DOCK.z0 + 18, Math.PI / 2, { kinds: COMMON }));
