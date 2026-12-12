@@ -191,9 +191,14 @@ canvas{display:block}
 .touch.incar .h-prompt{bottom:7.2em}
 .touch .h-obj{top:.7em;max-width:46vw;font-size:.9em}
 .port .h-obj{top:11.6em;max-width:60vw;left:auto;right:1em;transform:none;text-align:right}
+/* на телефоне стоя справа от цели — кнопка паузы: цель кончается левее её и при нужде идёт в две строки */
+.port.touch .h-obj{right:4.6em;max-width:calc(100vw - 17.4em)}
 .port .h-obj.flash{animation:none}
-.port .h-timer{top:15.2em}.port .toasts{top:17.6em}
-.port .h-radar{top:4.4em}
+.port .h-timer{top:7.9em}.port .toasts{top:17.6em}
+.port .h-radar{top:4.4em;bottom:auto}
 .port.touch .h-prompt{bottom:54vmin;max-width:92vw}
+.port.touch.incar .h-prompt{bottom:66vmin}
+/* спидометр — между стиком и кнопкой «Выйти» */
+.port.touch .h-speed{left:39%}
 .port.touch .h-zone{bottom:44%;font-size:2em}
 @media (max-height:430px){.h-zone{bottom:30%}.toasts{top:5.4em}}
