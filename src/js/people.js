@@ -57,7 +57,7 @@ export function randomLook(R, o = {}) {
 }
 // Кто кем выглядит. Вид человека (модель из Tripo) выбирается по описанию: форма — полицейский, фартук — продавец,
 // пляж — в купальном, платье и юбка — женщины, брюки — чаще костюм, шорты — парень или турист.
-export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop', rico: 'pd-rico', mech: 'pd-mech' }; // rico — герой (этап 2): модель по концептам, со своими цветами
+export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop', rico: 'pd-rico', mech: 'pd-mech', cashier: 'pd-cashier' }; // rico — герой (этап 2): модель по концептам, со своими цветами
 export function castOf(L) {
   if (L.cast) return L.cast;
   const pick = (L.h * 131.7 + ((L.top >>> 0) & 255) * 0.0137) % 1, fem = L.hairLong || L.legs === 'skirt' || L.legs === 'dress';
@@ -369,6 +369,7 @@ export class People {
       if (L.beard) on(M.beard, T.kBoneHead, H.c[0], H.eye - H.r * 0.62, H.f - H.r * 0.42, hs * 1.05, hs * 1.05, hs * 1.05); else M.beard.setMatrixAt(i, ZERO);
       if (L.bag === 'suitcase') { _p2.set(0.42 / sc, 0.36 / sc, 0.05 / sc).applyMatrix4(_m); M.bag.setMatrixAt(i, _m2.compose(_p2, _q, _s.set(0.36, 0.62, 0.24))); }
       else if (L.bag === 'tote') { const b = T.kBoneHandL * 3; on(M.bag, T.kBoneHandL, T.rp[b], T.rp[b + 1], T.rp[b + 2], 0.1, 0.26, 0.3, true, -0.2); }
+      else if (L.bag === 'duffel') { const b = T.kBoneHandL * 3; on(M.bag, T.kBoneHandL, T.rp[b], T.rp[b + 1], T.rp[b + 2], 0.26, 0.3, 0.58, true, -0.26); } // сумка с добычей (этап 7)
       else if (L.bag === 'backpack') { const b = T.kBoneSpine * 3; on(M.bag, T.kBoneSpine, T.rp[b], T.rp[b + 1] - 0.03, T.back - 0.07 / sc, 0.3, 0.38, 0.14); }
       else M.bag.setMatrixAt(i, ZERO);
       // зонт в дождь — у трёх из пяти стоящих и идущих; держится над головой прямо, чуть вперёд
@@ -433,6 +434,7 @@ export class People {
     // сумка / чемодан / рюкзак
     if (L.bag === 'suitcase') { put(M.bag, i, 0.42, 0.36, 0.05, 0, 0.36, 0.62, 0.24); }
     else if (L.bag === 'tote') { const th = arms[0][1]; put(M.bag, i, -0.3, hipY + 0.53 - 0.62 * Math.cos(th) - 0.12, -0.62 * Math.sin(th), 0, 0.1, 0.26, 0.3); }
+    else if (L.bag === 'duffel') { const th = arms[0][1]; put(M.bag, i, -0.32, hipY + 0.53 - 0.62 * Math.cos(th) - 0.17, -0.62 * Math.sin(th), 0, 0.26, 0.3, 0.58); }
     else if (L.bag === 'backpack') put(M.bag, i, 0, hipY + 0.2, -0.17, 0, 0.3, 0.38, 0.14);
     else M.bag.setMatrixAt(i, ZERO);
     if (p.gun && p.act === 'aim' && !p.fall) put(M.gun, i, 0.245, hipY + 0.53 - 0.02, 0.6, 0, 1.1, 1.1, p.gun > 1 ? 2.1 : 1); else M.gun.setMatrixAt(i, ZERO);

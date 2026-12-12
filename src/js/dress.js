@@ -7,6 +7,7 @@ import { PLACES, FRUIT, SURF } from './plan.js';
 import { rng } from './geom.js';
 import { halo, pool, GL } from './props.js';
 import { stanchion, rope } from './deco.js';
+import { hallCuts } from './halls.js';
 
 // места моделей: { x, y, z, ry, sc, v } — v — номер перекраски (см. paint)
 export const DRESS_SPOTS = { planter: [], scooter: [], fruit: [], surf: [] };
@@ -22,7 +23,7 @@ export const DENSE = { planterCurb: { E: 0.62, W: 0.45, S: 0.35 }, planterWall: 
 
 const _q = [];
 // свободно ли место радиусом r: не задевает домов, столбов, скамеек и уже поставленного
-export function clear(x, z, r) {
+export function clearAt(x, z, r) {
   queryColliders(x, z, r + 0.2, _q);
   for (const o of _q) {
     if (o.dead) continue;
@@ -45,6 +46,8 @@ function litBollard(b, x, z) {
 
 export function dressCity(world, beach) {
   const R = rng(6060);
+  // у ювелирного, банка и казино вазонов нет: дом с ними раскрывается в зал, и всё у фасада исчезает вместе с ним (этап 7)
+  const holes = hallCuts(), clear = (x, z, r) => !holes.some(c => x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) && clearAt(x, z, r);
   const put = (k, x, z, ry, o = {}) => { const q = { x, y: o.y !== undefined ? o.y : CURB, z, ry, sc: o.sc || 1, v: o.v || 0 }; DRESS_SPOTS[k].push(q); return q; };
   const planter = (x, z, ry) => { if (!clear(x, z, 0.62)) return false; const q = put('planter', x, z, ry, { v: R.int(0, 3), sc: R.range(1.0, 1.25) }); q.col = addCircle(x, z, 0.55, 'pot', 0, 1.2); return true; };
   const scooter = (x, z, ry) => { if (!clear(x, z, 0.85)) return false; const q = put('scooter', x, z, ry, { v: R.int(0, 4) }); q.col = addCircle(x, z, 0.6, 'scooter', 0, 1.1); return true; };

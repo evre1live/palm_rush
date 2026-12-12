@@ -5,7 +5,7 @@ import { WEAPONS, WORDER } from './combat.js';
 import { turn } from './peds.js';
 
 // Рико: модель pd-rico (рубашка с гибискусами, очки, борода — в самой модели); цвета ниже — для запасной фигурки из кода
-export const HERO_LOOK = { skin: 0xd09a74, hair: 0x2a1c1c, hairLong: false, top: 0x1fb6a6, bottom: 0x26304a, legs: 'pants', hat: null, hatCol: 0xffffff, beard: false, glasses: false, bag: null, bagCol: 0, sleeves: true, shoes: 0xfff6ea, h: 1.03, cast: 'rico' };
+export const HERO_LOOK = { skin: 0xd09a74, hair: 0x2a1c1c, hairLong: false, top: 0x1fb6a6, bottom: 0x26304a, legs: 'pants', hat: null, hatCol: 0xffffff, beard: false, glasses: false, bag: null, bagCol: 0x2b2430, sleeves: true, shoes: 0xfff6ea, h: 1.03, cast: 'rico' };
 const WALK = 2.5, RUNV = 5.4;
 
 export class Player {

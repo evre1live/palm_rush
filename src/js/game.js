@@ -23,6 +23,7 @@ import { Weather, makeRain } from './weather.js';
 import { Atmos, mistAt, raysAt } from './atmos.js';
 import { PLACES, placeById } from './plan.js';
 import { pruneDress } from './dress.js';
+import { Halls } from './halls.js';
 import { PORT_SPOTS } from './lands.js';
 import { SPOTS, RICH, COMMON, spotNear } from './parking.js';
 import { BLIP } from './minimap.js';
@@ -72,6 +73,7 @@ export class Game {
       copFire: (ag, gun) => this.copFire(ag, gun), copHit: (ag, dmg) => { this.hurtHero(dmg, ag.p.x, ag.p.z); this.sound.play('punch', 0.9); }, busted: () => this.busted(),
       shout: (x, z, car) => { const k = this.vol(x, z, 50); if (k > 0.05) this.sound.play(car ? 'cop_car' : 'cop_foot', 0.55 + 0.45 * k, this.pan(x, z)); } } }); // «Стоять! Полиция!», рупор (этап 5)
     this.places = new Places(this); this.missions = new Missions(this);
+    this.halls = new Halls(this); this.police.hooks.route = (p, hero) => this.halls.route(p, hero); // залы ювелирного, банка и казино (этап 7)
     this.weather = new Weather(); this.weather.on = S.set.rain !== false; this.rainFx = makeRain(); scene.add(this.rainFx); this.atmos = new Atmos();
     this.boats = new Boats(scene, this.water); this.boatWays();
     this.buoys = new Buoys(scene, this.buoyList()); // буи у пляжа, марины и порта (этап 6)
@@ -277,7 +279,7 @@ export class Game {
   restart() {
     const V = this.vehicles; if (this.hero.car) this.leaveCar(true);
     for (const c of [...V.list]) V.remove(c); for (const s of V.spots) { s.car = null; s.cool = 0; }
-    this.police.clear(true); if (this.places.rob) this.places.endRob(false);
+    this.police.clear(true); if (this.places.rob) this.places.endRob(false); this.halls.close(); this.places.bagT = 0; this.hero.p.look.bag = null;
     if (this.missions.cur) { this.missions.cur = null; this.ui.timer(null); } this.ui.objective(null); this.missions.placeJob();
     for (const it of [...this.pickups.list]) if (!it.respawn && it.kind !== 'flam') this.pickups.remove(it);
     for (const it of this.pickups.list) if (it.kind === 'flam' && this.S.flam[it.id]) this.pickups.remove(it);
@@ -431,6 +433,7 @@ export class Game {
     for (const c of this.traffic.cars) { if (Math.abs(c.x - ox) > R + 4 || Math.abs(c.z - oz) > R + 4) continue; const t = rayCar(ox, oz, dx, dz, c); if (t >= 0 && t < best) { best = t; kind = 'tcar'; ref = c; } }
     for (const c of this.vehicles.list) { if (c === own || Math.abs(c.x - ox) > R + 4 || Math.abs(c.z - oz) > R + 4) continue; const t = rayCar(ox, oz, dx, dz, c); if (t >= 0 && t < best) { best = t; kind = 'car'; ref = c; } }
     { const lo = this.lowHit(ox, oz, dx, dz, best); if (lo) { best = lo.t; kind = 'prop'; ref = lo.o; } } // ящик или гидрант на линии огня
+    { const c = this.halls.cur ? this.halls.ray(ox, oz, dx, dz, best) : null; if (c) { best = c.t; kind = 'case'; ref = c.o; } } // витрина в зале
     const hx = ox + dx * best, hz = oz + dz * best, wy = kind === 'wall' ? Math.max(0.35, oy + (this.R() - 0.5) * 0.7) : oy;
     this.fx.tracer(ox, oy, oz, hx, kind === 'wall' ? wy : kind === 'prop' ? 0.7 : !kind ? oy : 1.0, hz);
     if (kind === 'ped') { if (this.peds.hurt(ref, W.dmg, h.x, h.z, 'shot')) this.hitStop(STOP.kill); this.fx.bonk(hx, 1.2, hz); }
@@ -439,6 +442,7 @@ export class Game {
     else if (kind === 'car') { ref.hurt(W.dmg * 0.55); ref.awake = Math.max(ref.awake, 0.3); this.fx.impact(hx, 0.9, hz, -dx, -dz, true); this.breakGlass(ref, hx, hz, dx, dz); if (this.R() < 0.4) this.sound.play('ping', 0.6 * this.vol(hx, hz), this.pan(hx, hz)); }
     else if (kind === 'wall') this.wallShot(hx, wy, hz, dx, dz);
     else if (kind === 'prop') this.propShot(ref, hx, hz, dx, dz);
+    else if (kind === 'case') this.halls.smash(ref, dx, dz);
   }
   // удар или выстрел героя. dir — куда (единичный вектор)
   attack(dir) {
@@ -455,6 +459,8 @@ export class Game {
         else if (this.police.hurt(t.ref, W.dmg, h.x, h.z)) this.copDown(t.ref); else this.police.crime('hitcop', t.x, t.z, true);
       } else {
         this.sound.play('swing', 0.9);
+        // по витрине в зале: стекло вдребезги (этап 7)
+        if (this.halls.hit(h.x + dir.x * 0.9, h.z + dir.z * 0.9, 0.45)) { this.hitStop(STOP.punch); return; }
         // по ящику: в щепки
         { const it = this.crates && this.crates.near(h.x + dir.x * 0.9, h.z + dir.z * 0.9, 0.3); if (it && this.crates.smash(it, dir.x * 4, dir.z * 4, this.fx)) { this.smashed(it, false); this.hitStop(STOP.punch); return; } }
         // по машине: вмятины от биты, водитель пугается
@@ -577,11 +583,12 @@ export class Game {
     } else {
       // пешком: куда целится, идёт, бьёт
       if (this.mug) { const m = this.mug, w = m.w; m.t -= dt; const d = Math.hypot(w.p.x - h.x, w.p.z - h.z); if (m.t <= 0 || w.st === 'down' || d > 9 || !h.armed) this.mug = null; else { h.aimHold = Math.max(h.aimHold, 0.3); h.target = w; this.aim.x = (w.p.x - h.x) / (d || 1); this.aim.z = (w.p.z - h.z) / (d || 1); if (w.mugged && m.t > 0.5) m.t = 0.5; } }
-      const fire = inp.fire && !this.places.rob, aiming = h.armed && (fire || this.input.mouse.right);
+      const lock = this.places.rob && !this.places.rob.hall, fire = inp.fire && !lock, aiming = h.armed && (fire || this.input.mouse.right); // налёт у двери держит ствол на продавце; в зале руки свободны (этап 7)
       let dir = this.aim;
       if (!this.mug) { dir = this.aimDir(fire || aiming); h.target = aiming && this.aimT && this.aimT.kind === 'ped' && this.aimT.d < 8 ? this.aimT.ref : null; }
       if (aiming) h.aimHold = Math.max(h.aimHold, 0.3);
-      if (this.places.rob) { h.aimHold = Math.max(h.aimHold, 0.3); dir = { x: h.aimX, z: h.aimZ }; }
+      if (lock) { h.aimHold = Math.max(h.aimHold, 0.3); dir = { x: h.aimX, z: h.aimZ }; }
+      else if (this.halls.busy) { const o = this.halls.busy.o, l = Math.hypot(o.x - h.x, o.z - h.z) || 1; h.aimHold = Math.max(h.aimHold, 0.3); dir = { x: (o.x - h.x) / l, z: (o.z - h.z) / l }; } // ломает сейф или кладёт в сумку — лицом к добыче
       h.walk(dt, inp, dir);
       if (fire && (h.gun.melee || h.gun.auto || !this.fireHeld || h.cool <= 0)) this.attack(dir);
       this.fireHeld = fire;

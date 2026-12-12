@@ -228,6 +228,14 @@ export function addSeg(x0, z0, x1, z1, r, tag, y0, y1) {
   const o = { t: 2, x0, z0, x1, z1, r, tag }; if (y1 !== undefined) { o.y0 = y0; o.y1 = y1; }
   colliders.segs.push(o); gadd(o, Math.min(x0, x1) - r, Math.min(z0, z1) - r, Math.max(x0, x1) + r, Math.max(z0, z1) + r); return o;
 }
+// вернуть убранное препятствие на место (дом после зала, этап 7)
+export function restoreCollider(o) {
+  o.dead = false;
+  if (o.t === 0) { colliders.rects.push(o); gadd(o, o.x0, o.z0, o.x1, o.z1); }
+  else if (o.t === 1) { colliders.circles.push(o); gadd(o, o.x - o.r, o.z - o.r, o.x + o.r, o.z + o.r); }
+  else { colliders.segs.push(o); gadd(o, Math.min(o.x0, o.x1) - o.r, Math.min(o.z0, o.z1) - o.r, Math.max(o.x0, o.x1) + o.r, Math.max(o.z0, o.z1) + o.r); }
+  return o;
+}
 // убрать препятствие (взорванный ящик, открытые ворота): из сетки поиска и из списков
 export function removeCollider(o) {
   o.dead = true;

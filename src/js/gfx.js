@@ -38,8 +38,12 @@ export function lightPatch(sh) {
 // рядом с героем. uSeeP — ноги героя; uSeeD = (взгляд по земле x, z; тангенс наклона камеры; радиус круга в метрах, 0 — окно закрыто);
 // uSeeC — косинус наклона камеры: высота на экране сжата, а круг должен быть круглым. Нижние 45 см остаются — срез стоит на «цоколе».
 U.uSeeP = { value: new THREE.Vector3() }; U.uSeeD = { value: new THREE.Vector4(0, -1, 1.19, 0) }; U.uSeeC = { value: 0.64 };
-export function seePatch(sh) {
-  sh.uniforms.uSeeP = U.uSeeP; sh.uniforms.uSeeD = U.uSeeD; sh.uniforms.uSeeC = U.uSeeC;
+// Зал (этап 7): дом, в который вошёл герой, не рисуется — ни стены, ни крыша, ни вывески. uCutB — прямоугольник (x0, z0, x1, z1;
+// x1 <= x0 — выключено), uCutY — всё, что ниже, остаётся (пол). Сам зал рисуется материалами с noCut — их срез не трогает.
+U.uCutB = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uCutY = { value: 0 };
+const CUT_GLSL = 'if (uCutB.z > uCutB.x && vSeeP.y > uCutY && vSeeP.x > uCutB.x && vSeeP.x < uCutB.z && vSeeP.z > uCutB.y && vSeeP.z < uCutB.w) discard;';
+export function seePatch(sh, noCut = false) {
+  sh.uniforms.uSeeP = U.uSeeP; sh.uniforms.uSeeD = U.uSeeD; sh.uniforms.uSeeC = U.uSeeC; sh.uniforms.uCutB = U.uCutB; sh.uniforms.uCutY = U.uCutY;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vSeeP;')
     .replace('#include <project_vertex>', `#include <project_vertex>
@@ -49,8 +53,9 @@ export function seePatch(sh) {
 #endif
  vSeeP = (modelMatrix * seW).xyz; }`);
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform vec3 uSeeP; uniform vec4 uSeeD; uniform float uSeeC; varying vec3 vSeeP;')
+    .replace('#include <common>', '#include <common>\nuniform vec3 uSeeP; uniform vec4 uSeeD; uniform float uSeeC; varying vec3 vSeeP; uniform vec4 uCutB; uniform float uCutY;')
     .replace('void main() {', `void main() {
+  ${noCut ? '' : CUT_GLSL}
   float seEdge = 0.0;
   if (uSeeD.w > 0.01) {
     vec3 seR = vSeeP - uSeeP;
@@ -101,6 +106,7 @@ function patchCommon(sh, sway) {
 
 // основной материал: цвет по вершинам (sRGB в байтах), свечение окон/неона, покачивание листвы
 export function makeMain(opts = {}) {
+  const noCut = !!opts.noCut; opts = { ...opts }; delete opts.noCut; // noCut — материал зала (этап 7): срез дома его не трогает
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...opts });
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
@@ -134,31 +140,46 @@ export function makeMain(opts = {}) {
     outgoingLight = mix(outgoingLight, we, wf * 0.85);
   }`);
     sh.uniforms.uEnv = U.uEnv; sh.uniforms.uEnvK = U.uEnvK;
-    aoPatch(sh); lightPatch(sh); seePatch(sh);
+    aoPatch(sh); lightPatch(sh); seePatch(sh, noCut);
   };
-  m.customProgramCacheKey = () => 'main13s' + (opts.side || 0) + (opts.transparent ? 't' : '');
+  m.customProgramCacheKey = () => 'main13s' + (opts.side || 0) + (opts.transparent ? 't' : '') + (noCut ? 'n' : '');
   return m;
 }
-export function makeDepth() {
+export function makeDepth(noCut = false) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
-  m.onBeforeCompile = (sh) => { patchCommon(sh, true); };
-  m.customProgramCacheKey = () => 'depthSway';
+  m.onBeforeCompile = (sh) => { patchCommon(sh, true); if (!noCut) cutDepth(sh); };
+  m.customProgramCacheKey = () => 'depthSway' + (noCut ? 'n' : 'c');
   return m;
+}
+// срез зала в карте теней: невидимый дом не бросает тень на зал
+export function cutDepth(sh) {
+  sh.uniforms.uCutB = U.uCutB; sh.uniforms.uCutY = U.uCutY;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vSeeP;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+ { vec4 seW = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+ seW = instanceMatrix * seW;
+#endif
+ vSeeP = (modelMatrix * seW).xyz; }`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vSeeP; uniform vec4 uCutB; uniform float uCutY;')
+    .replace('void main() {', 'void main() {\n  ' + CUT_GLSL);
 }
 // текстурный материал с подкраской по вершинам (sRGB)
 // wet: 1 — асфальт (в дождь темнеет, блестит, собираются лужи с рябью от капель), 2 — плитка (то же, слабее),
 // 3 — песок, плоские крыши, доски: только темнеют и чуть блестят, луж и зеркала нет
 export function makeTex(map, opts = {}) {
-  const wet = opts.wet || 0, see = opts.see !== false; opts = { ...opts }; delete opts.wet; delete opts.see; // see — «окно» к герою: плоские крыши и настилы сделаны из тех же материалов, что и земля
+  const wet = opts.wet || 0, see = opts.see !== false, noCut = !!opts.noCut; opts = { ...opts }; delete opts.wet; delete opts.see; delete opts.noCut; // see — «окно» к герою: плоские крыши и настилы сделаны из тех же материалов, что и земля
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, ...opts });
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));');
     if (!opts.transparent) aoPatch(sh);
     if (wet && !opts.transparent) wetPatch(sh, wet);
-    lightPatch(sh); if (see) seePatch(sh);
+    lightPatch(sh); if (see) seePatch(sh, noCut);
   };
-  m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '') + (see ? 's' : '');
+  m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '') + (see ? 's' : '') + (noCut ? 'n' : '');
   return m;
 }
 // Ореолы лицом к камере (этап 11.1): у вершин квадрата — середина aC и смещение угла aO (TBatch.glow). В классическом виде квадрат

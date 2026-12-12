@@ -413,6 +413,93 @@
    "door": 0.0,
    "name": "Доски для сёрфинга"
   },
+  "pp-showcase": {
+   "id": "pp-showcase",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 7113,
+   "verts": 5574,
+   "bin": 115182,
+   "tex": 512,
+   "webp": 54940,
+   "webpS": 20036,
+   "box": [
+    -0.32,
+    -0.29,
+    0.32,
+    0.3
+   ],
+   "wall": [
+    -0.26,
+    -0.24,
+    0.26,
+    0.24
+   ],
+   "H": 1.27,
+   "roofY": 1.01,
+   "cWall": "500f1f",
+   "cRoof": "7d4328",
+   "door": 0.0,
+   "name": "Витрина с украшениями"
+  },
+  "pp-vault": {
+   "id": "pp-vault",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 5864,
+   "verts": 4523,
+   "bin": 94024,
+   "tex": 512,
+   "webp": 34792,
+   "webpS": 15388,
+   "box": [
+    -0.4,
+    -1.34,
+    0.62,
+    1.34
+   ],
+   "wall": [
+    -0.35,
+    -1.33,
+    0.35,
+    1.33
+   ],
+   "H": 2.62,
+   "roofY": 2.38,
+   "cWall": "7e8086",
+   "cRoof": "7d7f81",
+   "door": 0.0,
+   "name": "Дверь хранилища"
+  },
+  "pp-slot": {
+   "id": "pp-slot",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 5376,
+   "verts": 4104,
+   "bin": 85648,
+   "tex": 512,
+   "webp": 38626,
+   "webpS": 15726,
+   "box": [
+    -0.38,
+    -0.6,
+    0.74,
+    0.53
+   ],
+   "wall": [
+    -0.32,
+    -0.49,
+    0.32,
+    0.49
+   ],
+   "H": 1.97,
+   "roofY": 1.94,
+   "cWall": "c8509c",
+   "cRoof": "b7698e",
+   "door": 0.0,
+   "name": "Игровой автомат"
+  },
   "taxi-palma": {
    "id": "taxi-palma",
    "group": "taxi",
@@ -5280,6 +5367,18 @@
    "W": 2.3,
    "H": 0.514,
    "name": "Пеликан в полёте"
+  },
+  "pd-cashier": {
+   "id": "pd-cashier",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6864,
+   "verts": 4662,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.68,
+   "native": {},
+   "name": "Кассирша"
   }
  }
 }

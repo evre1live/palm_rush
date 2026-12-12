@@ -61,7 +61,7 @@ export class World {
     const M = this.mats || this.makeMaterials();
     const cfg = {
       main: { cast: true, recv: true, depth: true }, prop: { cast: true, recv: true, depth: true }, road: { recv: true }, hwy: { recv: true }, tile: { recv: true }, pave: { recv: true }, grain: { recv: true }, grass: { recv: true }, wood: { recv: true, cast: true },
-      roof: { cast: true, recv: true }, sign: { recv: true }, decal: { recv: true, order: 2 }, wet: { order: 3 }, neon: { order: 5 }, nglow: { order: 6 }, halo: { order: 7 },
+      roof: { cast: true, recv: true, depth: true }, sign: { recv: true }, decal: { recv: true, order: 2 }, wet: { order: 3 }, neon: { order: 5 }, nglow: { order: 6 }, halo: { order: 7 },
     };
     for (const c of [...this.chunks.values(), ...this.caps]) {
       const into = c.k.startsWith('cap') ? (c.group = new THREE.Group()) : this.group;

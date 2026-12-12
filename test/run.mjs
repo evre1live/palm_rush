@@ -307,6 +307,11 @@ await run('задания', `
   const begin = () => { g.use(); if (d.G.state !== 'story') return false; d.H.storyok(); return d.G.state === 'play' && !!MS.cur; };
   const done = (n) => { const okk = d.G.state === 'pass' && S.mission === n; if (d.G.state === 'pass') d.H.passok(); return okk; };
   const carTo = (id, r = 0) => { const c = h.car, p = id.x !== undefined ? id : place(id); c.place(p.x + r, p.z, c.a); c.vx = c.vz = 0; h.x = c.x; h.z = c.z; d.sim(0.4); };
+  // налёт в зале (этап 7): взять добычу по списку видов и выйти за дверь
+  const robHall = (kinds) => { const Hs = g.halls, H = Hs.cur; if (!H) return false;
+    const spot = (o) => { for (const r of [0.95, 1.15]) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = { x: o.x + Math.cos(a) * r, z: o.z + Math.sin(a) * r }; if (!Hs.inside(t.x, t.z, H, -0.3)) continue; const q = { x: t.x, z: t.z }; if (!M.pushOut(q, 0.36)) return t; } return null; };
+    for (const k of kinds) { const o = H.loot.find(q => q.kind === k && q.st !== 'empty' && !(q.locked && q.locked.st !== 'empty')); const t = o && spot(o); if (!t) continue; tp(t.x, t.z); d.sim(0.05); g.hud(0.05); g.use(); d.sim(k === 'vault' ? 6.8 : k === 'safe' ? 5.6 : 1.0); }
+    const w = H.W(0, 1.0); tp(w[0], w[1]); g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx: H.n.x, mz: H.n.z, mag: 1, fire: false, run: false }); d.sim(1.6); g.auto = null; return true; };
   // 1
   const pr = job(); eq(pr.includes('С приездом'), 'жёлтый круг у отеля: ' + pr); eq(begin(), 'дело 1 начато: ' + d.ui.el('h-obj').textContent);
   const c1 = V.spawn('sedan', null, h.x + 3, h.z + 8, 0, {}); h.x = c1.x + 1.6; h.z = c1.z; g.enter(); d.sim(0.2); eq(MS.cur && MS.cur.i === 1, 'сел в машину — следующий шаг: ' + d.ui.el('h-obj').textContent);
@@ -320,7 +325,7 @@ await run('задания', `
   tp(jc.x + Math.cos(jc.a) * 1.7, jc.z - Math.sin(jc.a) * 1.7); g.enter(); d.sim(0.2); eq(h.car === jc && MS.cur.i === 1 && P.stars >= 2, 'угнал купе — сигнализация, розыск ' + P.stars); P.clear(true);
   carTo('hq'); eq(done(3) && S.hero === true, 'дело 3 сделано: купе теперь своё');
   // 4
-  g.leaveCar(true); eq(job().includes('Блеск') && begin(), 'дело 4 начато'); const jw = place('jewel'); tp(jw.x, jw.z); g.cycle(1, 'pistol'); g.hud(0.1); g.use(); eq(!!g.places.rob, 'налёт на ювелирный начат'); d.sim(17);
+  g.leaveCar(true); eq(job().includes('Блеск') && begin(), 'дело 4 начато'); const jw = place('jewel'); tp(jw.x, jw.z); g.cycle(1, 'pistol'); g.hud(0.1); g.use(); eq(!!g.places.rob && !!g.places.rob.hall, 'налёт на ювелирный начат: дом раскрылся в зал'); d.sim(2); robHall(['case', 'case', 'case', 'case']);
   eq(!g.places.rob && MS.cur && MS.cur.i === 1 && P.stars >= 3, 'ювелирный взят: розыск ' + P.stars + ', $' + S.money); P.clear(); d.sim(0.2); eq(done(4), 'дело 4 сделано');
   // 5
   eq(job().includes('Ночной дрифт') && begin(), 'дело 5 начато'); d.sim(0.1); eq(d.game.night > 0.8, 'наступила ночь (' + S.time.toFixed(0) + ' мин)'); const van = MS.cur.car; eq(!!van && van.kind === 'van', 'фургон у клуба');
@@ -330,7 +335,7 @@ await run('задания', `
   g.leaveCar(true); P.clear(true); eq(job().includes('Прыжок в порту') && begin(), 'дело 6 начато'); eq(P.stars >= 3, 'копы в порту: ' + P.stars + ' зв.');
   MS.event('jump', { id: 'port', ok: true }); P.clear(); d.sim(0.2); eq(done(6), 'прыжок засчитан — дело 6 сделано');
   // 7
-  eq(job().includes('Мост через залив') && begin(), 'дело 7 начато'); const bank = place('bank'); tp(bank.x, bank.z); g.hud(0.1); g.use(); d.sim(17); eq(MS.cur && MS.cur.i === 1 && P.stars >= 4, 'банк взят: розыск ' + P.stars);
+  eq(job().includes('Мост через залив') && begin(), 'дело 7 начато'); const bank = place('bank'); tp(bank.x, bank.z); g.hud(0.1); g.use(); d.sim(2); robHall(['vault', 'cash', 'cash', 'cash']); eq(MS.cur && MS.cur.i === 1 && P.stars >= 4, 'банк взят: розыск ' + P.stars);
   const hm = place('home'); tp(hm.x + 3, hm.z); d.sim(0.3); eq(MS.cur && MS.cur.i === 2, 'добрался до отеля'); P.clear(); d.sim(0.2); eq(d.G.state === 'pass' && S.mission === 7 && d.ui.el('ps-top').textContent === 'Сюжет пройден', 'сюжет пройден: $' + S.money); d.H.passok();
   eq(!MS.job && !MS.next, 'заданий больше нет');
   // срыв задания
@@ -403,6 +408,7 @@ await run('звук', `
   snd.vNext = 0; snd.play('gun_alert', 1, 0); snd.play('scream', 0, 0.3); snd.vNext = 0; for (let i = 0; i < 6; i++) snd.play('scream', 1, -0.3);
   eq(rec('gun_alert') > r0.gun_alert && rec('scream_m') > r0.scream_m && rec('scream_f') + rec('help') > r0.scream_f + r0.help, '«Он с пистолетом!», мужской крик, женский крик или «Помогите!» — записями');
   // полиция: пеший полицейский рядом кричит «Стоять! Полиция!», патрульная машина у героя за рулём — в рупор
+  tp(M.BEACH.x0 + 12, -30); d.sim(0.1); // на открытом пляже: между полицейским и героем ни стены, ни пальмы
   g.police.off = false; snd.vNext = 0; g.police.shoutT = 0; g.police.atLeast(1); const cop = g.police.addCop(h.x + 9, h.z, -Math.PI / 2); d.sim(0.3);
   eq(rec('cop_foot') > r0.cop_foot, 'полицейский пешком кричит записью (' + (rec('cop_foot') - r0.cop_foot) + ')');
   g.police.clear(true); for (const c of [...g.police.cops]) g.police.dismiss(c);
@@ -412,7 +418,7 @@ await run('звук', `
   eq(h.mode === 'car' && rec('cop_car') > r0.cop_car, 'патрульная машина рядом — голос в рупор (' + (rec('cop_car') - r0.cop_car) + ')');
   g.police.clear(true); g.police.off = true; if (h.car) g.leaveCar(true);
   // горящая машина: вспышка, потом треск тем громче, чем ближе
-  const bc = g.vehicles.list.find(c => !c.dead && c !== h.car); tp(bc.x + 4, bc.z); bc.burn = 6; d.sim(0.3);
+  if (h.car) g.leaveCar(true); const bc = g.vehicles.list.find(c => !c.dead && c !== h.car) || g.vehicles.spawn('sedan', null, h.x + 6, h.z + 6, 0, {}); tp(bc.x + 4, bc.z); bc.burn = 6; d.sim(0.3); // рядом может не оказаться стоящей машины — тогда своя
   eq(rec('fire') > r0.fire && snd.burnK > 0.6, 'машина загорелась: вспышка записью, треск рядом ' + (snd.burnK || 0).toFixed(2));
   tp(bc.x + 60, bc.z); d.sim(0.2); eq(snd.burnK < 0.01, 'отошёл на 60 м — треска не слышно: ' + (snd.burnK || 0).toFixed(2)); bc.burn = 0; d.sim(0.1);
   // автосигнализация: воет 6 с
@@ -455,8 +461,8 @@ await run('город', `
   d.sim(9); const pg = B.pg.find(b => b.st === 'ground'), s0 = B.scares;
   if (pg) { tp(pg.x + 1, pg.z); d.sim(0.4); } eq(!!pg && B.scares > s0 && B.pigeonsUp > 0, 'герой подошёл — голуби вспархивают: в воздухе ' + B.pigeonsUp);
   d.sim(12); const pg2 = B.pg.find(b => b.st === 'ground'); let up2 = -1;
-  if (pg2) { tp(pg2.x + 14, pg2.z, -Math.PI / 2); S.guns.pistol = 1; S.ammo.pistol = 20; h.cycle(S, 1, 'pistol'); d.sim(0.2); const u0 = B.pigeonsUp; h.cool = 0; g.attack({ x: 0, z: 1 }); d.sim(0.3); up2 = B.pigeonsUp - u0; }
-  eq(up2 > 3, 'выстрел в 14 м — голуби взлетают стаей: ' + up2);
+  let n0 = 0; if (pg2) { tp(pg2.x + 14, pg2.z, -Math.PI / 2); S.guns.pistol = 1; S.ammo.pistol = 20; h.cycle(S, 1, 'pistol'); d.sim(0.2); n0 = B.pg.filter(b => b.st === 'ground' && Math.hypot(b.x - h.x, b.z - h.z) < 29).length; const u0 = B.pigeonsUp; h.cool = 0; g.attack({ x: 0, z: 1 }); d.sim(0.3); up2 = B.pigeonsUp - u0; }
+  eq(n0 > 0 && up2 >= n0, 'выстрел в 14 м — взлетели все голуби в 30 м: ' + up2 + ' из ' + n0);
   // вода: буи и катера — на воде; четыре катера, один — в заливе между островами (концепт 06)
   const bs = g.buoys.list.filter(q => M.surface(q.x, q.z) === 'water').length; eq(g.buoys.list.length >= 20 && bs === g.buoys.list.length, 'буёв ' + g.buoys.list.length + ', на воде ' + bs);
   d.sim(3); const bt = g.boats.list.map(q => M.surface(q.m.position.x, q.m.position.z)); eq(bt.length >= 4 && bt.every(v => v === 'water'), 'катеров ' + bt.length + ', все на воде');
@@ -469,6 +475,75 @@ await run('город', `
   const el = n => { d.engine.setNight(n); return Math.asin(d.engine.sunDir.y) * 180 / Math.PI; }, e0 = el(0), e5 = el(0.5); g.forceNight = null; d.sim(0.2);
   eq(Math.abs(e0 - 34) < 1 && Math.abs(e5 - 11) < 1, 'высота солнца: днём ' + e0.toFixed(1) + '°, на закате ' + e5.toFixed(1) + '°');
   g.police.off = false;
+`);
+
+// этап 7: залы — налёт внутри ювелирного, банка и казино
+await run('залы', `
+  for (let i = 0; i < 240 && !d.G.modelsDone; i++) await new Promise(r => setTimeout(r, 500));
+  fresh(); g.god = true; g.police.off = true; g.police.clear(true); S.robbed = {}; S.money = 0;
+  const Hs = g.halls, cutOn = () => d.U.uCutB.value.z > d.U.uCutB.value.x;
+  eq(Hs.list.length === 3 && Hs.list.every(H => H.D > 8 && H.s1 - H.s0 > 12), 'залов три: ' + Hs.list.map(H => H.id + ' ' + (H.s1 - H.s0).toFixed(0) + '×' + H.D.toFixed(0) + ' м').join(', '));
+  // место рядом с добычей, где герой не упирается в мебель
+  const near = (o) => { const H = Hs.cur; for (const r of [0.95, 1.15]) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = { x: o.x + Math.cos(a) * r, z: o.z + Math.sin(a) * r }; if (!Hs.inside(t.x, t.z, H, -0.3)) continue; const q = { x: t.x, z: t.z }; if (!M.pushOut(q, 0.36)) return t; } return null; };
+  const take = (o, sec) => { const t = near(o); if (!t) return 'нет места'; tp(t.x, t.z); d.sim(0.05); g.hud(0.05); g.use(); d.sim(sec); return o.st; };
+  const arm = () => { S.guns.pistol = 1; S.ammo.pistol = 40; h.cycle(S, 1, 'pistol'); };
+  // ювелирный: круг у двери — дом раскрывается, внутри стены, витрины, кассирша
+  const calls = [], cr0 = g.police.crime.bind(g.police); g.police.crime = (k, x, z, f) => { calls.push(k); return cr0(k, x, z, f); };
+  arm(); const pj = place('jewel'); tp(pj.x, pj.z); g.hud(0.1); g.use(); d.sim(0.1);
+  const J = Hs.cur, rb = g.places.rob;
+  eq(!!J && J.id === 'jewel' && !!rb && rb.hall === J && cutOn(), 'налёт на ювелирный открыл зал: дом не рисуется (срез ' + (cutOn() ? 'включён' : 'выключен') + ')');
+  const bodyGone = !M.colliders.rects.includes(J.body), cols = J.cols.length;
+  eq(bodyGone && cols >= 12 && J.loot.filter(o => o.kind === 'case').length === 6, 'стены дома убраны, у зала препятствий ' + cols + ', витрин ' + J.loot.filter(o => o.kind === 'case').length);
+  const cash = J.people.find(p => p.role === 'cashier'); d.sim(0.3);
+  eq(!!cash && cash.look.cast === 'cashier' && !!d.MODELS['pd-cashier'] && cash.act === 'hands', 'кассирша за стойкой (модель ' + (d.MODELS['pd-cashier'] ? 'pd-cashier' : 'нет') + ') подняла руки');
+  // в дверь проходит человек: идём внутрь
+  { const w = J.W(0, -1.2); tp(w[0], w[1]); const ix = -J.n.x, iz = -J.n.z; d.G.fixedDt = 0; g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx: ix, mz: iz, mag: 1, fire: false, run: false }); d.sim(1.6); g.auto = null; }
+  eq(Hs.inside(h.x, h.z, J, -0.3) && rb.in, 'герой вошёл в дверь: ' + J.loc(h.x, h.z).map(v => v.toFixed(1)).join(', ') + ' (вдоль фасада, вглубь)');
+  d.sim(1.5); eq(rb.called && Hs.alarmOn && calls.includes('rob3'), 'сработала сигнализация: лампа мигает, полиция вызвана (' + calls.filter(k => k === 'rob3').length + ')'); g.police.crime = cr0;
+  // витрина: «дело» — стекло вдребезги и украшения в сумку
+  const cases = J.loot.filter(o => o.kind === 'case'), c0 = cases[0]; const st0 = take(c0, 1.2);
+  eq(st0 === 'empty' && rb.got === c0.val && rb.got > 0, 'витрина: разбил и взял — в сумке $' + rb.got);
+  // выстрел по витрине издали бьёт стекло
+  { const c1 = cases[1], w = J.W(J.loc(c1.x, c1.z)[0], J.loc(c1.x, c1.z)[1] - 3.2); tp(w[0], w[1]); d.sim(0.05); h.cool = 0; const dx = c1.x - h.x, dz = c1.z - h.z, l = Math.hypot(dx, dz); g.attack({ x: dx / l, z: dz / l }); d.sim(0.1); eq(c1.st === 'open', 'выстрел по витрине разбил стекло (' + c1.st + ')'); }
+  for (const c of cases.slice(1)) take(c, 1.0);
+  eq(cases.every(c => c.st === 'empty'), 'все шесть витрин пусты');
+  // сейф: взлом, потом в сумку
+  const sf = J.loot.find(o => o.kind === 'safe'), got0 = rb.got; take(sf, 4.8); d.sim(1.0);
+  eq(sf.st === 'empty' && rb.got === got0 + sf.val && Hs.left(J) === 0, 'сейф взломан и пуст; в сумке $' + rb.got + ' из $' + rb.total);
+  // полиция знает, где герой, пока воет сигнализация
+  eq(g.police.time < g.police.pinT, 'пока внутри и воет сигнализация, полиция не теряет героя');
+  // уходим за дверь: налёт кончен, деньги наши
+  { const w = J.W(0, 1.2); tp(w[0], w[1]); const ox = J.n.x, oz = J.n.z; g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx: ox, mz: oz, mag: 1, fire: false, run: false }); d.sim(1.8); g.auto = null; }
+  eq(!g.places.rob && S.money === rb.got && S.robbed.jewel != null, 'вышел за дверь с добычей: налёт кончен, на руках $' + S.money);
+  eq(!!Hs.cur, 'у двери зал ещё открыт');
+  tp(pj.x + J.n.x * 26, pj.z + J.n.z * 26); d.sim(0.3);
+  eq(!Hs.cur && !cutOn() && M.colliders.rects.includes(J.body), 'отошёл на 26 м — дом встал на место, его стены снова препятствие');
+  // банк: хранилище — взлом, дверь открывается, внутри пачки денег
+  g.police.clear(true); arm(); const pb = place('bank'); tp(pb.x, pb.z); g.hud(0.1); g.use(); d.sim(0.1);
+  const B = Hs.cur, vt = B && B.loot.find(o => o.kind === 'vault'), packs = B ? B.loot.filter(o => o.kind === 'cash') : [];
+  eq(!!B && B.id === 'bank' && !!vt && packs.length === 3 && packs.every(o => o.locked === vt), 'банк: хранилище и три пачки за его дверью');
+  eq(packs.every(o => Hs.near(o.x, o.z) !== o), 'пока хранилище заперто, деньги не взять');
+  take(vt, 6.4); d.sim(1.6);
+  eq(vt.st === 'empty' && B.vaultOpen >= 1 && !B.vaultCol, 'хранилище взломано: дверь открыта (' + (B.vaultOpen || 0).toFixed(2) + '), проход свободен');
+  for (const o of packs) take(o, 1.0);
+  for (const o of B.loot.filter(o => o.kind === 'drawer')) take(o, 1.0);
+  eq(Hs.left(B) === 0 && g.places.rob.got === g.places.rob.total, 'банк пуст: в сумке $' + g.places.rob.got);
+  g.places.endRob(true); Hs.close();
+  // казино: касса, фишки, сейф; гости приседают
+  g.police.clear(true); arm(); const pc = place('casino'); tp(pc.x, pc.z); g.hud(0.1); g.use(); d.sim(0.4);
+  const K = Hs.cur, guests = K ? K.people.filter(p => p.role === 'guest') : [];
+  eq(!!K && K.id === 'casino' && (K.models.slot ? K.models.slot.count : 0) >= 4 && guests.length >= 2 && guests.every(p => p.act === 'cower'), 'казино: автоматов ' + (K && K.models.slot ? K.models.slot.count : 0) + ', гости присели (' + guests.length + ')');
+  for (const o of K.loot) take(o, o.kind === 'safe' ? 5.6 : 1.0);
+  eq(Hs.left(K) === 0, 'касса, фишки и сейф казино взяты: $' + g.places.rob.got);
+  g.places.endRob(true);
+  // в дверь не въехать: машина упирается в косяки
+  { const car = g.vehicles.list.find(c => !c.dead && c.kind !== 'bus'); const w = K.W(0, -3.2); car.place(w[0], w[1], Math.atan2(-K.n.x, -K.n.z)); tp(w[0] + K.t.x * 2, w[1] + K.t.z * 2); g.enter(); drive(1); d.sim(3); drive(0); const inCar = h.car === car;
+    eq(inCar && !Hs.inside(car.x, car.z, K, -0.5), 'в дверь зала машина не проходит: перед фасадом ' + (-K.loc(car.x, car.z)[1]).toFixed(1) + ' м'); g.leaveCar(true); }
+  // полицейский снаружи идёт к двери, а не в стену
+  { const w = K.W(K.s0 + 2.5, -2.0), wi = K.W(K.s0 + 3, 4); tp(wi[0], wi[1]); const r = Hs.route({ x: w[0], z: w[1] }, h); const out = K.W(0, -1.6);
+    eq(!!r && Math.hypot(r[0] - out[0], r[1] - out[1]) < 0.01, 'полицейский снаружи идёт к двери зала'); }
+  tp(pc.x + 30, pc.z); d.sim(0.3); eq(!Hs.cur && !cutOn(), 'казино закрылось за спиной');
+  S.robbed = {}; g.police.off = false;
 `);
 
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);

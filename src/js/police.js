@@ -138,6 +138,7 @@ export class Police {
         if (p.act === 'aim' && (!armed || d > range + 3 || !los)) { p.act = null; p.gun = 0; p.wpn = null; }
         // погоня: прямо к герою (или туда, где его видели); упёрся — обходит вдоль стены
         let tx = los ? dx : this.lastSeen.x - p.x, tz = los ? dz : this.lastSeen.z - p.z;
+        if (this.hooks.route) { const w = this.hooks.route(p, hero); if (w) { tx = w[0] - p.x; tz = w[1] - p.z; } } // в зал и из зала — через дверь (этап 7)
         if (ag.det > 0) { ag.det -= dt; const l = Math.hypot(tx, tz) || 1; const ex = -tz / l * ag.side, ez = tx / l * ag.side; tx = ex * 0.85 + tx / l * 0.3; tz = ez * 0.85 + tz / l * 0.3; }
         const v = d > 2.2 ? (hero.foot ? 5.0 : 4.2) : 2.2;
         if (d > 1.15) { if (this.step(ag, tx, tz, v, dt)) { ag.stuck += dt; if (ag.stuck > 0.25) { ag.stuck = 0; ag.det = 0.9; ag.side = this.R() < 0.35 ? -ag.side : ag.side; } } else ag.stuck = Math.max(0, ag.stuck - dt * 0.5); }
@@ -155,6 +156,7 @@ export class Police {
     // --- видят ли героя: патрульные машины тоже смотрят
     if (st > 0) {
       for (const c of T.cars) if (c.cop && c.hot) { const d = Math.hypot(c.x - hero.x, c.z - hero.z); near = Math.min(near, d); if (d < 52 && rayHit(c.x, c.z, hero.x, hero.z, true) >= 1) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; } }
+      if (this.time < (this.pinT || 0)) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; } // воет сигнализация в зале: полиция знает, где герой (этап 7)
       this.seen = seen; this.near = near;
       if (seen) { this.unseen = 0; this.search = false; this.met = true; }
       else if (!this.met) { this.wait += dt; if (this.wait > WANTED.lost) this.clear(); } // полиция ещё едет: розыск не тает; не нашли за полминуты — отбой

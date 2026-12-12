@@ -16,6 +16,7 @@ import { zonesAt } from './zones.js';
 import { StreetProps, STREET_IDS, SPR } from './streetprops.js';
 import { DRESS, DRESS_IDS } from './dress.js';
 import { Birds } from './birds.js';
+import { HALL_MODELS } from './halls.js';
 import { carMaterials } from './car.js';
 import { Car } from './cars.js';
 import { CARS } from './vehicles.js';
@@ -116,10 +117,10 @@ async function boot() {
   const reAO = () => { clearTimeout(G.aoT); G.aoT = setTimeout(() => { W.reAO(); G.aoAt = performance.now(); }, Math.max(250, 4000 - (performance.now() - (G.aoAt || -1e9)))); };
   const h0 = game.hero, siteQ = [...world.sites].sort((a, b) => Math.hypot(a.x - h0.x, a.z - h0.z) - Math.hypot(b.x - h0.x, b.z - h0.z));
   const siteRun = async () => { for (let s; (s = siteQ.shift());) { const m = await loadModel(s.id); if (attachModel(world, s, m)) reAO(); } };
-  const folkLoad = Q.get('folk') === '0' ? Promise.resolve() : Promise.all([loadClips(), ...FOLK_IDS.map(id => id === 'pd-rico' || id === 'pd-mech' ? loadFolk(id, false, 4) : loadFolk(id, TEXQ.small, 170))]).then(([ok, ...types]) => { if (ok) people.setFolk(types); }).catch(e => console.warn('люди-модели', e));
+  const folkLoad = Q.get('folk') === '0' ? Promise.resolve() : Promise.all([loadClips(), ...FOLK_IDS.map(id => id === 'pd-rico' || id === 'pd-mech' || id === 'pd-cashier' ? loadFolk(id, false, 4) : loadFolk(id, TEXQ.small, 170))]).then(([ok, ...types]) => { if (ok) people.setFolk(types); }).catch(e => console.warn('люди-модели', e));
   const propLoad = (async () => { for (const p of PROPS3D) { try { attachProp(world, p, await loadModel(p.id)); } catch (e) { /* без модели — пусто */ } } })();
   const lateLoad = loadModels([...STREET_IDS, 'bt-yacht', 'bt-motor', 'bt-sail'].filter(id => MODELS[id])).then(() => { try { game.boats.useModels(model); } catch (e) { console.warn('лодки', e); } try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } });
-  const dressLoad = loadModels([...DRESS_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id])).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
+  const dressLoad = loadModels([...DRESS_IDS, ...HALL_MODELS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id])).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
   G.all = Promise.all([siteRun(), siteRun(), siteRun(), folkLoad, propLoad, lateLoad, dressLoad]).then(() => { G.modelsDone = true; reAO(); });
 
   function applyQuality() {

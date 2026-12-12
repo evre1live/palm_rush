@@ -119,6 +119,51 @@
       ],
       "concept": "a4b9dbb6-21aa-4c34-a7f6-d465fb6807bb",
       "model": "559bdb23-6e77-46d8-b343-9b8d2cfc93ea"
+    },
+    "pp-showcase": {
+      "concepts": [
+        {
+          "task": "542999ca-7ae0-4a79-9225-50084eb4cde0",
+          "file": "art/tripo/raw/pp-showcase-concept1.jpg"
+        }
+      ],
+      "concept": "542999ca-7ae0-4a79-9225-50084eb4cde0",
+      "model": "cd5c519f-1001-46ba-8820-969620d76580"
+    },
+    "pp-vault": {
+      "concepts": [
+        {
+          "task": "32c830d4-19be-4366-bc75-e506773ba493",
+          "file": "art/tripo/raw/pp-vault-concept1.jpg"
+        },
+        {
+          "task": "6b2f8a41-298b-425c-8a5d-3fdd4b1aca6f",
+          "file": "art/tripo/raw/pp-vault-concept2.jpg"
+        }
+      ],
+      "concept": "6b2f8a41-298b-425c-8a5d-3fdd4b1aca6f",
+      "model": "a199d183-6a93-4d82-bcac-7b342ce0778e"
+    },
+    "pp-slot": {
+      "concepts": [
+        {
+          "task": "ffb26032-a0c8-4c94-b0a2-4802188ad0e8",
+          "file": "art/tripo/raw/pp-slot-concept1.jpg"
+        }
+      ],
+      "concept": "ffb26032-a0c8-4c94-b0a2-4802188ad0e8",
+      "model": "dafa566e-aa25-4e04-9575-cf9aefdf89fa"
+    },
+    "pd-cashier": {
+      "concepts": [
+        {
+          "task": "043769e7-e4f3-44bb-bbac-4c4e45bb2de9",
+          "file": "art/tripo/raw/pd-cashier-concept1.jpg"
+        }
+      ],
+      "concept": "043769e7-e4f3-44bb-bbac-4c4e45bb2de9",
+      "model": "d475debf-7a3c-427b-8fec-7f5e45a5a956",
+      "rig1": "ab6620f5-6e3d-4d71-9e7c-614c3d9603be"
     }
   },
   "ledger": [
@@ -324,6 +369,76 @@
       "type": "image_to_model",
       "task": "f93a1b5b-7eb0-4723-b87b-aca91bc214c0",
       "credits": 40
+    },
+    {
+      "at": "2026-12-12T20:37:58.104Z",
+      "label": "pp-showcase образец",
+      "type": "text_to_image",
+      "task": "542999ca-7ae0-4a79-9225-50084eb4cde0",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T20:38:18.168Z",
+      "label": "pp-vault образец",
+      "type": "text_to_image",
+      "task": "32c830d4-19be-4366-bc75-e506773ba493",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T20:38:37.807Z",
+      "label": "pp-slot образец",
+      "type": "text_to_image",
+      "task": "ffb26032-a0c8-4c94-b0a2-4802188ad0e8",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T20:39:01.714Z",
+      "label": "pd-cashier образец",
+      "type": "text_to_image",
+      "task": "043769e7-e4f3-44bb-bbac-4c4e45bb2de9",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T20:40:13.496Z",
+      "label": "pp-vault образец",
+      "type": "text_to_image",
+      "task": "6b2f8a41-298b-425c-8a5d-3fdd4b1aca6f",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-12T20:42:27.774Z",
+      "label": "pp-showcase модель",
+      "type": "image_to_model",
+      "task": "cd5c519f-1001-46ba-8820-969620d76580",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T20:44:47.953Z",
+      "label": "pp-vault модель",
+      "type": "image_to_model",
+      "task": "a199d183-6a93-4d82-bcac-7b342ce0778e",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T20:47:07.854Z",
+      "label": "pp-slot модель",
+      "type": "image_to_model",
+      "task": "dafa566e-aa25-4e04-9575-cf9aefdf89fa",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T20:48:46.113Z",
+      "label": "pd-cashier модель",
+      "type": "image_to_model",
+      "task": "d475debf-7a3c-427b-8fec-7f5e45a5a956",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-12T20:52:31.780Z",
+      "label": "pd-cashier скелет v1.0",
+      "type": "animate_rig",
+      "task": "ab6620f5-6e3d-4d71-9e7c-614c3d9603be",
+      "credits": 25
     }
   ]
 }

@@ -267,7 +267,7 @@ void RE_Direct_Car( const in IncidentLight directLight, const in vec3 geometryPo
 }
 // материал здания или предмета из Tripo: цвет из текстуры; в альфа-канале — маска огней (неон, лампочки, окна): вечером светятся.
 // warm — у модели по маске стекло (бирюзовое, серое): днём оно своего цвета и не светится, вечером горит тёплым светом, как окна домов из кода
-export function propMat(map, opts = {}, warm = 0) {
+export function propMat(map, opts = {}, warm = 0, noCut = false) { // noCut — предмет в зале (этап 7): срез дома его не трогает
   const m = new THREE.MeshLambertMaterial({ map, ...opts });
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
@@ -275,9 +275,9 @@ export function propMat(map, opts = {}, warm = 0) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uHdr; uniform float uWarm;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0); totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.8, 0.52), uWarm) * gk * (0.25 * (1.0 - uWarm) + 1.15 * uNight) * (1.0 + (uHdr - 1.0) * uNight); }');
-    lightPatch(sh); seePatch(sh);
+    lightPatch(sh); seePatch(sh, noCut);
   };
-  m.customProgramCacheKey = () => 'propTexS';
+  m.customProgramCacheKey = () => 'propTexS' + (noCut ? 'n' : '');
   return m;
 }
 const SIG0 = { uSig: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector3(-9, 9, 1.2) } };

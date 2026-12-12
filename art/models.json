@@ -191,6 +191,48 @@
    "faces": 3000,
    "prompt": "a simple wooden rack with four vintage longboard surfboards standing upright side by side, the boards painted hot pink, turquoise, sunny yellow and white with a coloured stripe",
    "h": 2.3
+  },
+  {
+   "id": "pp-showcase",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Витрина с украшениями",
+   "faces": 8000,
+   "h": 1.15,
+   "prompt": "an original art deco jewelry display pedestal: a waist-high dark green marble stand with polished gold trim and stepped gold corners, on its flat top a dark red velvet tray with two small velvet bust stands wearing sparkling gold necklaces with pearls and red and green gemstones, a few gold rings and a small jeweled crown, nothing above the jewelry, no glass case"
+  },
+  {
+   "id": "pp-vault",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Дверь хранилища",
+   "h": 2.5,
+   "prompt": "an original huge round bank vault door standing upright on its edge, seen from the front: a thick disc of plain brushed grey steel with a ring of big chrome locking bolts around the edge, a large chrome spoked wheel handle in the centre, a small brass dial lock beside it, heavy steel hinges on the left side. Only grey steel, chrome and a little brass, no paint, no colored stripes, no plants, no leaves, no decorations"
+  },
+  {
+   "id": "pp-slot",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Игровой автомат",
+   "h": 1.85,
+   "prompt": "an original 1980s casino slot machine cabinet: glossy hot pink and gold cabinet with chrome trim, a bright window with three reels showing cherries, bells and stars, a chrome pull lever with a red ball on the right side, a row of colorful round buttons, a chrome coin tray at the bottom, a rounded light-up top with neon pink and turquoise stripes"
+  },
+  {
+   "id": "pd-cashier",
+   "group": "person",
+   "lead": "mech",
+   "name": "Кассирша",
+   "h": 1.68,
+   "prompt": "a slim adult woman in her thirties, a cashier of a luxury jewelry shop, six heads tall, dark brown hair pulled back into a neat high bun, warm tan skin, red lipstick, small gold earrings, a fitted knee-length burgundy dress with short sleeves and a thin gold belt, black low heels, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
   }
  ]
 }
