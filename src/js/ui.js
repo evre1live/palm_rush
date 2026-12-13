@@ -3,9 +3,10 @@
 import { WEAPONS, WORDER, ARMOR_PRICE, iconCanvas } from './combat.js';
 import { MISSIONS } from './missions.js';
 import { ACTS, keyLabel } from './keys.js';
+import { LANG, LANGS, loc } from './lang.js';
 
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
-export const fmt$ = n => '$' + Math.round(n).toLocaleString('ru-RU').replace(/[  ]/g, ' ');
+export const fmt$ = n => '$' + Math.round(n).toLocaleString(loc()).replace(/[  ]/g, ' ');
 const CUP = '<svg viewBox="0 0 24 24"><path d="M6 3h12v2h3v3a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 7.4 12H7a4 4 0 0 1-4-4V5h3zm0 4H5v1a2 2 0 0 0 1 1.7zm12 0v2.7A2 2 0 0 0 19 8V7z" fill="currentColor"/></svg>';
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5 1.3-7.1-5.2-5 7.1-.9z"/></svg>';
 const LOGO = '<span class="lg-palm">Palm</span><span class="lg-rush">RUSH</span>';
@@ -18,7 +19,7 @@ export class UI {
       $(`<div id="s-load" class="scr on"><div class="logo big">${LOGO}</div><div class="sub">Неон-Бэй · 1986</div><div class="bar"><i id="ld-bar"></i></div><div id="ld-text">Заводим мотор…</div></div>`),
       $(`<div id="s-menu" class="scr"><div class="m-box"><div class="logo big">${LOGO}</div><div class="sub">Неон-Бэй · 1986</div>
         <div class="m-btns"><button class="btn pri" id="m-cont" data-a="cont">Продолжить</button><button class="btn pri" id="m-play" data-a="new">Новая игра</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="settings">Настройки</button></div>
-        <div class="m-foot">Угоняй. Грабь. Уходи от погони.</div></div><div class="m-share"><claude-share></claude-share></div></div>`),
+        <div class="m-foot">Угоняй. Грабь. Уходи от погони.</div></div><div class="m-share"><claude-share></claude-share></div><button class="m-lang" data-a="lang">${LANG === 'en' ? 'Русский' : 'English'}</button></div>`),
       $(`<div id="hud" class="off">
         <div class="h-logo logo">${LOGO}</div>
         <div class="h-stat"><div class="money" id="h-money">$0</div><div class="stars" id="h-stars">${STAR.repeat(5)}</div>
@@ -174,6 +175,7 @@ export class UI {
   settings(S, quality) {
     const q = [['auto', 'Авто'], ['high', 'Высокая'], ['mid', 'Средняя'], ['low', 'Низкая'], ['min', 'Минимум']], tb = S.set.tb || {};
     this.el('set-body').innerHTML = `
+      <label><span>Язык · Language</span><select data-opt="lang">${LANGS.map(([v, n]) => `<option value="${v}" ${LANG === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label><span>Графика${S.set.quality === 'auto' ? ` <em>(сейчас: ${({ high: 'высокая', mid: 'средняя', low: 'низкая', min: 'минимум' })[quality] || quality})</em>` : ''}</span><select data-opt="quality">${q.map(([v, n]) => `<option value="${v}" ${S.set.quality === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label><span>Масштаб камеры</span><input type="range" min="0.8" max="1.3" step="0.05" value="${S.set.zoom}" data-opt="zoom"></label>
       <label><span>Музыка</span><input type="range" min="0" max="1" step="0.05" value="${S.set.music}" data-opt="music"></label>

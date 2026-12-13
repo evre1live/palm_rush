@@ -42,6 +42,7 @@ export async function open(browser, { w = 1672, h = 941, dpr = 1, url = URL0, to
   const logs = [];
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' || m.type() === 'warning') logs.push(`[${m.type()}] ${t}`); });
   page.on('pageerror', e => logs.push('[pageerror] ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n')));
+  if (!/[?&]lang=/.test(query)) query += (query.includes('?') ? '&' : '?') + 'lang=' + (process.env.PR_LANG || 'ru'); // язык (этап 11.3): проверки — по-русски, PR_LANG=en — по-английски
   await page.goto(url + query);
   page.logs = logs;
   return page;

@@ -2,6 +2,7 @@
 // Дым из-под капота у битой машины, следы шин, дым и брызги из-под колёс рисует drivefx.js (они были и раньше);
 // здесь — то, чего не было: от удара бьются фары и отлетает бампер, кузов пачкается, занос считается очками.
 import { surface } from './map.js';
+import { loc } from './lang.js';
 
 // удар (м/с по car.impact): с какого бьётся фара на том углу, с какого отлетает бампер
 export const BREAK = { lamp: 7, bumper: 10 };
@@ -59,7 +60,7 @@ export class CarFx {
     if (crash) { if (n >= DRIFT.min) this.g.ui.toast(`Занос сорван ударом`, 1.4, 'bad'); return 0; }
     if (n < DRIFT.min) return 0;
     this.total += n; this.best = Math.max(this.best, n);
-    this.g.ui.toast(`Занос: ${n.toLocaleString('ru-RU')}`, 1.6, n > 1500 ? 'good' : '');
+    this.g.ui.toast(`Занос: ${n.toLocaleString(loc())}`, 1.6, n > 1500 ? 'good' : '');
     return n;
   }
   reset() { this.run = 0; this.runT = 0; this.on = false; }

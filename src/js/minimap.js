@@ -2,6 +2,7 @@
 // радар — его поворот под камеру (верх экрана — туда же, куда смотрит камера) и метки поверх.
 import { ISLANDS, BRIDGES, LANDS, BOUNDS, blocks, edges, nodes, colliders, VX, HZ, RT, VT, HT, MAIN, BEACH, PORT } from './map.js';
 import { CAM } from './config.js';
+import { tr } from './lang.js';
 
 const BS = 2; // точек на метр на снимке города
 const COL = { water: '#178f8c', land: '#f6c9a6', block: '#e99f8a', road: '#4a2a4a', line: '#7a4f6c', sand: '#f3dca8', yard: '#d8c8c0', wood: '#c08a5e', house: '#c9736f', bridge: '#f2d3bd' };
@@ -56,7 +57,7 @@ export class Minimap {
       const r = (b.r || 5) * px * (out ? 0.8 : 1);
       g.fillStyle = b.col || BLIP[b.kind] || '#fff'; g.strokeStyle = 'rgba(20,6,26,0.9)'; g.lineWidth = 1.6 * px;
       g.beginPath(); if (b.sq) g.rect(R + x - r, R + y - r, r * 2, r * 2); else g.arc(R + x, R + y, r, 0, 7); g.fill(); g.stroke();
-      const L = b.letter !== undefined ? b.letter : LETTER[b.kind];
+      const L = tr(b.letter !== undefined ? b.letter : LETTER[b.kind]); // буквы — на языке игры (этап 11.3)
       if (L && r > 5.5 * px) { g.fillStyle = DARK.has(b.kind) ? '#2a1026' : '#fff'; g.font = `800 ${Math.round(r * 1.35)}px "Fira Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L, R + x, R + y + r * 0.08); }
     }
     // герой: стрелка в середине
@@ -79,7 +80,7 @@ export class Minimap {
       if (b.blink && Math.sin(t * 9) < 0) continue;
       const r = Math.max(6, (b.r || 5) * 1.5) * px;
       g.fillStyle = b.col || BLIP[b.kind] || '#fff'; g.strokeStyle = 'rgba(20,6,26,0.9)'; g.lineWidth = 2 * px; g.beginPath(); g.arc(X(b.x), Z(b.z), r, 0, 7); g.fill(); g.stroke();
-      const L = b.letter !== undefined ? b.letter : LETTER[b.kind]; if (L) { g.fillStyle = DARK.has(b.kind) ? '#2a1026' : '#fff'; g.font = `800 ${Math.round(r * 1.3)}px "Fira Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L, X(b.x), Z(b.z) + r * 0.08); }
+      const L = tr(b.letter !== undefined ? b.letter : LETTER[b.kind]); // буквы — на языке игры (этап 11.3) if (L) { g.fillStyle = DARK.has(b.kind) ? '#2a1026' : '#fff'; g.font = `800 ${Math.round(r * 1.3)}px "Fira Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L, X(b.x), Z(b.z) + r * 0.08); }
     }
     g.save(); g.translate(X(hero.x), Z(hero.z)); g.rotate(Math.PI - hero.a); const s = 9 * px;
     g.beginPath(); g.moveTo(0, -s * 1.25); g.lineTo(s * 0.85, s); g.lineTo(0, s * 0.45); g.lineTo(-s * 0.85, s); g.closePath(); g.fillStyle = '#fff'; g.strokeStyle = '#2a1026'; g.lineWidth = 2.5 * px; g.fill(); g.stroke(); g.restore();

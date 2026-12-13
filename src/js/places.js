@@ -10,6 +10,7 @@ import { randomLook } from './people.js';
 import { HALL_SUM } from './halls.js';
 import { HERO_BAG } from './player.js';
 import { LIST, BIZ, BIZ_UP } from './side.js';
+import { loc } from './lang.js';
 
 export const BAG_T = 75; // сколько секунд после налёта в зале герой носит сумку с добычей (в машине — сразу без неё)
 export const HALL_CLOSE = 16; // на сколько метров отойти от зала, чтобы дом встал на место
@@ -18,7 +19,7 @@ export const PRICE = { spray: 120, repair: 80, hq: 15000, heal: 0 };
 const COL = { home: 0x62f0b4, rob: 0xff4f9a, gun: 0xff8a3c, spray: 0xb48cff, repair: 0x5fd0ff, garage: 0xffd84a, export: 0x62f0e0, job: 0xffe14a, race: 0xf4f0ff, biz: 0x9cff57 };
 // что написать в подсказке и на карте
 export const KIND_NAME = { home: 'Убежище', rob: 'Налёт', gun: 'Оружие', spray: 'Покраска', repair: 'Ремонт', garage: 'Гараж', export: 'Экспорт машин', job: 'Задание', police: 'Полиция', hospital: 'Клиника', race: 'Уличная гонка', ramp: 'Трамплин' , biz: 'Заведение'};
-const fmt = n => '$' + Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
+const fmt = n => '$' + Math.round(n).toLocaleString(loc()).replace(/ /g, ' ');
 
 export class Places {
   constructor(game) {

@@ -24,7 +24,7 @@ const fresh = () => ({
   time: 17.6 * 60,       // время суток игры, минуты (начинаем перед закатом)
   playT: 0,              // сколько секунд сыграно (для остывания касс)
   stats: { kills: 0, cops: 0, cars: 0, robs: 0, loot: 0, busted: 0, wasted: 0, best: 0, dist: 0, exported: 0, helis: 0, races: 0, stunts: 0, gangs: 0, earned: 0 },
-  set: { quality: 'auto', zoom: 1, music: 0.45, sfx: 0.8, touch: 'stick', rain: true, seenHelp: false, fps: false, aim: 'auto', tips: {}, keys: {}, tb: {}, rumble: true }, // tips — показанные подсказки обучения (этап 11); keys — свои клавиши, tb — кнопки телефона, rumble — отдача (этап 11.2)
+  set: { quality: 'auto', zoom: 1, music: 0.45, sfx: 0.8, touch: 'stick', rain: true, seenHelp: false, fps: false, aim: 'auto', tips: {}, keys: {}, tb: {}, rumble: true, lang: null }, // tips — показанные подсказки обучения (этап 11); keys — свои клавиши, tb — кнопки телефона, rumble — отдача (этап 11.2)
 });
 export const S = fresh();
 let ok = true;
@@ -33,7 +33,7 @@ export function load() {
     const raw = localStorage.getItem(KEY); if (!raw) return false;
     const d = JSON.parse(raw); if (!d || d.v !== 1) return false;
     const f = fresh();
-    Object.assign(S, f, d); S.set = { ...f.set, ...(d.set || {}) }; S.set.tips = { ...((d.set && d.set.tips) || {}) }; for (const k of ['keys', 'tb']) S.set[k] = d.set && d.set[k] && typeof d.set[k] === 'object' ? { ...d.set[k] } : {};
+    Object.assign(S, f, d); S.set = { ...f.set, ...(d.set || {}) }; S.set.tips = { ...((d.set && d.set.tips) || {}) }; for (const k of ['keys', 'tb']) S.set[k] = d.set && d.set[k] && typeof d.set[k] === 'object' ? { ...d.set[k] } : {}; if (!d.set || d.set.lang === undefined) S.set.lang = 'ru'; // сохранение до этапа 11.3: играли по-русски — так и остаётся
     // прежние сохранения: новые поля — со значениями по умолчанию (до этапа 10 строка ниже стояла в комментарии и не работала)
     S.stats = { ...f.stats, ...(d.stats || {}) }; S.ammo = { ...f.ammo, ...(d.ammo || {}) }; S.guns = { fist: 1, ...(d.guns || {}) };
     S.jobs = { ...f.jobs, ...(d.jobs || {}) }; S.garage = { ...f.garage, ...(d.garage || {}), up: { ...f.garage.up, ...((d.garage && d.garage.up) || {}) } };

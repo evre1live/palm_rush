@@ -1,6 +1,7 @@
 // Материалы, процедурные текстуры и атлас вывесок.
 import * as THREE from 'three';
 import { rng } from './geom.js';
+import { tr } from './lang.js';
 
 // uHdr — во сколько раз вечерние огни ярче белого, когда включена обработка кадра (без неё 1: ярче белого экран не покажет)
 export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 }, uHdr: { value: 1 }, uBill: { value: 0 }, // uBill: 1 — ореолы разворачиваются к камере (не классический вид)
@@ -378,6 +379,7 @@ export class Atlas {
   }
   // надпись на плашке
   board(text, o = {}) {
+    text = tr(text); // английский (этап 11.3): вывески — на языке игры
     const px = o.px || 56, font = `${o.weight || 700} ${px}px ${o.font || 'Oswald'}`;
     const g = this.g; g.font = font;
     const ls = o.ls || 0;
@@ -397,6 +399,7 @@ export class Atlas {
   }
   // неоновая надпись: возвращает { core, glow }
   neon(text, o = {}) {
+    text = tr(text);
     const px = o.px || 90, font = `${o.weight || 400} ${px}px ${o.font || 'Pacifico'}`;
     const g = this.g; g.font = font;
     const ls = o.ls || 0;

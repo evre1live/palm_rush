@@ -1074,7 +1074,32 @@ await run('клавиши и фото', `
     d.H.resume(); I.on.photo(); eq(d.G.state === 'photo', 'клавиша фоторежима (K) — прямо из игры'); I.on.photo(); eq(d.G.state === 'pause', 'K ещё раз — выход'); d.H.resume(); free(); }
 `);
 
+// этап 11.3: английский — словарь, шаблоны, кавычки, числа, перевод интерфейса на лету (группа последняя: включает английский)
+await run('английский', `
+  fresh(); const Lg = d.lang;
+  eq(Lg.LANG === 'ru' && Lg.tr('Новая игра') === 'Новая игра', 'проверки идут по-русски: перевод выключен');
+  eq(Lg.pickLang(null, 'en') === 'en' && Lg.pickLang('ru', null) === 'ru' && Lg.pickLang(null, null) === (navigator.languages.some(l => /^ru/i.test(l)) ? 'ru' : 'en'), 'язык: ?lang, выбор в настройках, язык браузера');
+  { const bad = Object.entries(Lg.dict).filter(([k, v]) => /[А-Яа-яЁё]/.test(v) && !['Язык · Language', 'Русский'].includes(k)); eq(Object.keys(Lg.dict).length > 900 && bad.length === 0, 'словарь: ' + Object.keys(Lg.dict).length + ' строк, кириллица в переводе только у выбора языка' + (bad.length ? ' [' + bad.slice(0, 3).map(x => x[0]).join('; ') + ']' : '')); }
+  { const raw = JSON.parse(localStorage.getItem('palmrush.v1')); delete raw.set.lang; localStorage.setItem('palmrush.v1', JSON.stringify(raw)); d.start(false); if (d.G.state === 'help') d.H.helpok(); eq(S.set.lang === 'ru', 'прежнее сохранение (до английского) — остаётся русский'); }
+  d.H.pause(); d.H.settings(); { const sel = d.ui.el('set-body').querySelector('select[data-opt=lang]'); eq(sel && sel.options.length === 2 && sel.value === 'ru', 'в настройках — выбор языка (русский, английский)'); } d.H.back(); d.H.resume();
+  eq(!!d.ui.root.querySelector('.m-lang') && d.ui.root.querySelector('.m-lang').textContent === 'English', 'в главном меню — кнопка «English»');
+  Lg.set('en'); const T = Lg.tr;
+  eq(T('Новая игра') === 'New game' && T('Дело сделано') === 'Job done', 'английский: точные строки');
+  eq(T('E — купить кафе «Бриз» за $8,000: выручка $400 в сутки') === 'E — buy the Breeze café for $8,000: earns $400 a day', 'шаблон с вложенным названием: ' + T('E — купить кафе «Бриз» за $8,000: выручка $400 в сутки'));
+  eq(T('Дядя Мигель: «Руки помнят дело. Держи пушку — в этом городе она нужнее зонта. И ещё: я должен Виктору Солю. Много.»').startsWith('Uncle Miguel: “The hands remember the trade.'), 'реплика в кавычках с именем говорящего');
+  eq(T('Такси: смена окончена. 1 пассажир, $133') === 'Taxi: shift over. 1 passenger, $133' && T('Такси: 3 пассажира · $450') === 'Taxi: 3 passengers · $450', 'число и окончание: 1 passenger, 3 passengers');
+  eq(T('Скорая: смена окончена — вышли из машины. 2 больных, $300') === 'Ambulance: shift over — you got out of the car. 2 patients, $300', 'обрывок фразы после тире');
+  eq(T('0,0 км') === '0.0 km' && T('8 %') === '8%' && T('Гонка: 2-е место · точка 1 из 4 · 0:12') === 'Race: place 2 · checkpoint 1 of 4 · 0:12', 'числа: точка вместо запятой, проценты, место в гонке');
+  eq(T('З') === 'B' && T('УЧАСТОК № 1') === 'PRECINCT #1' && T('ФРУКТЫ') === 'FRUIT', 'буквы радара и вывески');
+  { const mo = Lg.watch(d.ui.root); const el = d.ui.el('hint'); el.textContent = 'E — угнать: Корал'; await Promise.resolve(); await new Promise(r => setTimeout(r, 0)); const a = el.textContent;
+    d.ui.toast('Вы оторвались от погони', 1); await new Promise(r => setTimeout(r, 0)); const b = d.ui.el('toasts').textContent;
+    eq(a === 'E — steal: Coral' && b.includes('You lost the chase'), 'интерфейс переводится на лету: «' + a + '», тост «' + b.slice(-30) + '»'); if (mo) mo.disconnect(); }
+  { const left = [...Lg.untr].filter(s => !/Проба|Подпись|проверка/i.test(s)); eq(left.length === 0, 'всё, что попало на экран в этой группе, переведено' + (left.length ? ': ' + left.slice(0, 3).join(' | ') : '')); }
+  Lg.set('ru');
+`);
+
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);
+if (process.env.PR_LANG === 'en') { const u = await page.evaluate(() => [...window.__dbg.lang.untr]); (await import('node:fs')).writeFileSync(process.env.PR_UNTR || '/tmp/untr.json', JSON.stringify(u, null, 1)); console.log('без перевода: ' + u.length); } // английский (этап 11.3)
 const errs = page.logs.filter(l => !l.includes('GPU stall')); if (errs.length) console.log('--- консоль ---\n' + errs.slice(0, 20).join('\n'));
 await b.close();
 process.exit(bad ? 1 : 0);

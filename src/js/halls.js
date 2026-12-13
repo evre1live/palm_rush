@@ -14,6 +14,7 @@ import { model, propMat } from './models.js';
 import { GL, PROTO } from './props.js';
 import { CF } from './config.js';
 import { randomLook } from './people.js';
+import { tr } from './lang.js';
 
 // margin — поля среза вокруг дома (маркизы, вывески); gap — ширина двери; reach — с какого расстояния берут добычу;
 // grab — сколько секунд класть в сумку; close — на сколько метров отойти от дома, чтобы он встал на место
@@ -105,6 +106,7 @@ let _star = null;
 const starTex = () => _star || (_star = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 12); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(255,255,255,0.9)'; for (const [w, h] of [[2.5, 30], [30, 2.5]]) { g.beginPath(); g.ellipse(32, 32, w, h, 0, 0, Math.PI * 2); g.fill(); } }, false));
 // вывеска на стене: золотые буквы на тёмном
 function signTex(text, col = '#f2d27a', bg = '#2a1a30') {
+  text = tr(text); // английский (этап 11.3)
   return canvasTex(512, 128, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = col; g.lineWidth = 5; g.strokeRect(8, 8, w - 16, h - 16); g.font = '700 64px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = col; g.shadowBlur = 12; g.fillStyle = col; g.fillText(text, w / 2, h / 2 + 3); }, false);
 }
 

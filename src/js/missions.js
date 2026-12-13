@@ -12,6 +12,7 @@ import { rng } from './geom.js';
 import { MISSIONS, CAST, COMICS, actOf, lineIds, LAGOON, PORT_DROP } from './story.js';
 import { ROUTES, STREET, STREET_AGAIN, FARE, fareOf, plu, bizOf, BIZ_UP } from './side.js';
 import { fmt$ } from './ui.js';
+import { loc } from './lang.js';
 export { MISSIONS, LAGOON, PORT_DROP, ROUTES };
 
 // места, которых нет среди PLACES
@@ -486,7 +487,7 @@ export class Missions {
     this.cleanup(c);
     this.cur = null; S.mission++; g.ui.timer(null); g.ui.objective(null);
     g.pay(m.reward);
-    if (m.drift) { g.carfx.bank(); const b = Math.min(DRIFT.max, Math.round((g.carfx.total - (c.drift0 || 0)) / DRIFT.per)); if (b > 0) { g.pay(b); g.ui.toast(`Бонус за занос: +$${b.toLocaleString('ru-RU')}`, 3, 'good'); } } // «Ночной дрифт» (этап 4)
+    if (m.drift) { g.carfx.bank(); const b = Math.min(DRIFT.max, Math.round((g.carfx.total - (c.drift0 || 0)) / DRIFT.per)); if (b > 0) { g.pay(b); g.ui.toast(`Бонус за занос: +$${b.toLocaleString(loc())}`, 3, 'good'); } } // «Ночной дрифт» (этап 4)
     if (m.gift) for (const [w, n] of Object.entries(m.gift)) { S.guns[w] = 1; S.ammo[w] = (S.ammo[w] || 0) + n; g.hero.cycle(S, 1, w); }
     if (m.hero) { S.hero = true; if (c.car) { c.car.keep = 0; c.car.tag = 'hero'; c.car.alarmed = false; } }
     if (c.car && !m.hero) c.car.keep = g.vehicles.time + 20;

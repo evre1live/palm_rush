@@ -35,6 +35,7 @@ import { WORDER } from './combat.js';
 import { Replay } from './replay.js';
 import { FIXED, assign, actName, keyLabel } from './keys.js';
 import { Photo, PHOTO } from './photo.js';
+import { pickLang, setLang, watch, LANG, loc, tr, untr, dict } from './lang.js';
 
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -44,7 +45,7 @@ const AQ = { frames: 110, slow: 0.0275, skip: 50 }; // автоподбор гр
 async function boot() {
   const canvas = document.getElementById('game'), root = document.getElementById('ui');
   const G = { state: 'load', ret: 'menu' }, Q = new URLSearchParams(location.search);
-  load();
+  load(); setLang(pickLang(S.set.lang, Q.get('lang'))); // язык (этап 11.3) — до сборки города: вывески рисуются на нём
   const sound = new Sound(); sound.load(); sound.setVol(S.set.music, S.set.sfx);
   const coarse = matchMedia('(pointer: coarse)').matches;
   let game = null, engine = null, mini = null, world = null;
@@ -59,6 +60,7 @@ async function boot() {
     settings: () => { G.setRet = G.state; sound.play('click'); ui.settings(S, engine.quality); },
     back: () => { sound.play('click'); save(); back(G.setRet); },
     // свои клавиши (этап 11.2): экран «Клавиши» из настроек; щелчок по клавише — ждём новую (Esc — отмена), занятую — обмен
+    lang: () => { sound.play('click'); H.opt('lang', LANG === 'en' ? 'ru' : 'en'); }, // кнопка языка в меню (этап 11.3)
     keys: () => { sound.play('click'); input.capture = null; ui.keys(input.map); },
     kback: () => { sound.play('click'); input.capture = null; save(); ui.settings(S, engine.quality); },
     kreset: () => { sound.play('click'); input.capture = null; S.set.keys = {}; const m = input.setKeys(null); ui.setKeys(m); save(); ui.keys(m, null, 'Все клавиши — как было'); },
@@ -82,7 +84,7 @@ async function boot() {
     xenter: () => { sound.play('click'); const t = ui.el('xf-text'); t.value = ''; t.readOnly = false; t.placeholder = 'Вставьте код сохранения'; t.classList.remove('hide'); ui.el('xf-load').classList.remove('hide'); ui.el('xf-msg').textContent = ''; G.xsure = null; t.focus(); },
     xload: async () => { sound.play('click'); const t = ui.el('xf-text'), m = ui.el('xf-msg'), code = t.value.trim();
       try { const d = await importCode(code);
-        if (G.xsure !== code) { G.xsure = code; m.className = 'xf-msg'; m.textContent = `В коде: сюжет ${Math.min(d.mission, 20)} из 20, ${'$' + Math.round(d.money).toLocaleString('ru-RU').replace(/\s/g, ' ')}. Нынешний прогресс заменится — нажмите «Загрузить» ещё раз`; return; }
+        if (G.xsure !== code) { G.xsure = code; m.className = 'xf-msg'; m.textContent = `В коде: сюжет ${Math.min(d.mission, 20)} из 20, ${'$' + Math.round(d.money).toLocaleString(loc()).replace(/\s/g, ' ')}. Нынешний прогресс заменится — нажмите «Загрузить» ещё раз`; return; }
         G.xsure = null; if (!adopt(d)) throw new Error('Не удалось записать сохранение');
         m.className = 'xf-msg'; m.textContent = 'Сохранение загружено'; if (G.started) setTimeout(() => start(false), 300); else setTimeout(() => ui.menu(true), 300);
       } catch (e) { m.className = 'xf-msg bad'; m.textContent = e.message || 'Код повреждён'; } },
@@ -113,6 +115,7 @@ async function boot() {
       else if (k === 'sfx') { S.set.sfx = +v; sound.setVol(S.set.music, S.set.sfx); }
       else if (k === 'rain') { S.set.rain = !!v; game.weather.on = !!v; }
       else if (k === 'fps') { S.set.fps = !!v; if (!v) ui.setFps(null); }
+      else if (k === 'lang') { if (v !== LANG) { S.set.lang = v; if (G.started && !game.police.stars && !game.missions.cur) { game.savePos(); game.save(); } else save(); location.reload(); } } // язык (этап 11.3): с перезапуском
       else if (k === 'rumble') { S.set.rumble = !!v; if (v) game.rumble(0.5, 0.25, 160); } // отдача (этап 11.2): включили — коротко дрогнет
       else if (k === 'tbk' || k === 'tba' || k === 'tbl') { const tb = S.set.tb = { ...(S.set.tb || {}) }; if (k === 'tbl') tb.left = !!v; else tb[k === 'tbk' ? 'k' : 'a'] = +v; ui.applyPad(tb); input.padK = ui.padK; } // кнопки на телефоне (этап 11.2)
     },
@@ -131,7 +134,7 @@ async function boot() {
     const up = (e) => { P.delete(e.pointerId); pd = 0; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
     addEventListener('wheel', (e) => { if (G.state === 'photo') photo.zoom(e.deltaY > 0 ? 1.1 : 1 / 1.1); }, { passive: true }); }
   const showPause = () => { ui.pause(S, game.legend(), game.police.stars, game.progress().P.total); const cv = ui.el('bigmap'); mini.drawFull(cv, game.hero, game.blips(), game.time); };
-  const ui = new UI(root, H);
+  const ui = new UI(root, H); watch(root); // английский: интерфейс переводится на лету (этап 11.3)
   ui.el('bigmap').addEventListener('pointerdown', mapTap); // метка на карте (этап 11)
   input.on = {
     enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'comic') H.comicnext(); else if (G.state === 'help') H.helpok(); },
@@ -287,7 +290,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame();
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);
