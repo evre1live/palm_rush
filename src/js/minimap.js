@@ -5,9 +5,9 @@ import { CAM } from './config.js';
 
 const BS = 2; // точек на метр на снимке города
 const COL = { water: '#178f8c', land: '#f6c9a6', block: '#e99f8a', road: '#4a2a4a', line: '#7a4f6c', sand: '#f3dca8', yard: '#d8c8c0', wood: '#c08a5e', house: '#c9736f', bridge: '#f2d3bd' };
-export const BLIP = { home: '#62f0b4', rob: '#ff4f9a', gun: '#ff8a3c', spray: '#b48cff', repair: '#5fd0ff', garage: '#ffd84a', export: '#62f0e0', job: '#ffe14a', police: '#6f9fff', hospital: '#ff6f7f', target: '#ffe14a', car: '#ffffff', race: '#f4f0ff', ramp: '#ffb02a' };
-const DARK = new Set(['job', 'garage', 'home', 'export', 'target', 'race', 'ramp']); // светлые метки — с тёмной буквой
-const LETTER = { home: 'О', rob: '$', gun: 'К', spray: 'П', repair: 'Р', garage: 'Г', export: 'Э', job: '!', police: 'У', hospital: '+', race: 'С', ramp: 'Т' };
+export const BLIP = { home: '#62f0b4', rob: '#ff4f9a', gun: '#ff8a3c', spray: '#b48cff', repair: '#5fd0ff', garage: '#ffd84a', export: '#62f0e0', job: '#ffe14a', police: '#6f9fff', hospital: '#ff6f7f', target: '#ffe14a', car: '#ffffff', race: '#f4f0ff', ramp: '#ffb02a', biz: '#9cff57' };
+const DARK = new Set(['job', 'garage', 'home', 'export', 'target', 'race', 'ramp', 'biz']); // светлые метки — с тёмной буквой
+const LETTER = { home: 'О', rob: '$', gun: 'К', spray: 'П', repair: 'Р', garage: 'Г', export: 'Э', job: '!', police: 'У', hospital: '+', race: 'С', ramp: 'Т', biz: 'З' };
 
 export class Minimap {
   constructor(canvas) {

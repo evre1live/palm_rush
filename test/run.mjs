@@ -869,7 +869,89 @@ await run('занятия', `
   // ---------- фламинго ----------
   { eq(g.flams.length === 50, 'фламинго: ' + g.flams.length); const F = g.pickups.list.filter(i => i.kind === 'flam'); eq(F.every(i => M.surface(i.x, i.z) !== 'water'), 'все на суше');
     const it = F.find(i => i.id === 'f30'); const m0 = S.money; g.take(it); eq(S.money === m0 + 200 && toasts().includes('из 50'), 'найден фламинго: ' + toasts().match(/Розовый фламинго[^·]*/)); }
-  eq(g.legend().length === 12, 'в легенде карты гонки и трамплины');
+  eq(g.legend().length === 13 && g.legend().some(l => l[2] === 'Уличная гонка') && g.legend().some(l => l[2] === 'Трамплин'), 'в легенде карты гонки и трамплины');
+`);
+
+// этап 10.3: заведения, итоги «100 %», награды
+await run('итоги', `
+  fresh(); g.god = true; const MS = g.missions, P = g.police, V = g.vehicles, T = g.traffic;
+  const toasts = () => d.ui.el('toasts').textContent;
+  const clearT = () => { for (const t of d.ui.toasts) t.el.remove(); d.ui.toasts.length = 0; };
+  const free = () => { if (h.car) { const o = h.car; g.leaveCar(true); V.remove(o); } if (h.boat) g.leaveBoat(true); for (const c of [...V.list]) if (c.burn > 0 || c.dead) V.remove(c); P.clear(true); d.sim(0.1); P.clear(true); };
+  const carTo = (id) => { const c = h.car, p = id.x !== undefined ? id : place(id); c.place(p.x, p.z, c.a); c.vx = c.vz = 0; h.x = c.x; h.z = c.z; d.sim(0.4); };
+  const at = (B) => { free(); const p = place('biz_' + B); tp(p.x, p.z); d.sim(0.1); g.hud(0.1); return d.ui.el('hint').textContent; };
+  const passed = () => { const ok = d.G.state === 'pass' && d.ui.el('ps-top').textContent === 'Дело заведения'; const t = d.ui.el('ps-text').textContent; if (d.G.state === 'pass') d.H.passok(); return ok ? t : ''; };
+  // ---------- заведения: круги ----------
+  const BP = d.PLACES.filter(p => p.kind === 'biz');
+  { const others = d.PLACES.filter(p => p.ring && p.kind !== 'biz'); const near = BP.filter(b => others.some(o => Math.hypot(o.x - b.x, o.z - b.z) < 3.2));
+    eq(BP.length === 5 && BP.every(p => p.ring && p.ring.visible && M.surface(p.x, p.z) === 'walk') && !near.length, 'заведений: ' + BP.map(p => p.name).join(', ') + ' — круги на тротуаре, ни один не на другом круге' + (near.length ? ' [рядом: ' + near.map(p => p.name).join(', ') + ']' : '')); }
+  eq(g.blips().filter(b => b.kind === 'biz').length === 5 && g.legend().some(l => l[1] === 'З' && l[2] === 'Заведение'), 'на радаре и в легенде — «З»');
+  // ---------- кафе: купить, выручка, касса, своё дело ----------
+  S.money = 5000; eq(at('cafe') === 'E — купить кафе «Бриз» за $8 000: выручка $400 в сутки', 'у круга кафе: ' + d.ui.el('hint').textContent);
+  g.use(); eq(!S.biz.cafe && S.money === 5000 && toasts().includes('пока не хватает'), 'денег не хватает — не продали');
+  S.money = 20000; g.use(); eq(!!S.biz.cafe && S.money === 12000 && toasts().includes('Кафе «Бриз» — ваше'), 'купил кафе за $8 000');
+  { const rp = place('cafe'); eq(!rp.ring.visible && !g.blips().some(b => b.kind === 'rob' && b.x === rp.x && b.z === rp.z), 'своё кафе не грабят: круг налёта и метка спрятаны'); }
+  g.checkAch(); eq(!!S.ach.biz1 && toasts().includes('Новая награда — «Делец»'), 'награда за первое заведение: ' + (toasts().match(/Новая награда — «[^»]+»/) || ['—'])[0]);
+  d.sim(60); eq(Math.abs(S.biz.cafe.cash - 400 / 1440 * 60) < 0.3, 'за минуту игры (час игрового времени) в кассе $' + S.biz.cafe.cash.toFixed(1));
+  g.places.bizTick(5000); eq(S.biz.cafe.cash === 400, 'касса вмещает выручку одних суток: $' + S.biz.cafe.cash);
+  g.hud(0.1); eq(d.ui.el('hint').textContent === 'E — забрать выручку: $400', 'подсказка: ' + d.ui.el('hint').textContent);
+  { const m0 = S.money; g.use(); eq(S.money === m0 + 400 && S.biz.cafe.cash < 1 && toasts().includes('выручка +$400'), 'выручка забрана: +$400'); }
+  { const home = place('home'); S.biz.cafe.cash = 0; g.rest(home); eq(Math.abs(S.biz.cafe.cash - 100) < 0.5, 'отдых в отеле — шесть часов: в кассе $' + S.biz.cafe.cash.toFixed(0)); S.biz.cafe.cash = 0; }
+  g.hud(0.1); eq(d.ui.el('hint').textContent.includes('дело заведения «Дань»'), 'касса пуста — предлагают дело: ' + d.ui.el('hint').textContent);
+  g.use(); const cc = MS.cur; eq(!!cc && cc.m.side === 'biz' && cc.foes.length === 4 && MS.target() && MS.target().name === '«Кобры»', 'дело «Дань»: четверо «Кобр» у кафе');
+  d.sim(0.2); eq(d.ui.el('h-goal').textContent === '«Кобры»: осталось 4', 'строка дела: ' + d.ui.el('h-goal').textContent);
+  for (const f of cc.foes) g.foes.hurt(f, 999, h.x, h.z, 'shot'); d.sim(0.3); if (MS.cur && MS.step().type === 'evade') { P.clear(); d.sim(0.2); }
+  { const m0 = S.money, t = passed(); eq(t === 'Кафе «Бриз»: выручка теперь $600 в сутки' && S.biz.cafe.done === 1, 'дело заведения сделано: ' + t); }
+  g.places.bizTick(5000); eq(S.biz.cafe.cash === 600, 'после дела касса — $600 в сутки');
+  // ---------- радио: угнать фургон телевидения у мэрии и пригнать ----------
+  at('radio'); S.money = 200000; g.use(); eq(!!S.biz.radio, 'купил радио «Волна FM»'); g.use();
+  { const c = MS.cur, jc = c && c.car, hall = place('hall'); eq(!!jc && jc.kind === 'van' && Math.hypot(jc.x - hall.x, jc.z - hall.z) < 16, 'дело «Прямой эфир»: фургон телевидения у мэрии');
+    tp(jc.x + Math.cos(jc.a) * 1.7, jc.z - Math.sin(jc.a) * 1.7); g.enter(); d.sim(0.2); P.clear(true); eq(h.car === jc && MS.cur.i === 1 && d.ui.el('h-timer').classList.contains('on'), 'фургон угнан — время пошло'); carTo('radio'); }
+  { const t = passed(); eq(t.includes('$900') && S.biz.radio.done === 1, 'фургон у радио: ' + t); }
+  // ---------- автосалон: срыв дела и заново ----------
+  at('dealer3'); g.use(); g.use(); eq(MS.cur && MS.cur.car && MS.cur.car.kind === 'sport', 'дело «Витрина»: золотой «Сансет GT» у яхт-клуба');
+  MS.fail('Проверка'); eq(!MS.cur && toasts().includes('Дело заведения сорвано: проверка'), 'срыв: ' + (toasts().match(/Дело заведения сорвано[^.]*/) || ['—'])[0]);
+  at('dealer3'); g.use(); { const jc = MS.cur.car; tp(jc.x + Math.cos(jc.a) * 1.7, jc.z - Math.sin(jc.a) * 1.7); g.enter(); d.sim(0.2); P.clear(true); carTo('dealer3'); }
+  { const t = passed(); eq(t.includes('$1 350') && S.biz.dealer3.done === 1, 'купе у витрины: ' + t); }
+  // ---------- яхт-клуб: катер, груз в южной бухте, причал ----------
+  at('yacht'); g.use(); g.use(); { const tg = MS.target(), bt = tg && g.fleet.list.find(o => Math.hypot(o.x - tg.x, o.z - tg.z) < 1); eq(!!bt && bt.home.place === 'marina', 'дело «Ночной груз»: катер у марины');
+    tp(bt.x + Math.cos(bt.a) * (bt.wid / 2 + 0.6), bt.z - Math.sin(bt.a) * (bt.wid / 2 + 0.6)); g.enter(); d.sim(0.2); const it = MS.cur.item; eq(h.boat === bt && !!it && M.seaAt(it.x, it.z), 'сел в катер — груз в южной бухте (' + (it ? it.x.toFixed(0) + ', ' + it.z.toFixed(0) : '—') + ')');
+    bt.x = it.x; bt.z = it.z + 1; bt.vx = bt.vz = 0; bt.sync(); d.sim(0.5); P.clear(true); const pd = MS.pos(MS.step().at); eq(MS.step().type === 'goto' && M.seaAt(pd.x, pd.z), 'груз выловлен — к причалу яхт-клуба');
+    bt.x = pd.x; bt.z = pd.z; bt.sync(); d.sim(0.5); if (MS.cur && MS.step().type === 'evade') { P.clear(); d.sim(0.2); } g.leaveBoat(true); }
+  { const t = passed(); eq(t.includes('$1 650') && S.biz.yacht.done === 1, 'груз у причала: ' + t); }
+  // ---------- клуб: продают после «Войны за клуб»; звезда вечера ----------
+  S.mission = 10; eq(at('club').includes('после дела «Война за клуб»'), 'до «Войны за клуб» клуб не продают: ' + d.ui.el('hint').textContent); g.use(); eq(!S.biz.club, 'не купить');
+  S.mission = 14; MS.placeJob(); at('club'); g.use(); eq(!!S.biz.club && d.ui.el('toasts').textContent.includes('Клуб «Фламинго» — ваше'), 'после дела 14 — купил долю в клубе'); g.use();
+  { const c = MS.cur, vp = c && c.vip, hm = place('home'); eq(!!vp && vp.vis && vp.wave > 0 && Math.hypot(vp.x - hm.x, vp.z - hm.z) < 6 && MS.target().name === 'Звезда', 'дело «Звезда вечера»: звезда машет у отеля');
+    tp(vp.x + 1.2, vp.z); d.sim(0.4); eq(MS.step().type === 'rescue' && toasts().includes('пешком не ходит'), 'пешком звезду не увести');
+    free(); const ne = M.nearestEdge(vp.x, vp.z), car = V.spawn('conv', null, ne.px, ne.pz, 0, {}); tp(car.x + Math.cos(car.a) * 1.7, car.z - Math.sin(car.a) * 1.7); g.enter(); d.sim(0.1); car.place(vp.x + 3, vp.z, car.a); car.vx = car.vz = 0; d.sim(0.4);
+    eq(!vp.vis && MS.step().type === 'goto', 'звезда в машине — в клуб'); carTo('club'); eq(vp.vis, 'у клуба звезда вышла'); }
+  { const t = passed(); eq(t.includes('$2 250') && S.biz.club.done === 1, 'звезда в клубе: ' + t); }
+  g.checkAch(); eq(!!S.ach.bizAll && Object.keys(S.biz).length === 5, 'все пять заведений и их дела — награда «Хозяин города»');
+  // ---------- «100 %» ----------
+  { const { c, P: Pp } = g.progress(); eq(Pp.rows.length === 10 && Pp.rows.reduce((a, r) => a + r.w, 0) === 100 && Pp.rows.find(r => r.id === 'biz').have === 10, 'разделов «100 %»: ' + Pp.rows.map(r => r.name + ' ' + r.have + '/' + r.need).join(', ') + ' — всего ' + Pp.total + ' %'); }
+  { S.mission = 10; S.races = { downtown: 60, docks: 70 }; S.jumps = {}; S.flam = {}; S.jobs = { taxi: 15, amb: 0, taxiBest: 3, ambBest: 0 }; S.list = {}; S.robOk = {}; S.hq = false;
+    const t = g.progress().P.total; eq(t === 40, 'половина сюжета (20), две гонки из четырёх (3), 15 пассажиров из 30 (2), все заведения (15), своё кафе — одна точка налёта из 12 (0,5) — всего ' + t + ' %'); }
+  { S.mission = 20; for (const r of ['downtown', 'docks', 'ocean', 'bay']) S.races[r] = 60; for (const r of d.RAMPS) S.jumps[r.id] = 20; S.jumps.yard = 31; for (const id of g.flams) S.flam[id] = 1;
+    S.jobs = { taxi: 30, amb: 20, taxiBest: 6, ambBest: 5 }; for (const k of d.SIDE.LIST.kinds) S.list[k] = 1; for (const p of d.PLACES.filter(q => q.kind === 'rob')) if (p.id !== 'cafe') S.robOk[p.id] = 1; S.hq = true;
+    S.stats.robs = 12; S.stats.loot = 60000; S.stats.best = 5; S.stats.helis = 1; S.stats.cars = 50; S.stats.dist = 100500; S.full = 0;
+    const P2 = g.progress().P; eq(P2.total === 100 && P2.rows.every(r => r.k === 1), 'всё сделано (кафе своё — налёт на него засчитан) — 100 %');
+    const seen = [], t0 = d.ui.toast.bind(d.ui); d.ui.toast = (t, ...a) => { seen.push(t); return t0(t, ...a); };
+    const m0 = S.money; g.checkAch(); const m1 = S.money; g.checkAch(); d.sim(3); d.ui.toast = t0;
+    eq(S.full && m1 === m0 + 25000 && S.money === m1 && seen[0] && seen[0].includes('100 %'), 'за «100 %» — $25 000, один раз: ' + (seen[0] || '—'));
+    eq(seen.filter(t => t.startsWith('Новая награда')).length >= 4 && g.achQ.length > 0, 'разом открытые награды показываются по одной в секунду: за 3 с — ' + seen.filter(t => t.startsWith('Новая награда')).length + ', в очереди ' + g.achQ.length); eq(d.SIDE && Object.keys(S.ach).length === 22, 'наград открыто: ' + Object.keys(S.ach).length + ' из 22'); }
+  // ---------- экран итогов ----------
+  d.H.pause(); eq(d.ui.el('p-stats').firstElementChild.textContent === 'Пройдено100 %', 'на паузе: ' + d.ui.el('p-stats').firstElementChild.textContent);
+  d.H.stats(); eq(d.G.state === 'stats' && d.ui.el('sx-pct').textContent === '100 %' && d.ui.el('sx-rows').children.length === 10 && d.ui.el('sx-ach').querySelectorAll('.sx-a.done').length === 22 && d.ui.el('sx-nums').children.length === 16, 'экран итогов: 100 %, 10 разделов, 22 награды, 16 цифр');
+  d.input.fireEv('pause'); eq(d.G.state === 'pause', 'Esc — назад на паузу'); d.H.resume();
+  // ---------- счётчики ----------
+  { free(); const d0 = S.stats.dist, ne = M.nearestEdge(h.x + 20, h.z), c = V.spawn('sport', null, ne.px, ne.pz, Math.atan2(ne.e.pts[1][0] - ne.e.pts[0][0], ne.e.pts[1][1] - ne.e.pts[0][1]), {}); tp(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7); g.enter(); d.sim(0.2);
+    g.auto = () => ({ thr: 1, steer: 0, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); d.sim(2); g.auto = null; eq(S.stats.dist - d0 > 10, 'проехано за 2 с: ' + (S.stats.dist - d0).toFixed(0) + ' м'); }
+  { const e0 = S.stats.earned; g.pay(123); eq(S.stats.earned === e0 + 123, 'заработанное считается'); }
+  // ---------- старые сохранения ----------
+  { const was = localStorage.getItem('palmrush.v1'); localStorage.setItem('palmrush.v1', JSON.stringify({ v: 1, money: 999, mission: 3, story: 20, robbed: { store: 100, rio: 200 }, biz: { cafe: { cash: 50 } } })); d.start(false);
+    eq(S.robOk.store === 1 && S.robOk.rio === 1 && S.biz.cafe.done === 0 && S.biz.cafe.cash === 50 && S.full === 0 && S.jobs.taxiBest === 0, 'старое сохранение: налёты засчитаны, у заведения есть касса и признак дела');
+    if (was) localStorage.setItem('palmrush.v1', was); else localStorage.removeItem('palmrush.v1'); }
 `);
 
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);

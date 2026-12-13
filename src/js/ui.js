@@ -5,6 +5,7 @@ import { MISSIONS } from './missions.js';
 
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
 export const fmt$ = n => '$' + Math.round(n).toLocaleString('ru-RU').replace(/[  ]/g, ' ');
+const CUP = '<svg viewBox="0 0 24 24"><path d="M6 3h12v2h3v3a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 7.4 12H7a4 4 0 0 1-4-4V5h3zm0 4H5v1a2 2 0 0 0 1 1.7zm12 0v2.7A2 2 0 0 0 19 8V7z" fill="currentColor"/></svg>';
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5 1.3-7.1-5.2-5 7.1-.9z"/></svg>';
 const LOGO = '<span class="lg-palm">Palm</span><span class="lg-rush">RUSH</span>';
 
@@ -38,7 +39,10 @@ export class UI {
           <button id="tb-brake" class="tb car">Тормоз</button><button id="tb-hand" class="tb car sm">Ручник</button><button id="tb-horn" class="tb car sm">Сигнал</button></div></div>
       </div>`),
       $(`<div id="s-pause" class="scr dim"><div class="panel wide"><h2>Пауза</h2><div class="p-cols"><div class="p-map"><canvas id="bigmap" width="800" height="700"></canvas><div class="legend" id="legend"></div></div>
-        <div class="p-side"><div class="p-stats" id="p-stats"></div><button class="btn pri" data-a="resume">Продолжить</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="menu">В главное меню</button></div></div></div></div>`),
+        <div class="p-side"><div class="p-stats" id="p-stats"></div><button class="btn pri" data-a="resume">Продолжить</button><button class="btn" data-a="stats">Итоги</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="menu">В главное меню</button></div></div></div></div>`),
+      $(`<div id="s-stats" class="scr dim"><div class="panel wide sx"><div class="sx-h"><h2>Итоги</h2><div class="sx-pct"><b id="sx-pct">0 %</b><span>игры пройдено</span></div></div>
+        <div class="sx-cols"><div class="sx-col"><h3>Прогресс</h3><div class="sx-rows" id="sx-rows"></div><h3>Цифры</h3><div class="sx-nums" id="sx-nums"></div></div>
+        <div class="sx-col"><h3>Награды <span id="sx-achn"></span></h3><div class="sx-ach" id="sx-ach"></div></div></div><button class="btn pri" data-a="statsback">Назад</button></div></div>`),
       $(`<div id="s-set" class="scr dim"><div class="panel"><h2>Настройки</h2><div class="set" id="set-body"></div><button class="btn pri" data-a="back">Готово</button></div></div>`),
       $(`<div id="s-help" class="scr dim"><div class="panel"><h2>Управление</h2><div class="help" id="help-body"></div><button class="btn pri" data-a="helpok">Понятно</button></div></div>`),
       $(`<div id="s-shop" class="scr dim"><div class="panel"><h2>Оружейная «Калибр»</h2><div class="shop-money" id="shop-money"></div><div class="shop" id="shop-body"></div><button class="btn pri" data-a="shopclose">Уйти</button></div></div>`),
@@ -100,7 +104,7 @@ export class UI {
   fade(on) { this.el('fade').classList.toggle('on', !!on); }
   // ---- экраны ----
   story(who, text, sub, ok, no, col) { const w = this.el('st-who'); w.textContent = who; w.style.color = col || ''; this.el('st-text').textContent = '«' + text + '»'; this.el('st-sub').textContent = sub || ''; this._ok = ok; this._no = no; this.show('story'); }
-  passed(title, sum, text, final, who, top) { this.el('ps-top').textContent = top || (final ? 'Сюжет пройден' : 'Дело сделано'); this.el('ps-title').textContent = '«' + title + '»'; this.el('ps-sum').textContent = '+' + fmt$(sum); this.el('ps-text').textContent = text ? (who ? who + ': «' + text + '»' : '— ' + text) : ''; this.show('pass'); }
+  passed(title, sum, text, final, who, top) { this.el('ps-top').textContent = top || (final ? 'Сюжет пройден' : 'Дело сделано'); this.el('ps-title').textContent = '«' + title + '»'; this.el('ps-sum').textContent = '+' + fmt$(sum); this.el('ps-text').textContent = text ? (who ? who + ': «' + text + '»' : who === null ? text : '— ' + text) : ''; this.show('pass'); } // who === null — итог без реплики (гонка, заведение)
   // сценка-комикс (этап 10): кадры по одному; касание или «Ввод» — следующий, после последнего — done. Картинка не пришла — подпись на цветном фоне
   comic(sc, done) {
     if (!sc || !sc.panels || !sc.panels.length) { if (done) done(); return; }
@@ -128,11 +132,21 @@ export class UI {
   // крупная надпись посреди экрана: отсчёт перед гонкой (этап 10); null — убрать
   count(text) { const e = this.el('h-count'); clearTimeout(this._cnt); if (!text) { e.classList.remove('on'); return; } e.textContent = text; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); this._cnt = setTimeout(() => e.classList.remove('on'), 900); }
   dead(kind, sub) { const b = this.el('dead-box'); b.className = 'dead ' + kind; this.el('dead-title').textContent = kind === 'busted' ? 'ЗАДЕРЖАН' : 'ПОТРАЧЕНО'; this.el('dead-sub').textContent = sub || ''; this.show('dead'); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
-  pause(S, legend, stars) {
+  pause(S, legend, stars, pct = 0) {
     const st = S.stats, m = Math.min(S.mission, MISSIONS.length);
-    this.el('p-stats').innerHTML = `<div><span>Наличные</span><b>${fmt$(S.money)}</b></div><div><span>Сюжет</span><b>${m} из ${MISSIONS.length}</b></div><div><span>Налётов</span><b>${st.robs}</b></div><div><span>Добыча</span><b>${fmt$(st.loot)}</b></div><div><span>Угнано машин</span><b>${st.cars}</b></div><div><span>Сдано на экспорт</span><b>${st.exported}</b></div><div><span>Задержан / погиб</span><b>${st.busted} / ${st.wasted}</b></div><div><span>Розыск</span><b>${stars ? '★'.repeat(stars) : 'нет'}</b></div>`;
+    this.el('p-stats').innerHTML = `<div><span>Пройдено</span><b>${pct} %</b></div><div><span>Наличные</span><b>${fmt$(S.money)}</b></div><div><span>Сюжет</span><b>${m} из ${MISSIONS.length}</b></div><div><span>Налётов</span><b>${st.robs}</b></div><div><span>Добыча</span><b>${fmt$(st.loot)}</b></div><div><span>Угнано машин</span><b>${st.cars}</b></div><div><span>Сдано на экспорт</span><b>${st.exported}</b></div><div><span>Задержан / погиб</span><b>${st.busted} / ${st.wasted}</b></div><div><span>Розыск</span><b>${stars ? '★'.repeat(stars) : 'нет'}</b></div>`;
     this.el('legend').innerHTML = legend.map(([c, l, n]) => `<span><i style="background:${c}">${l}</i>${n}</span>`).join('');
     this.show('pause');
+  }
+  // итоги (этап 10.3): P — «100 %» по разделам, list — награды, nums — цифры [подпись, значение], got — сколько наград открыто
+  stats(P, list, nums, got) {
+    const val = (v, a) => a.unit === '$' ? fmt$(v) : a.unit === 'км' ? String(v).replace('.', ',') : Math.floor(v);
+    this.el('sx-pct').textContent = `${P.total} %`;
+    this.el('sx-rows').innerHTML = P.rows.map(r => `<div class="sx-row${r.k >= 1 ? ' full' : ''}"><span>${r.name}</span><i><b style="width:${Math.round(r.k * 100)}%"></b></i><em>${r.have} из ${r.need}</em></div>`).join('');
+    this.el('sx-nums').innerHTML = nums.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+    this.el('sx-achn').textContent = `${got} из ${list.length}`;
+    this.el('sx-ach').innerHTML = list.map(({ a, have, done }) => `<div class="sx-a${done ? ' done' : ''}"><i>${CUP}</i><div><b>${a.name}</b><span>${a.desc}</span><em>${done ? 'получена' : `${val(have, a)} из ${val(a.need, a)}${a.unit && a.unit !== '$' ? ' ' + a.unit : ''}`}</em></div></div>`).join('');
+    this.el('sx-ach').scrollTop = 0; this.show('stats');
   }
   settings(S, quality) {
     const q = [['auto', 'Авто'], ['high', 'Высокая'], ['mid', 'Средняя'], ['low', 'Низкая'], ['min', 'Минимум']];

@@ -80,7 +80,7 @@ export class Gangs {
     for (const a of gang.members) if (a.st !== 'down' && Math.hypot(a.p.x - h.x, a.p.z - h.z) < GANG.callR) a.hostile = true;
   }
   downed(gang, a, cause) {
-    const g = this.g; this.stats.down++; g.S.stats.kills++;
+    const g = this.g; this.stats.down++; g.S.stats.kills++; g.S.stats.gangs = (g.S.stats.gangs || 0) + 1;
     g.police.crime('kill', a.p.x, a.p.z);
     if (a.cash > 0) g.pickups.add('cash', a.p.x, a.p.z, { val: a.cash, life: 50 });
     if (a.gun === 'pistol' && this.R() < 0.5) g.pickups.add('pistol', a.p.x + 0.4, a.p.z, { val: 8, life: 45 });

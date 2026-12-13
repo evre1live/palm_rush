@@ -9,21 +9,23 @@ import { CARS, PAINTS } from './vehicles.js';
 import { randomLook } from './people.js';
 import { HALL_SUM } from './halls.js';
 import { HERO_BAG } from './player.js';
-import { LIST } from './side.js';
+import { LIST, BIZ, BIZ_UP } from './side.js';
 
 export const BAG_T = 75; // сколько секунд после налёта в зале герой носит сумку с добычей (в машине — сразу без неё)
 export const HALL_CLOSE = 16; // на сколько метров отойти от зала, чтобы дом встал на место
 export const ROB = { T: [7, 11, 16], sum: [[180, 420], [700, 1300], [3200, 5400]], stars: [2, 3, 4], cool: 300 };
 export const PRICE = { spray: 120, repair: 80, hq: 15000, heal: 0 };
-const COL = { home: 0x62f0b4, rob: 0xff4f9a, gun: 0xff8a3c, spray: 0xb48cff, repair: 0x5fd0ff, garage: 0xffd84a, export: 0x62f0e0, job: 0xffe14a, race: 0xf4f0ff };
+const COL = { home: 0x62f0b4, rob: 0xff4f9a, gun: 0xff8a3c, spray: 0xb48cff, repair: 0x5fd0ff, garage: 0xffd84a, export: 0x62f0e0, job: 0xffe14a, race: 0xf4f0ff, biz: 0x9cff57 };
 // что написать в подсказке и на карте
-export const KIND_NAME = { home: 'Убежище', rob: 'Налёт', gun: 'Оружие', spray: 'Покраска', repair: 'Ремонт', garage: 'Гараж', export: 'Экспорт машин', job: 'Задание', police: 'Полиция', hospital: 'Клиника', race: 'Уличная гонка', ramp: 'Трамплин' };
+export const KIND_NAME = { home: 'Убежище', rob: 'Налёт', gun: 'Оружие', spray: 'Покраска', repair: 'Ремонт', garage: 'Гараж', export: 'Экспорт машин', job: 'Задание', police: 'Полиция', hospital: 'Клиника', race: 'Уличная гонка', ramp: 'Трамплин' , biz: 'Заведение'};
 const fmt = n => '$' + Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
 export class Places {
   constructor(game) {
     this.g = game; this.rob = null; this.near = null; this.t = 0; this.exportList = [];
     if (PORT_SPOTS.export && !placeById('export')) PLACES.push({ id: 'export', kind: 'export', name: 'Склад «Карго»: экспорт машин', x: PORT_SPOTS.export.x, z: PORT_SPOTS.export.z + 3, nx: 0, nz: 1 });
+    // свои заведения (этап 10.3): круг сбоку от входа — с другой стороны, чем жёлтый круг дела (у кафе вход остаётся налёту)
+    for (const B of BIZ) { const a = placeById(B.at); if (!a || placeById('biz_' + B.id)) continue; PLACES.push({ id: 'biz_' + B.id, kind: 'biz', name: B.name, x: a.x - a.nz * 4.4, z: a.z + a.nx * 4.4, nx: a.nx, nz: a.nz, biz: B }); }
     // круги на земле
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d');
     const gr = c.createRadialGradient(64, 64, 30, 64, 64, 62); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.16)'); gr.addColorStop(0.8, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.9, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -33,7 +35,7 @@ export class Places {
     // покраска и сервис принимают машины: их круг — на дороге у бордюра, напротив ворот
     for (const p of PLACES) if ((p.kind === 'spray' || p.kind === 'repair') && !p.moved) { p.moved = true; for (let k = 0; k < 16 && surface(p.x, p.z) !== 'road'; k++) { p.x += p.nx * 0.6; p.z += p.nz * 0.6; } p.x += p.nx * 1.7; p.z += p.nz * 1.7; }
     for (const p of PLACES) { p.ring = null; if (COL[p.kind]) this.mark(p); }
-    this.rollExport();
+    this.rollExport(); this.syncBiz();
   }
   mark(p) {
     const m = new THREE.Mesh(this.geo, addKeepA(new THREE.MeshBasicMaterial({ map: this.tex, color: COL[p.kind] || 0xffffff, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })));
@@ -60,7 +62,7 @@ export class Places {
       case 'home': return hero.foot ? `${key} — отдохнуть в «Солане»: сохранить игру и подлечиться` : 'Отель «Солана»: выйдите из машины';
       case 'garage': if (!S.hq) return hero.foot ? `${key} — купить гараж «Палм Раш» за ${fmt(PRICE.hq)}` : `${key} — купить гараж за ${fmt(PRICE.hq)}`;
         return hero.foot ? `${key} — отдохнуть в гараже: сохранить игру и подлечиться` : `${key} — починить и перекрасить (бесплатно)`;
-      case 'rob': if (!hero.foot) return `${p.name}: выйдите из машины`; if (this.cooling(p)) return `${p.name}: касса пуста, загляните позже`; if (!hero.armed) return `${p.name}: для налёта нужен ствол`; return `${key} — налёт: ${p.name}`;
+      case 'rob': if (this.ownAt(p.id)) return null; if (!hero.foot) return `${p.name}: выйдите из машины`; if (this.cooling(p)) return `${p.name}: касса пуста, загляните позже`; if (!hero.armed) return `${p.name}: для налёта нужен ствол`; return `${key} — налёт: ${p.name}`;
       case 'gun': return hero.foot ? (g.police.stars > 1 ? 'Оружейная закрыта: вас ищет полиция' : `${key} — оружейная «Калибр»`) : 'Оружейная «Калибр»: выйдите из машины';
       case 'spray': return hero.foot ? `${p.name}: приезжайте на машине` : `${key} — перекрасить и починить за ${fmt(PRICE.spray)}${g.police.stars ? ' — розыск снимут' : ''}`;
       case 'repair': return hero.foot ? `${p.name}: приезжайте на машине` : `${key} — починить машину за ${fmt(PRICE.repair)}`;
@@ -68,6 +70,7 @@ export class Places {
         return hero.foot ? `Экспорт машин. Сегодня берут: ${this.exportList.map(k => CARS[k].name).join(', ')}. Угон по списку: ${n} из ${LIST.kinds.length}` : `${key} — сдать машину на экспорт: ${fmt(this.exportPrice(hero.car))}${onList ? ` (в списке «Карго» +${fmt(LIST.each)})` : ''}`; }
       case 'job': return g.missions.promptAt(p);
       case 'race': return g.missions.racePrompt(p);
+      case 'biz': return this.bizPrompt(p, hero, key);
     }
     return null;
   }
@@ -88,8 +91,47 @@ export class Places {
       case 'export': if (hero.foot) return false; this.sell(hero.car); return true;
       case 'job': return g.missions.useAt(p);
       case 'race': return g.missions.raceUse(p);
+      case 'biz': return this.bizUse(p, hero);
     }
     return false;
+  }
+  // ---- свои заведения (этап 10.3) ----
+  // своё ли заведение у этого места (кафе: свою кассу не грабят — круг налёта прячется)
+  ownAt(id) { const B = BIZ.find(b => b.at === id); return !!B && !!this.g.S.biz[B.id]; }
+  syncBiz() { for (const p of PLACES) if (p.kind === 'rob' && p.ring) p.ring.visible = !this.ownAt(p.id); }
+  bizPrompt(p, hero, key) {
+    const g = this.g, S = g.S, B = p.biz, o = S.biz[B.id];
+    if (!o) {
+      if (B.after && S.mission < B.after) return `${B.name}: Лола продаст долю в клубе после дела «Война за клуб»`;
+      return hero.foot ? `${key} — купить ${B.low} за ${fmt(B.price)}: выручка ${fmt(B.day)} в сутки` : `${B.name} продаётся: выйдите из машины`;
+    }
+    if (!hero.foot) return `${B.name} — ваше: выйдите из машины`;
+    const cash = Math.floor(o.cash || 0);
+    if (cash >= 10) return `${key} — забрать выручку: ${fmt(cash)}`;
+    if (!o.done && !g.missions.cur) return `${key} — дело заведения «${B.job.title}»: ${fmt(B.job.reward)}, и выручка в полтора раза больше`;
+    return `${B.name} — ваше: касса пуста, загляните позже`;
+  }
+  bizUse(p, hero) {
+    const g = this.g, S = g.S, B = p.biz; let o = S.biz[B.id];
+    if (!hero.foot) { g.sound.play('deny'); return true; }
+    if (!o) {
+      if (B.after && S.mission < B.after) { g.sound.play('deny'); return true; }
+      if (S.money < B.price) { g.ui.toast(`${B.name} стоит ${fmt(B.price)} — пока не хватает`, 2.6, 'bad'); g.sound.play('deny'); return true; }
+      g.pay(-B.price); o = S.biz[B.id] = { cash: 0, done: 0 }; g.sound.play('buy'); this.syncBiz();
+      g.ui.toast(`${B.name} — ваше! Выручка копится в кассе: ${fmt(B.day)} в сутки`, 3.6, 'good'); g.save(); return true;
+    }
+    const cash = Math.floor(o.cash || 0);
+    if (cash >= 10) { o.cash -= cash; g.pay(cash); g.sound.play('cash'); g.ui.toast(`${B.name}: выручка +${fmt(cash)}`, 2.6, 'good'); g.save(); return true; }
+    if (!o.done && !g.missions.cur) {
+      if (g.police.stars > 0) { g.ui.toast('Сначала оторвитесь от полиции', 2.2, 'bad'); g.sound.play('deny'); return true; }
+      g.missions.startSide({ id: 'biz_' + B.id, side: 'biz', biz: B.id, title: B.job.title, reward: B.job.reward, steps: B.job.steps }); return true;
+    }
+    g.sound.play('deny'); return true;
+  }
+  // выручка копится: minutes — сколько игровых минут прошло (минута игры — секунда; отдых в отеле — шесть часов сразу)
+  bizTick(minutes) {
+    const S = this.g.S;
+    for (const B of BIZ) { const o = S.biz[B.id]; if (!o) continue; const k = o.done ? BIZ_UP : 1; o.cash = Math.min(B.day * k, (o.cash || 0) + B.day * k * minutes / 1440); }
   }
   // покраска и ремонт: paint — ещё и новый цвет, и снять розыск (если полиция не видит)
   spray(car, price, paint) {
@@ -143,6 +185,7 @@ export class Places {
     const sum = Math.round(r.got / 10) * 10;
     if (r.clerk) { const c = r.clerk; c.act = null; setTimeout(() => g.people.remove(c), 1200); }
     g.S.robbed[r.p.id] = g.S.playT;
+    if (sum > 0) (g.S.robOk || (g.S.robOk = {}))[r.p.id] = 1;
     if (sum > 0) { g.pay(sum); g.S.stats.robs++; g.S.stats.loot += sum; g.sound.play('cash'); g.ui.toast(r.hall ? (done ? `Взяли всё: +${fmt(sum)}. Гоним!` : `Унесли ${fmt(sum)}`) : done ? `Касса пуста: +${fmt(sum)}. Уходим!` : `Успели взять ${fmt(sum)}`, 3, 'good'); }
     g.ui.progress(null); g.missions.event('rob', { p: r.p, sum, done });
     if (r.hall) { if (sum > 0) this.bagT = BAG_T; else g.hero.p.look.bag = HERO_BAG; }

@@ -10,14 +10,16 @@ const fresh = () => ({
   hero: false,           // своё розовое купе (после задания «Розовая молния»)
   garage: { paint: 'stock', rim: 'stock', up: { engine: 0, brakes: 0, tires: 0, susp: 0 } }, // своё купе в гараже (этап 4)
   robbed: {},            // место → время игры, когда его обчистили
+  robOk: {},             // где налёт удался хоть раз (этап 10.3: для «100 %»)
   jumps: {},             // сделанные трюковые прыжки
   flam: {},              // найденные фламинго
   seen: {},              // показанные сценки-комиксы (этап 10)
   races: {},             // гонки: трасса → лучшее время, с (этап 10)
-  jobs: { taxi: 0, amb: 0 }, // подработки: сколько пассажиров и больных довезено (этап 10)
+  jobs: { taxi: 0, amb: 0, taxiBest: 0, ambBest: 0 }, // подработки: сколько пассажиров и больных довезено и лучшая смена (этап 10)
   list: {},              // угон по списку: какие машины уже сданы на склад «Карго» (этап 10)
-  biz: {},               // свои заведения: куплено, касса (этап 10)
-  ach: {},               // достижения: id → когда открыто (этап 10)
+  biz: {},               // свои заведения: id → { cash — сколько в кассе, done — сделано своё дело } (этап 10.3)
+  ach: {},               // достижения: id → когда открыто (этап 10.3)
+  full: 0,               // премия за «100 %» выдана (этап 10.3)
   time: 17.6 * 60,       // время суток игры, минуты (начинаем перед закатом)
   playT: 0,              // сколько секунд сыграно (для остывания касс)
   stats: { kills: 0, cops: 0, cars: 0, robs: 0, loot: 0, busted: 0, wasted: 0, best: 0, dist: 0, exported: 0, helis: 0, races: 0, stunts: 0, gangs: 0, earned: 0 },
@@ -34,7 +36,9 @@ export function load() {
     // прежние сохранения: новые поля — со значениями по умолчанию (до этапа 10 строка ниже стояла в комментарии и не работала)
     S.stats = { ...f.stats, ...(d.stats || {}) }; S.ammo = { ...f.ammo, ...(d.ammo || {}) }; S.guns = { fist: 1, ...(d.guns || {}) };
     S.jobs = { ...f.jobs, ...(d.jobs || {}) }; S.garage = { ...f.garage, ...(d.garage || {}), up: { ...f.garage.up, ...((d.garage && d.garage.up) || {}) } };
-    for (const k of ['robbed', 'jumps', 'flam', 'seen', 'races', 'list', 'biz', 'ach']) S[k] = { ...(d[k] || {}) };
+    for (const k of ['robbed', 'robOk', 'jumps', 'flam', 'seen', 'races', 'list', 'biz', 'ach']) S[k] = { ...(d[k] || {}) };
+    if (!d.robOk) for (const id in S.robbed) S.robOk[id] = 1; // до этапа 10.3 удачи не отмечались: засчитываем всё, где был налёт
+    for (const id in S.biz) S.biz[id] = { cash: 0, done: 0, ...S.biz[id] };
     if (!d.story) { S.story = 8; if (d.mission >= 7) S.mission = 8; } // сохранение до этапа 8: пройденный сюжет из семи дел остаётся пройденным
     if (S.story === 8) { S.mission = OLD8[Math.max(0, Math.min(8, S.mission | 0))]; S.story = MISSIONS.length; } // до этапа 10: пройденные дела остаются пройденными в новом сюжете
     S.mission = Math.max(0, Math.min(MISSIONS.length, S.mission | 0));

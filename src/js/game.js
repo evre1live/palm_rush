@@ -34,6 +34,8 @@ import { PORT_SPOTS } from './lands.js';
 import { SPOTS, RICH, COMMON, spotNear } from './parking.js';
 import { BLIP } from './minimap.js';
 import { RAMP_NAMES, RAMP_N, RAMP_SPOTS } from './ramps.js';
+import { Achievements, counters, percent } from './ach.js';
+import { FULL_PRIZE } from './side.js';
 import { fmt$ } from './ui.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -89,7 +91,7 @@ export class Game {
       stars: (n, up) => this.onStars(n, up), cleared: () => { this.sound.play('clear'); this.ui.toast('Вы оторвались от погони', 2.6, 'good'); this.missions.event('cleared'); },
       copFire: (ag, gun) => this.copFire(ag, gun), copHit: (ag, dmg) => { this.hurtHero(dmg, ag.p.x, ag.p.z); this.sound.play('punch', 0.9); }, busted: () => this.busted(),
       shout: (x, z, car) => { const k = this.vol(x, z, 50); if (k > 0.05) this.sound.play(car ? 'cop_car' : 'cop_foot', 0.55 + 0.45 * k, this.pan(x, z)); } } }); // «Стоять! Полиция!», рупор (этап 5)
-    this.places = new Places(this); this.missions = new Missions(this);
+    this.places = new Places(this); this.missions = new Missions(this); this.ach = new Achievements(this.S); this.achQ = []; // достижения (этап 10.3)
     this.halls = new Halls(this); this.police.hooks.route = (p, hero) => this.halls.route(p, hero); // залы ювелирного, банка и казино (этап 7)
     this.weather = new Weather(); this.weather.on = S.set.rain !== false; this.rainFx = makeRain(); scene.add(this.rainFx); this.atmos = new Atmos();
     this.boats = new Boats(scene, this.water); this.boatWays();
@@ -151,7 +153,7 @@ export class Game {
   applyGarage(c) { const G = this.S.garage; if (!G || c.garageOk) return; c.garageOk = true; const P = PAINTS.find(q => q.id === G.paint), R = RIMS.find(q => q.id === G.rim); c.paint = P ? P.col : null; c.setLook(P ? P.col : null, R ? R.col : null); c.up = { engine: 0, brakes: 0, tires: 0, susp: 0, ...G.up }; c.recalc(); }
   save() { const S = this.S, h = this.hero; S.health = Math.round(h.health); S.armor = Math.round(h.armor); S.cur = h.weapon; this.saveFn(); }
   pay(n) {
-    if (!n) return; const S = this.S; S.money = Math.max(0, S.money + n); this.ui.setMoney(S.money);
+    if (!n) return; const S = this.S; S.money = Math.max(0, S.money + n); this.ui.setMoney(S.money); if (n > 0) S.stats.earned = (S.stats.earned || 0) + n;
     const h = this.hero; this.engine.project(h.x, 2.2, h.z, _pr); this.ui.pop((n > 0 ? '+' : '−') + fmt$(Math.abs(n)), _pr.x, _pr.y, n > 0 ? 'good' : 'bad');
   }
   fade(sec) { this.ui.fade(true); this.fadeT = sec; }
@@ -310,6 +312,7 @@ export class Game {
     this.police.clear(true); if (this.places.rob) this.places.endRob(false); this.halls.close(); this.places.bagT = 0; this.hero.p.look.bag = HERO_BAG;
     this.blocks.clear(); this.heli.off(); this.heli.cool = 0; this.citizens.reset(); this.shopAlarm = null; for (const G of this.gangs.list) { G.hostile = false; for (const a of G.members) { a.hostile = false; if (a.st === 'down') this.foes.revive(a); } }
     this.missions.reset(); // дело и всё, что оно расставило (враги, машины-цели, люди), — убрать сразу
+    this.places.syncBiz(); this.achQ.length = 0; // своё кафе не грабят: круг налёта прячется; очередь наград — с чистого листа (этап 10.3)
     for (const it of [...this.pickups.list]) if (!it.respawn && it.kind !== 'flam') this.pickups.remove(it);
     for (const it of this.pickups.list) if (it.kind === 'flam' && this.S.flam[it.id]) this.pickups.remove(it);
     this.myCar = null; this.mug = null; this.deadT = 0; this.route = null; this.stopT = 0; this.slowT = 0; this.shopGlass = {};
@@ -458,6 +461,25 @@ export class Game {
     const car = this.vehicles.adopt(c, this.traffic); car.hurt(1e5); this.missions.event('wrecked', { from: c, car }); return car;
   }
   // трюк засчитан: в первый раз — премия; все десять — большая премия; лучшая длина прыжка — в сохранении
+  // итоги (этап 10.3): счётчики, «100 %» по разделам
+  progress() {
+    const c = counters(this.S, { flams: this.flams, robIds: PLACES.filter(p => p.kind === 'rob').map(p => p.id) }), P = percent(c); c.pct = P.total;
+    return { c, P };
+  }
+  // цифры для экрана итогов: [подпись, значение]
+  statsNums() {
+    const S = this.S, st = S.stats, h = Math.floor(S.playT / 3600), m = Math.floor(S.playT / 60) % 60, km = ((st.dist || 0) / 1000).toFixed(1).replace('.', ',');
+    return [['В игре', `${h} ч ${m} мин`], ['Заработано', fmt$(st.earned || 0)], ['Добыча налётов', fmt$(st.loot)], ['Налётов', st.robs], ['Угнано машин', st.cars], ['Сдано на экспорт', st.exported],
+      ['Убито', st.kills], ['Полицейских', st.cops], ['Громил из банд', st.gangs || 0], ['Сбито вертолётов', st.helis || 0], ['Лучший розыск', st.best ? '★'.repeat(st.best) : 'нет'], ['Задержан / погиб', `${st.busted} / ${st.wasted}`],
+      ['Проехано', `${km} км`], ['Гонок выиграно', st.races || 0], ['Трюков', st.stunts || 0], ['Такси / скорая', `${S.jobs.taxi || 0} / ${S.jobs.amb || 0}`]];
+  }
+  // раз в секунду: новые достижения — строкой с наградой; «100 %» — большая премия, один раз
+  checkAch() {
+    const { c, P } = this.progress(), S = this.S;
+    if (P.total >= 100 && !S.full) { S.full = Date.now(); this.pay(FULL_PRIZE); this.sound.play('mission'); this.ui.toast(`Неон-Бэй — ваш: 100 %! Премия +${fmt$(FULL_PRIZE)}`, 5, 'ach'); }
+    if (this.ach.check(c)) { this.achQ.push(...this.ach.events); this.ach.events.length = 0; this.save(); }
+    if (this.achQ.length) { const a = this.achQ.shift(); this.ui.toast(`Новая награда — «${a.name}»`, 4, 'ach'); this.sound.play('mission'); } // по одной в секунду: разом открытые не вытесняют друг друга
+  }
   stunt(id, dist) {
     const S = this.S, first = !S.jumps[id], name = RAMP_NAMES[id] || 'трамплин', m = Math.round(dist);
     const old = S.jumps[id] || 0; S.jumps[id] = Math.max(old, m, 1); S.stats.stunts = (S.stats.stunts || 0) + 1;
@@ -648,7 +670,7 @@ export class Game {
   rest(p) {
     if (this.police.stars > 0) { this.ui.toast('Сначала оторвитесь от полиции', 2.2, 'bad'); this.sound.play('deny'); return; }
     if (this.missions.cur) { this.ui.toast('Сначала закончите дело', 2.2, 'bad'); this.sound.play('deny'); return; }
-    const h = this.hero; h.health = 100; this.S.time = (this.S.time + 360) % 1440; this.ui.setHealth(100, h.armor); this.fade(0.9); this.save(); this.sound.play('accept');
+    const h = this.hero; h.health = 100; this.S.time = (this.S.time + 360) % 1440; this.places.bizTick(360); this.ui.setHealth(100, h.armor); this.fade(0.9); this.save(); this.sound.play('accept');
     this.ui.toast(`${p.kind === 'home' ? 'Отель «Солана»' : 'Гараж'}: вы отдохнули, игра сохранена`, 3, 'good');
   }
   // ---------- конец: погиб или задержан ----------
@@ -665,7 +687,7 @@ export class Game {
   respawn() {
     const S = this.S, h = this.hero, bust = this.deadKind === 'busted', p = placeById(bust ? 'police' : 'hospital') || placeById('home');
     const fee = Math.min(bust ? 1500 : 800, Math.round(S.money * 0.1 / 10) * 10);
-    this.police.clear(true); S.time = (S.time + 240) % 1440;
+    this.police.clear(true); S.time = (S.time + 240) % 1440; this.places.bizTick(240);
     if (bust) { S.guns = { fist: 1 }; for (const k in S.ammo) S.ammo[k] = 0; h.weapon = 'fist'; h.armor = 0; }
     h.mode = 'foot'; h.boat = null; h.stopSwim(); h.health = 100; h.p.fall = 0; h.p.sink = 0; h.p.act = null; h.p.gun = 0; this.board.clear();
     h.place(p.x + p.nx * 1.4 + p.nz * 2, p.z + p.nz * 1.4 - p.nx * 2, Math.atan2(p.nx, p.nz));
@@ -689,6 +711,9 @@ export class Game {
   step(dt) {
     const S = this.S, h = this.hero, T = this.traffic, V = this.vehicles, ui = this.ui, snd = this.sound;
     this.time += dt; S.playT += dt; S.time = (S.time + dt) % 1440; this.night = this.forceNight != null ? this.forceNight : nightOf(S.time);
+    this.places.bizTick(dt); // выручка своих заведений (этап 10.3): минута игры — секунда
+    if (h.mode === 'car') S.stats.dist = (S.stats.dist || 0) + Math.abs(h.speed || 0) * dt;
+    if ((this.achT = (this.achT || 0) - dt) <= 0) { this.achT = 1; this.checkAch(); }
     this.atmos.update(dt, this.time, 430, this.weather.rain, true);
     { const x = phaseOf(S.time), fc = this.forceNight != null; this.atmos.mist = fc ? 0 : mistAt(x, 430) * (1 - Math.min(1, this.weather.rain * 2.5)); this.atmos.rays = fc ? 0 : raysAt(x, 430) * (1 - Math.min(1, this.weather.rain * 2)); }
     this.signals.update(dt); this.weather.update(dt); this.people.rain = this.weather.rain; this.boats.update(dt); this.buoys.update(dt);
@@ -929,7 +954,7 @@ export class Game {
   }
   blips() {
     const L = this._bl || (this._bl = []); L.length = 0; const h = this.hero, S = this.S, P = this.police;
-    for (const p of PLACES) { const k = p.kind; if (!BLIP[k] || !KIND_NAME[k]) continue; if (k === 'rob' && this.places.cooling(p)) continue; if (k === 'race' && this.missions.cur) continue; L.push({ x: p.x, z: p.z, kind: k, r: k === 'job' ? 8 : 6.2, edge: k === 'job' || k === 'home' || (k === 'garage' && S.hq) }); }
+    for (const p of PLACES) { const k = p.kind; if (!BLIP[k] || !KIND_NAME[k]) continue; if (k === 'rob' && (this.places.cooling(p) || this.places.ownAt(p.id))) continue; if (k === 'race' && this.missions.cur) continue; L.push({ x: p.x, z: p.z, kind: k, r: k === 'job' ? 8 : 6.2, edge: k === 'job' || k === 'home' || (k === 'garage' && S.hq) }); }
     const t = this.target; if (t && !t.job) L.push({ x: t.x, z: t.z, kind: 'target', r: 7.5, edge: true, letter: '' });
     if (P.stars) { const fl = Math.sin(this.time * 10) > 0; for (const c of this.traffic.cars) if (c.cop && c.hot) L.push({ x: c.x, z: c.z, col: fl ? '#ff4f6a' : '#5f9fff', r: 4.6, sq: true, edge: true, letter: '' }); for (const c of this.fleet.cops) if (!c.dead) L.push({ x: c.x, z: c.z, col: fl ? '#5f9fff' : '#ff4f6a', r: 5, sq: true, edge: true, letter: '' }); for (const a of P.cops) if (a.st !== 'down') L.push({ x: a.p.x, z: a.p.z, col: '#6f9fff', r: 3.2, letter: '' }); }
     if (h.mode !== 'car' && this.myCar && !this.myCar.gone && !this.myCar.dead) L.push({ x: this.myCar.x, z: this.myCar.z, kind: 'car', r: 4.2, letter: '' });
@@ -939,7 +964,7 @@ export class Game {
     if (!S.jumps.port) L.push({ x: PORT.x1 - 8, z: this.portRampZ(), kind: 'ramp', r: 5.6, full: true });
     return L;
   }
-  legend() { return ['home', 'job', 'rob', 'gun', 'spray', 'repair', 'garage', 'export', 'hospital', 'police', 'race', 'ramp'].map(k => [BLIP[k], ({ home: 'О', job: '!', rob: '$', gun: 'К', spray: 'П', repair: 'Р', garage: 'Г', export: 'Э', hospital: '+', police: 'У', race: 'С', ramp: 'Т' })[k], KIND_NAME[k]]); }
+  legend() { return ['home', 'job', 'rob', 'gun', 'spray', 'repair', 'garage', 'export', 'hospital', 'police', 'race', 'ramp', 'biz'].map(k => [BLIP[k], ({ home: 'О', job: '!', rob: '$', gun: 'К', spray: 'П', repair: 'Р', garage: 'Г', export: 'Э', hospital: '+', police: 'У', race: 'С', ramp: 'Т', biz: 'З' })[k], KIND_NAME[k]]); }
   portRampZ() { const r = this.missions.pos('ramp'); return r ? r.z : PORT.z1 - 10; }
 }
 void Car; void WORDER; void BEACH; void blocks;

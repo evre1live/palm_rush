@@ -39,3 +39,40 @@ export const LIST = { kinds: ['sedan', 'hatch', 'van', 'conv', 'coupe', 'sport',
 
 // 1 пассажир, 2 пассажира, 5 пассажиров
 export function plu(n, w) { const a = Math.abs(n) % 100, b = a % 10; return n + ' ' + (a > 10 && a < 20 ? w[2] : b === 1 ? w[0] : b > 1 && b < 5 ? w[1] : w[2]); }
+
+// ---------- заведения (этап 10.3) ----------
+// Своё заведение: купить у круга рядом со входом (за деньги), выручка копится в кассе — по day долларов за игровые сутки
+// (сутки — 24 минуты), касса вмещает выручку одних суток. Забрать — у того же круга пешком. У каждого заведения своё дело:
+// сделано — премия reward и выручка в полтора раза больше. Клуб продают только после дела «Война за клуб» (after — номер дела).
+export const BIZ_UP = 1.5;
+const COBRA = { top: 0x8fdc3a, bottom: 0x2a2a30 };
+export const SOUTH_BAY = { x: 180, z: 120, name: 'Груз в южной бухте' }, MARINA_DROP = { x: 205, z: -175, name: 'Причал яхт-клуба' };
+export const BIZ = [
+  { id: 'cafe', at: 'cafe', name: 'Кафе «Бриз»', low: 'кафе «Бриз»', price: 8000, day: 400, job: { title: 'Дань', reward: 1500, steps: [
+    { type: 'foes', at: 'cafe', n: 4, ring: [14, 22], who: '«Кобры»', look: COBRA, guns: ['bat', 'pistol', 'bat', 'pistol'], text: '«Кобры» пришли за данью к кафе «Бриз»: прогоните их' },
+    { type: 'evade', text: 'Оторвитесь от полиции' }] } },
+  { id: 'radio', at: 'radio', name: 'Радио «Волна FM»', low: 'радио «Волна FM»', price: 12000, day: 600, job: { title: 'Прямой эфир', reward: 2000, steps: [
+    { type: 'steal', at: 'hall', kind: 'van', paint: 0xf4f0ff, wanted: 2, text: 'Угоните фургон телевидения у мэрии' },
+    { type: 'bring', at: 'radio', limit: 150, text: 'Пригоните фургон к радио «Волна FM», пока идёт эфир' }] } },
+  { id: 'dealer3', at: 'dealer3', name: 'Автосалон «Оушен»', low: 'автосалон «Оушен»', price: 20000, day: 900, job: { title: 'Витрина', reward: 3000, steps: [
+    { type: 'steal', at: 'yacht', kind: 'sport', paint: 0xffd84a, wanted: 2, text: 'Угоните золотой «Сансет GT» у яхт-клуба' },
+    { type: 'bring', at: 'dealer3', text: 'Поставьте его у витрины автосалона «Оушен»' }] } },
+  { id: 'yacht', at: 'yacht', name: 'Яхт-клуб', low: 'яхт-клуб', price: 25000, day: 1100, job: { title: 'Ночной груз', reward: 4000, steps: [
+    { type: 'boat', text: 'Садитесь в катер у марины' },
+    { type: 'take', at: SOUTH_BAY, kind: 'case', wanted: 2, say: 'Береговая охрана заметила катер!', text: 'Выловите груз в южной бухте, за мостом Орхидей' },
+    { type: 'goto', at: MARINA_DROP, boat: true, r: 14, text: 'Доставьте груз морем к причалу яхт-клуба' },
+    { type: 'evade', text: 'Оторвитесь от полиции' }] } },
+  { id: 'club', at: 'club', name: 'Клуб «Фламинго»', low: 'долю в клубе «Фламинго»', price: 40000, day: 1500, after: 14, job: { title: 'Звезда вечера', reward: 5000, steps: [
+    { type: 'rescue', at: 'home', who: 'Звезда', look: { cast: 'lady', legs: 'dress', hairLong: true, top: 0xff5fb4, bottom: 0xff5fb4, glasses: true }, hi: 'Звезда вечера: «Машину мне! Я опаздываю на свой концерт!»', board: 'Звезда в машине. В клуб — с ветерком!', warn: 'Звезда пешком не ходит — подъезжайте на машине', text: 'Заберите звезду вечера у отеля «Солана»' },
+    { type: 'goto', at: 'club', car: true, r: 12, text: 'Отвезите звезду в клуб «Фламинго»' }] } },
+];
+export const bizOf = (id) => BIZ.find(b => b.id === id) || null;
+
+// ---------- итоги: из чего складываются «100 %» (вес — сколько процентов даёт раздел целиком) ----------
+export const PCT = [
+  { id: 'story', name: 'Сюжет', w: 40 }, { id: 'races', name: 'Уличные гонки', w: 6 }, { id: 'stunts', name: 'Трюки', w: 8 },
+  { id: 'flam', name: 'Фламинго', w: 8 }, { id: 'taxi', name: 'Такси: пассажиры', w: 4, need: 30 }, { id: 'amb', name: 'Скорая: больные', w: 4, need: 20 },
+  { id: 'list', name: 'Угон по списку', w: 6 }, { id: 'robs', name: 'Налёты: все точки', w: 6 }, { id: 'biz', name: 'Заведения и их дела', w: 15 },
+  { id: 'hq', name: 'Гараж «Палм Раш»', w: 3 },
+];
+export const FULL_PRIZE = 25000; // за «100 %» — один раз
