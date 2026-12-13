@@ -129,7 +129,7 @@ export class Citizens {
       A.t += dt; const c = A.c;
       if (c.gone || A.t > CIT.maxT || A.w.st !== 'down') this.endAmb(false); // угнали скорую, не доехала, человека уже нет
       else if (A.st === 'drive') {
-        if (g.traffic.goalLeft(c) < 9 && c.v < 0.5) {
+        if ((g.traffic.goalLeft(c) < 9 || Math.hypot(c.x - A.x, c.z - A.z) < 14) && c.v < 0.5) { // встала рядом, но путь «по правилам» ещё идёт в объезд квартала — врачи дойдут пешком (этап 12)
           A.st = 'help'; c.flash = true; c.em = false; c.halt = true;
           const fx = Math.sin(c.a), fz = Math.cos(c.a);
           for (const s of [-1, 1]) { const x = c.x - fx * (c.len * 0.5 + 0.5) + fz * s * 0.5, z = c.z - fz * (c.len * 0.5 + 0.5) - fx * s * 0.5; const p = g.people.add({ x, z, a: c.a + Math.PI, y: groundY(x, z), look: randomLook(rng(700 + this.stats.amb * 3 + s), { legs: 'pants', top: 0xf4f6fa, bottom: 0xf4f6fa, hat: 'cap', hatCol: 0xf4f6fa, bag: null, glasses: false, sleeves: true }), seed: 7300 + s }); if (p) { p.static = false; A.medics.push({ p, st: 'go', side: s, t: 0 }); } }

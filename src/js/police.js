@@ -23,6 +23,11 @@ const COP_HP = 55;
 export const SWAT = { hp: 90, n: 4, after: 6, look: { top: 0x23262e, bottom: 0x1a1c22, hat: 'cap', hatCol: 0x14161a, glasses: true, bag: null, legs: 'pants', sleeves: true } };
 // укрытие и смена машины: во сколько раз хуже видят и во сколько быстрее тает розыск
 export const EVADE = { coverSee: 0.45, coverK: 2.2, descSee: 0.6, descK: 1.5, swapBonus: 4, search: 18 };
+// пешая погоня (этап 12): след героя — точки через step метров, не больше max; потеряв героя из виду, полицейские бегут по следу:
+// до места, где видели, и ещё hear секунд пути дальше (видели, куда свернул, слышали шаги); дальше — ищут вокруг.
+// Машина, которая не может подъехать к пешему герою (рынок, проходы между домами, пляж), высаживает полицейских издалека:
+// стоит не дальше far метров, медленнее slow м/с дольше wait секунд, не дальше near от ближней к герою точки дороги, а герой — дальше off от края дороги
+export const TRAIL = { step: 1.2, max: 160, hear: 3, look: 0.25, ahead: 12, far: 70, slow: 1.3, wait: 1.0, off: 8, near: 16 };
 
 export class Police {
   constructor({ traffic, people, peds, hooks }) {
@@ -30,6 +35,28 @@ export class Police {
     this.stars = 0; this.heat = 0; this.unseen = 0; this.seen = false; this.cops = []; this.time = 0; this.spawnT = 0; this.grab = 0; this.R = rng(1312);
     this.lastSeen = { x: 0, z: 0 }; this.base = traffic.cars.filter(c => c.cop).length; this.search = false; this.off = false; this.met = false; this.wait = 0;
     this.cover = 0; this.desc = 1; this.filmed = false; this.swatT = 0; this.swatOut = false; this.lostSaid = false; this.stats9 = { swat: 0, swaps: 0, smashed: 0 };
+    this.trail = []; this.seenT = -99; this.stats12 = { trail: 0, far: 0 };
+  }
+  // след героя пешком: точка через TRAIL.step метров; старые уходят, номера у полицейских сдвигаются
+  mark(hero) {
+    const T = this.trail, L = T[T.length - 1];
+    if (L && Math.hypot(hero.x - L.x, hero.z - L.z) < TRAIL.step) return;
+    T.push({ x: hero.x, z: hero.z, t: this.time });
+    if (T.length > TRAIL.max) { T.shift(); for (const ag of this.cops) if (ag.ti != null) ag.ti = Math.max(0, ag.ti - 1); }
+  }
+  // куда бежать полицейскому, который не видит героя: следующая видная ему точка следа (не дальше того, что известно); null — след кончился
+  trailTarget(ag) {
+    const T = this.trail, p = ag.p; if (T.length < 2) return null;
+    let kn = T.length - 1; while (kn > 0 && T[kn].t > this.seenT + TRAIL.hear) kn--;
+    const see = q => rayHit(p.x, p.z, q.x, q.z, true) >= 1;
+    if (ag.ti == null || ag.ti > kn) { // с какой точки начать: самая дальняя видная, а нет — ближайшая
+      let best = -1; for (let k = kn; k >= 0 && kn - k < 60; k--) if (see(T[k])) { best = k; break; }
+      if (best < 0) { let bd = 1e9; for (let k = 0; k <= kn; k++) { const dd = Math.hypot(T[k].x - p.x, T[k].z - p.z); if (dd < bd) { bd = dd; best = k; } } }
+      ag.ti = best; ag.tl = 0; this.stats12.trail++;
+    }
+    if ((ag.tl -= this.dt) <= 0) { ag.tl = TRAIL.look; for (let k = Math.min(kn, ag.ti + TRAIL.ahead); k > ag.ti; k--) if (see(T[k])) { ag.ti = k; break; } } // срезать: видна точка дальше по следу
+    const q = T[ag.ti]; if (Math.hypot(q.x - p.x, q.z - p.z) < 1.2) { if (ag.ti >= kn) { ag.tEnd = { x: q.x, z: q.z }; return null; } ag.ti++; } // след кончился — искать там, где он кончился
+    return T[ag.ti];
   }
   starsFor(h) { let s = 0; for (const t of WANTED.heat) if (h >= t) s++; return s; }
   // преступление в точке (x, z); force — свидетели не нужны (сработала сигнализация)
@@ -58,6 +85,7 @@ export class Police {
     for (const c of this.traffic.cars) if (c.cop) { this.traffic.setHot(c, false); c.halt = false; c.deployed = 0; }
     this.traffic.aimP = null;
     for (const a of [...this.cops]) this.dismiss(a);
+    this.trail.length = 0; this.seenT = -99;
     if (had && !quiet && this.hooks.cleared) this.hooks.cleared(had);
   }
   copNear(x, z, r) {
@@ -106,7 +134,8 @@ export class Police {
   }
   // hero: { x, z, foot, speed, car, armed, down }
   update(dt, hero) {
-    this.time += dt; const T = this.traffic, st = this.stars;
+    this.time += dt; this.dt = dt; const T = this.traffic, st = this.stars;
+    if (st > 0 && hero.foot && !hero.down) this.mark(hero); else if (!hero.foot && this.trail.length) this.trail.length = 0; // за рулём след не нужен
     // --- патрульные машины: гонятся, пока есть розыск
     if (st > 0 && !hero.down) {
       const ne = nearestEdge(hero.x, hero.z); T.aim = { e: ne.e, t: ne.t }; T.aimP = hero; T.ram = st >= 3 && !hero.foot;
@@ -125,7 +154,10 @@ export class Police {
       for (const c of cars) {
         if (!c.hot || c.out > 0 || (c.deployed || 0) > this.time) continue;
         const d = Math.hypot(c.x - hero.x, c.z - hero.z);
-        if (d < (c.swat ? 42 : 17) && c.v < 2.5 && (hero.foot || hero.speed < 2.5)) { // спецназ выскакивает и подальше: фургон не подъедет к пляжу или во двор
+        c.slowT = c.v < TRAIL.slow ? (c.slowT || 0) + dt : 0; // встала и не подъедет ближе: герой там, куда машине нельзя (этап 12)
+        const far = hero.foot && ne.d - (ne.e.hw || 4) > TRAIL.off && d < TRAIL.far && c.slowT > TRAIL.wait && Math.hypot(c.x - ne.px, c.z - ne.pz) < TRAIL.near;
+        if ((d < (c.swat ? 42 : 17) || far) && c.v < 2.5 && (hero.foot || hero.speed < 2.5)) { // спецназ выскакивает и подальше: фургон не подъедет к пляжу или во двор
+          if (far && d >= (c.swat ? 42 : 17)) this.stats12.far++;
           c.halt = true; c.deployed = this.time + 14; c.out = 0;
           const fx = Math.sin(c.a), fz = Math.cos(c.a);
           if (c.swat) { for (let i = 0; i < SWAT.n; i++) { const s = i % 2 ? 1 : -1, b = i < 2 ? -0.6 : -1.9, x = c.x + fz * s * (c.wid / 2 + 0.7) + fx * b, z = c.z - fx * s * (c.wid / 2 + 0.7) + fz * b; if (surface(x, z) === 'water') continue; const ag = this.addCop(x, z, c.a, { car: c, swat: true }); if (ag) c.out++; } if (c.out && this.hooks.swatOut) this.hooks.swatOut(c); }
@@ -144,7 +176,7 @@ export class Police {
       const p = ag.p; ag.t += dt; ag.cool -= dt;
       if (ag.st === 'down') { p.moving = false; p.fall = Math.min(1, p.fall + dt * 3); p.y = groundY(p.x, p.z); if (ag.t > 11) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5); if (ag.t > 13) { p.fall = 0; p.sink = 0; this.dismiss(ag); } continue; }
       const dx = hero.x - p.x, dz = hero.z - p.z, d = Math.hypot(dx, dz), los = d < 60 && rayHit(p.x, p.z, hero.x, hero.z, true) >= 1, gun = ag.swat ? 'smg' : gun0;
-      if (los && d < 48 * see) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; ag.sx = null; }
+      if (los && d < 48 * see) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; ag.sx = null; ag.ti = null; ag.tEnd = null; }
       near = Math.min(near, d);
       if (st === 0 || hero.down || d > (ag.post ? 600 : 85)) { this.dismiss(ag); continue; } // пост на дальнем конце длинного моста ждёт и за полкилометра
       // на посту (заслон, шипы): стоит, целится навстречу; подъехал вплотную или пешком рядом — в погоню
@@ -167,8 +199,11 @@ export class Police {
         if (p.act === 'aim' && (!armed || d > range + 3 || !los)) { p.act = null; p.gun = 0; p.wpn = null; }
         // погоня: прямо к герою (или туда, где его видели); дошёл до места и никого — ищет вокруг; упёрся — обходит вдоль стены
         let tx = los ? dx : this.lastSeen.x - p.x, tz = los ? dz : this.lastSeen.z - p.z;
-        if (!los) {
-          if (ag.sx === null && Math.hypot(tx, tz) < 3) { const a = this.R() * Math.PI * 2, r = 6 + this.R() * EVADE.search; ag.sx = this.lastSeen.x + Math.sin(a) * r; ag.sz = this.lastSeen.z + Math.cos(a) * r; }
+        const tr = !los && hero.foot ? this.trailTarget(ag) : null; // по следу: за угол, в проход между домами, через рынок (этап 12)
+        if (tr) { tx = tr.x - p.x; tz = tr.z - p.z; ag.sx = null; }
+        else if (!los) {
+          const b = ag.tEnd || this.lastSeen; tx = b.x - p.x; tz = b.z - p.z; // искать вокруг конца следа, а если следа не было — вокруг места, где видели
+          if (ag.sx === null && Math.hypot(tx, tz) < 3) { const a = this.R() * Math.PI * 2, r = 6 + this.R() * EVADE.search; ag.sx = b.x + Math.sin(a) * r; ag.sz = b.z + Math.cos(a) * r; }
           if (ag.sx !== null) { tx = ag.sx - p.x; tz = ag.sz - p.z; if (Math.hypot(tx, tz) < 2 || ag.stuck > 0.2) ag.sx = null; }
         }
         if (this.hooks.route) { const w = this.hooks.route(p, hero); if (w) { tx = w[0] - p.x; tz = w[1] - p.z; } } // в зал и из зала — через дверь (этап 7)
@@ -192,7 +227,7 @@ export class Police {
       if (this.time < (this.pinT || 0)) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; } // воет сигнализация в зале: полиция знает, где герой (этап 7)
       if (this.hooks.seen && this.hooks.seen(hero)) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; } // полицейские катера тоже смотрят (этап 8)
       this.seen = seen; this.near = near;
-      if (seen) { this.unseen = 0; this.search = false; this.met = true; this.desc = 1; this.lostSaid = false; }
+      if (seen) { this.unseen = 0; this.search = false; this.met = true; this.desc = 1; this.lostSaid = false; this.seenT = this.time; }
       else if (!this.met) { this.wait += dt; if (this.wait > WANTED.lost) this.clear(); } // полиция ещё едет: розыск не тает; не нашли за полминуты — отбой
       else if (this.filmed) { this.search = true; } // прохожий снимает на камеру: полиция получает картинку — розыск не тает
       else {

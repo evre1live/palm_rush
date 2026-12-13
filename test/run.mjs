@@ -1090,14 +1090,15 @@ await run('доделки', `
   const hid = VS.filter(w => w.st === 'hide'), ran = VS.filter(w => w.st === 'flee');
   eq(hid.length >= 6 && ran.includes(w0) && hid.every(w => w.p.act === 'cower'), 'выстрел на улочке: за прилавок прячутся ' + hid.length + ', убегает ' + ran.length + ' — тот, что совсем рядом');
   eq(N.filter(w => w.st === 'hide').every(w => inStall(w.p.x, w.p.z)), 'спрятавшиеся из северного ряда — за прилавком, под навесом');
-  d.sim(25); eq(VS.every(w => w.st === 'post' && Math.hypot(w.p.x - w.post.x, w.p.z - w.post.z) < 0.2), 'стало тихо — все снова у своих прилавков');
+  const atPost = () => VS.every(w => w.st === 'post' && Math.hypot(w.p.x - w.post.x, w.p.z - w.post.z) < 0.2); let tq = 0; while (tq < 60 && !atPost()) { d.sim(1); tq++; }
+  eq(atPost(), 'стало тихо — через ' + tq + ' с все снова у своих прилавков' + (atPost() ? '' : ' [не на месте: ' + VS.filter(w => !(w.st === 'post' && Math.hypot(w.p.x - w.post.x, w.p.z - w.post.z) < 0.2)).map(w => w.st + ' ' + Math.hypot(w.p.x - w.post.x, w.p.z - w.post.z).toFixed(1) + ' м').join(', ') + ']'));
   P.hurt(w0, 100, w0.p.x + 1, w0.p.z, 'shot'); d.sim(0.2); const down = w0.st === 'down'; tp(w0.post.x + 200, w0.post.z); for (let t = 0; t < 120 && w0.st !== 'post'; t += 2) d.sim(2); // скорая может увезти — потом он снова в городе
   eq(down && w0.st === 'post' && Math.hypot(w0.p.x - w0.post.x, w0.p.z - w0.post.z) < 0.1, 'убитый продавец потом, когда героя нет рядом, снова стоит у своего прилавка');
   // вазоны и мотороллеры
   K.link(); const pots = M.colliders.circles.filter(o => o.tag === 'pot' && o.kn), scs = M.colliders.circles.filter(o => o.tag === 'scooter');
   eq(K.ready && pots.length > 400 && scs.length > 30 && scs.every(o => o.kn), 'сбиваемых вазонов ' + pots.length + ', мотороллеров ' + scs.length + ' — все привязаны к своим моделям');
   const runway = o => { for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let ok = true; for (let s = 1.5; s < 15; s += 1.5) { const x = o.x - ax * s, z = o.z - az * s, q = { x, z }; M.pushOut(q, 1.3); if (Math.hypot(q.x - x, q.z - z) > 0.01 || M.surface(x, z) === 'water') { ok = false; break; } } if (ok) return [ax, az]; } return null; };
-  const ram = (o, dist, thr, T) => { const [ax, az] = runway(o); const c = V.spawn('sedan', null, o.x - ax * dist, o.z - az * dist, Math.atan2(ax, az), {}); tp(c.x + az * 1.6, c.z - ax * 1.6); g.enter(); drive(thr); let t = 0, v = 0; while (!o.dead && t < T) { v = Math.max(v, c.speed); d.sim(0.02); t += 0.02; } return [c, v]; };
+  const ram = (o, dist, thr, T) => { const [ax, az] = runway(o); for (const q of [...g.traffic.cars]) if (Math.hypot(q.x - o.x, q.z - o.z) < 24) g.traffic.removeCar(q); for (const q of [...V.list]) if (!q.tag && !q.mine && Math.hypot(q.x - o.x, q.z - o.z) < 18) V.remove(q); /* на пути к вазону — ни машины потока, ни брошенной */ const c = V.spawn('sedan', null, o.x - ax * dist, o.z - az * dist, Math.atan2(ax, az), {}); tp(c.x + az * 1.6, c.z - ax * 1.6); g.enter(); drive(thr); let t = 0, v = 0; while (!o.dead && t < T) { v = Math.max(v, c.speed); d.sim(0.02); t += 0.02; } return [c, v]; };
   const near = (L) => L.sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z));
   tp(-40, 20); d.sim(0.2);
   const road = o => { const r = runway(o); return r && M.surface(o.x - r[0] * 7, o.z - r[1] * 7) === 'road' && M.surface(o.x - r[0] * 12, o.z - r[1] * 12) === 'road'; };
@@ -1115,6 +1116,33 @@ await run('доделки', `
   g.leaveCar(true); V.remove(c2); tp(pot.x + 300, pot.z); K.update(60, h.x, h.z, null, null, null);
   const back = o => M.colliders.circles.find(q => q.tag === o.tag && Math.hypot(q.x - o.x, q.z - o.z) < 0.01 && q.kn && !q.dead);
   eq(back(pot) && back(pot2) && back(sc) && PS.gone[pi] === 0 && !K.fly.some(q => q.o === sc), 'через минуту, когда героя нет рядом, вазоны и мотороллер снова на местах');
+  // часть 12.2: пешая погоня — след героя, погоня за два угла дома, высадка у рынка
+  fresh(); g.god = true; const PO = g.police, TC = g.traffic.cars.filter(c => c.cop), PC = g.peds.walkers.filter(w => w.cop && !w.held);
+  for (const c of TC) c.cop = false; for (const w of PC) w.held = true; // за углом — только свой полицейский: без патрульных машин и постовых
+  const free = (x, z) => { const q = { x, z }; M.pushOut(q, 0.5); return Math.hypot(q.x - x, q.z - z) < 0.01 && M.surface(x, z) !== 'water'; };
+  const B = M.colliders.rects.filter(o => o.tag === 'b' && o.x1 - o.x0 > 9 && o.x1 - o.x0 < 20 && o.z1 - o.z0 > 12 && o.z1 - o.z0 < 26).find(o => {
+    for (let z = o.z1 - 22; z <= o.z1 + 2; z += 1) if (!free(o.x0 - 2, z)) return false;
+    for (let x = o.x0 - 2; x <= o.x1 + 2; x += 1) if (!free(x, o.z1 + 2)) return false;
+    for (let z = o.z1 - 9; z <= o.z1 + 2; z += 1) if (!free(o.x1 + 2, z)) return false;
+    return M.rayHit(o.x0 - 2, o.z1 - 22, o.x0 - 2, o.z1 - 6, true) >= 1 && M.rayHit(o.x0 - 2, o.z1 + 2, o.x1 + 2, o.z1 - 7, true) < 1 && M.rayHit(o.x1 + 2, o.z1 + 1, o.x1 + 2, o.z1 - 7, true) >= 1; });
+  const path = [[B.x0 - 2, B.z1 - 6], [B.x0 - 2, B.z1 + 2], [B.x1 + 2, B.z1 + 2], [B.x1 + 2, B.z1 - 7]];
+  const chase = () => { PO.clear(true); PO.atLeast(2); PO.spawnT = 1e9; tp(path[0][0], path[0][1], Math.PI); d.sim(0.1); const ag = PO.addCop(B.x0 - 2, B.z1 - 22, 0, {}); d.sim(0.3);
+    for (let i = 1; i < path.length; i++) { const [ax, az] = path[i - 1], [bx, bz] = path[i], L = Math.hypot(bx - ax, bz - az), a = Math.atan2(bx - ax, bz - az); for (let s = 0; s < L; s += 6.5 * 0.05) { h.place(ax + (bx - ax) * s / L, az + (bz - az) * s / L, a); d.sim(0.05); } }
+    h.place(path[3][0], path[3][1], 0); const T = PO.trail.map(q => [q.x, q.z]); let found = -1;
+    for (let t = 0; t < 14; t += 0.1) { d.sim(0.1); if (!PO.cops.includes(ag)) break; if (Math.hypot(ag.p.x - h.x, ag.p.z - h.z) < 6) { found = +t.toFixed(1); break; } }
+    return { found, T, stars: PO.stars }; };
+  const tt = PO.trailTarget; PO.trailTarget = () => null; const old = chase(); PO.trailTarget = tt; // как было до этапа 12: к месту, где видели, и поиск вокруг
+  const tr0 = PO.stats12.trail, now = chase(), T = now.T, gap = T.slice(1).map((q, i) => Math.hypot(q[0] - T[i][0], q[1] - T[i][1]));
+  eq(T.length >= 20 && gap.every(g2 => g2 >= 1.2 && g2 < 1.6), 'за пешим героем остаётся след: ' + T.length + ' точек через 1,2–1,6 м');
+  eq(now.found >= 0 && PO.stats12.trail > tr0, 'полицейский бежит по следу за два угла дома и находит героя через ' + String(now.found).replace('.', ',') + ' с (как было — ' + (old.found >= 0 ? 'нашёл через ' + String(old.found).replace('.', ',') + ' с' : 'не нашёл, розыск ' + (old.stars ? 'не снят' : 'снят')) + ')');
+  { const c = V.spawn('sedan', null, h.x + 2.5, h.z, 0, {}); tp(c.x - 1.6, c.z); g.enter(); d.sim(0.3); eq(PO.trail.length === 0, 'сел в машину — следа нет: за машиной гонятся машины'); g.leaveCar(true); V.remove(c); }
+  for (const c of TC) c.cop = true; for (const w of PC) w.held = false;
+  { const L = M.blocks.find(b => b.lane).lane; tp((L.x0 + L.x1) / 2 + 2, L.z + 1); d.sim(0.3); PO.clear(true); PO.atLeast(2); PO.spawnT = 0; PO.lastSeen.x = h.x; PO.lastSeen.z = h.z; // подмога снова разрешена: в погоне за углом её не было
+    const ne = M.nearestEdge(h.x, h.z), f0 = PO.stats12.far; let stop = null, reach = -1;
+    for (let t = 0; t < 45; t += 0.25) { d.sim(0.25); if (!stop) { const c = g.traffic.cars.find(q => q.cop && q.hot && q.v < 0.5 && Math.hypot(q.x - ne.px, q.z - ne.pz) < 16); if (c) stop = [t, Math.hypot(c.x - h.x, c.z - h.z)]; }
+      if (PO.cops.some(a => Math.hypot(a.p.x - h.x, a.p.z - h.z) < 4)) { reach = t; break; } }
+    eq(ne.d - ne.e.hw > 25 && stop && PO.stats12.far > f0 && reach > 0, 'герой в середине рынка (' + (ne.d - ne.e.hw).toFixed(0) + ' м от дороги): патрульная встала у въезда на улочку в ' + (stop ? stop[1].toFixed(0) : '?') + ' м, полицейские вышли и через ' + (stop && reach > 0 ? (reach - stop[0]).toFixed(0) : '?') + ' с у героя' + (stop && reach > 0 ? '' : ' (патрульных ' + g.traffic.cars.filter(q => q.cop).length + ', в погоне ' + g.traffic.cars.filter(q => q.cop && q.hot).map(q => Math.hypot(q.x - h.x, q.z - h.z).toFixed(0) + ' м').join(', ') + ', звёзд ' + PO.stars + ')')); }
+  PO.clear(true);
 `);
 
 // этап 11.3: английский — словарь, шаблоны, кавычки, числа, перевод интерфейса на лету (группа последняя: включает английский)

@@ -308,8 +308,8 @@ export class Traffic {
           else if (!c.next) { c.next = this.pickChase(c)[0]; c.nextLane = 0; }
           if (c.flip) { vT = Math.min(vT, 2.2); if (c.v < 3.2) { if (T.lock === c) T.lock = null; c.hold = null; const f = c.from; c.from = c.to; c.to = f; c.s = e.len - c.s; c.next = null; c.flip = false; c.shift = -c.shift - 2 * this.off(e, c.lane); this.place(c); continue; } }
           else c.hold = T; // перекрёсток берёт без очереди и без оглядки на светофор
-          // цель близко: пешего героя не давим — встаём рядом; машину на малом розыске ведём, на большом — тараним
-          { const tg = this.aimP; if (tg) { const d = Math.hypot(tg.x - c.x, tg.z - c.z); if (tg.foot) { if (d < 13) vT = 0; else if (d < 30) vT = Math.min(vT, 7); } else if (!this.ram) { if (d < 9) vT = Math.min(vT, Math.max(0, tg.speed - 0.5)); else if (d < 22) vT = Math.min(vT, tg.speed + 5); } else if (d < 16) vT = Math.min(vT, tg.speed + 7); } }
+          // цель близко: пешего героя не давим — встаём рядом (с этапа 12 — и у ближней к нему точки дороги, если он ушёл с дороги: рынок, двор, пляж); машину на малом розыске ведём, на большом — тараним
+          { const tg = this.aimP; if (tg) { const d = Math.hypot(tg.x - c.x, tg.z - c.z); if (tg.foot) { const ds = sP >= 0 ? sP - c.s : -99; if (d < 13 || Math.abs(ds) < 6) vT = 0; else if (d < 30) vT = Math.min(vT, 7); else if (ds > 0 && ds < 30) vT = Math.min(vT, 3 + ds * 0.45); } else if (!this.ram) { if (d < 9) vT = Math.min(vT, Math.max(0, tg.speed - 0.5)); else if (d < 22) vT = Math.min(vT, tg.speed + 5); } else if (d < 16) vT = Math.min(vT, tg.speed + 7); } }
         } else if (em || panic || rc) c.hold = T; // скорая, водитель в панике и гонщик перекрёсток берут без очереди и без оглядки на светофор
         // выбрать следующее ребро заранее
         if (!c.next && c.goal && !hot) { c.next = this.goalNext(c, T, e); c.nextLane = c.next.lanes === 2 ? 1 : 0; } // к цели (соперник-таксист) — по правой полосе
