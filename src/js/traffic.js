@@ -104,6 +104,7 @@ export class Traffic {
       const beam = new THREE.Mesh(bg, M.beamMat); beam.renderOrder = 8; mesh.add(beam);
       let bar = null; if (cop) { bar = lightBar(P.H || 1.6); mesh.add(bar); }
       const c = { kind: P.kind || 'sedan', paint: P.paint == null ? null : P.paint, hp: (CARS[P.kind] || CARS.sedan).hp, panic: 0, cop, hot: false, vHot: 15.5, shift: 0, bar, mesh, sig: sig ? sig.uSig.value : null, spinU: spin ? spin.uSpin.value : null, wr: P.meta ? P.meta.wr : 0.33, wb: P.meta && P.meta.wheels ? P.meta.wheels[0][2] - P.meta.wheels[2][2] : 2.6, spinA: 0, steerV: 0, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: k != null ? k : R.range(0.86, 1.1), honk: 0, boxPeople, seats: P.meta ? carSeats(P.meta) : null, seat(i) { return this.seats ? this.seats[i] || null : null; }, seatObj() { return this.mesh; }, conv: P.model === 'traffic-conv' };
+      c.beam = beam; c.L1 = P.L1; // свет фар на стенах (этап 12, wallbeam.js) обрезает пятно на земле у стены
       this.cars.push(c); this.place(c);
       c.a = Math.atan2(c.fx, c.fz); mesh.rotation.y = c.a;
     return c;

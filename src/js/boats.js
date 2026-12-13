@@ -4,6 +4,7 @@
 // идут полицейские катера: таранят, с трёх звёзд стреляют.
 import * as THREE from 'three';
 import { WATER_Y, islandAt, LANDS, queryColliders, rayHit, DOCK, PORT, BOUNDS, BRIDGES, inPillar } from './map.js';
+import { swellAt } from './water.js';
 import { model, propMat } from './models.js';
 import { Batch } from './geom.js';
 import { makeMain } from './gfx.js';
@@ -180,10 +181,13 @@ export class Boat {
     this.trail.update(dt, this);
   }
   // качка, нос на ходу вверх, крен в повороте; потопленная — уходит под воду
+  // с этапа 12 — ещё и на волнах глади (water.js, swellAt): поднимается на гребне, нос и борт следуют за склоном (на ходу — меньше)
   bob(dt, sf) {
-    this.pitch += ((-0.11 * sf + Math.sin(this.t * 1.6 + this.ph) * 0.02 * (1 - sf * 0.5)) - this.pitch) * Math.min(1, dt * 3);
-    this.roll += ((this.w * this.vf * 0.012 + Math.sin(this.t * 1.3 + this.ph * 2) * 0.025) - this.roll) * Math.min(1, dt * 4);
-    this.y = WATER_Y + Math.sin(this.t * 1.9 + this.ph) * 0.05 + sf * 0.12 - (this.dead ? Math.min(2.4, (this.sinkT = (this.sinkT || 0) + dt) * 0.45) : 0);
+    const W = swellAt(this.x, this.z), fx = Math.sin(this.a), fz = Math.cos(this.a), k = 1.6 * (1 - Math.abs(sf) * 0.5);
+    const gF = W.gx * fx + W.gz * fz, gX = W.gx * fz - W.gz * fx; // склон вдоль корпуса и поперёк (к правому борту, ось +x модели)
+    this.pitch += ((-0.11 * sf - Math.atan(gF * k) + Math.sin(this.t * 1.6 + this.ph) * 0.02 * (1 - sf * 0.5)) - this.pitch) * Math.min(1, dt * 3);
+    this.roll += ((this.w * this.vf * 0.012 + Math.atan(gX * k) + Math.sin(this.t * 1.3 + this.ph * 2) * 0.025) - this.roll) * Math.min(1, dt * 4);
+    this.y = WATER_Y + W.h + Math.sin(this.t * 1.9 + this.ph) * 0.05 + sf * 0.12 - (this.dead ? Math.min(2.4, (this.sinkT = (this.sinkT || 0) + dt) * 0.45) : 0);
   }
   sync() {
     const g = this.group; g.position.set(this.x, this.y, this.z); g.rotation.set(this.pitch, this.a, this.roll); g.updateMatrixWorld(true);

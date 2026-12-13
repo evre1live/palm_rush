@@ -12,6 +12,9 @@ import { CARS, PAINTS, RIMS } from './vehicles.js';
 import { Player, HERO_LOOK, HERO_BAG } from './player.js';
 import { Boarding } from './board.js';
 import { CarFx } from './carfx.js';
+import { NIGHT_LIGHT } from './car.js';
+import { WallBeams } from './wallbeam.js';
+import { swellTick } from './water.js';
 import { Police, WANTED, CRIMES } from './police.js';
 import { Foes } from './foes.js';
 import { Gangs } from './gangs.js';
@@ -94,6 +97,7 @@ export class Game {
     this.walkers0 = this.peds.walkers.length;
     this.hero = new Player(this.people);
     this.board = new Boarding(scene, this.people); // посадка через дверь — картинка (этап 2)
+    this.wallBeams = new WallBeams(scene); // свет фар на стенах (этап 12)
     this.carfx = new CarFx(this); // разбитые фары и бамперы, грязь, занос со счётом (этап 4)
     { const p = placeById('hq'); if (p) { const x = p.x - 5.6, z = p.z + 2.4; this.mech = this.people.add({ look: { ...HERO_LOOK, cast: 'mech', top: 0x26242c, bottom: 0xff8a3c, h: 1, glasses: false }, x, z, y: groundY(x, z), a: -Math.PI / 2, static: true, seed: 777 }); this.mech.acts = ['fold', 'talk', 'look', 'relax']; } } // механик у ворот гаража (этап 4)
     { const sp = this.makeSpots(); this.dressPruned = pruneDress(sp); this.vehicles = new Vehicles(scene, sp); } // машины выезжают со своих мест: вазоны и мотороллеры на пути убраны (этап 6)
@@ -773,7 +777,7 @@ export class Game {
   }
   // меню: город живёт, герой стоит у отеля
   idle(dt) {
-    const h = this.hero; this.time += dt; this.night = this.forceNight != null ? this.forceNight : nightOf(this.S.time);
+    const h = this.hero; this.time += dt; this.night = this.forceNight != null ? this.forceNight : nightOf(this.S.time); swellTick(this.time, this.weather.rain);
     this.signals.update(dt); this.boats.update(dt); this.buoys.update(dt); this.atmos.update(dt, this.time, 430, this.weather.rain, true); this.atmos.mist = 0; this.atmos.rays = this.forceNight != null ? 0 : raysAt(phaseOf(this.S.time), 430);
     this.traffic.obst.length = 0; this.traffic.update(dt, h, this.peds); this.traffic.events.length = 0;
     this.peds.update(dt, { hero: h, cars: [] }); this.peds.events.length = 0; this.board.update(dt); this.people.update(dt);
@@ -784,7 +788,7 @@ export class Game {
   // ---------- шаг игры ----------
   step(dt) {
     const S = this.S, h = this.hero, T = this.traffic, V = this.vehicles, ui = this.ui, snd = this.sound;
-    this.time += dt; S.playT += dt; S.time = (S.time + dt) % 1440; this.night = this.forceNight != null ? this.forceNight : nightOf(S.time);
+    this.time += dt; S.playT += dt; S.time = (S.time + dt) % 1440; this.night = this.forceNight != null ? this.forceNight : nightOf(S.time); swellTick(this.time, this.weather.rain); // волны глади (этап 12)
     this.places.bizTick(dt); // выручка своих заведений (этап 10.3): минута игры — секунда
     if (h.mode === 'car') S.stats.dist = (S.stats.dist || 0) + Math.abs(h.speed || 0) * dt;
     if ((this.achT = (this.achT || 0) - dt) <= 0) { this.achT = 1; this.checkAch(); }
@@ -903,6 +907,10 @@ export class Game {
       else this.route = null; }
     if ((this.saveT += dt) > 20) { this.saveT = 0; if (!this.police.stars && !this.missions.cur && !h.down) { this.savePos(); this.save(); this.tip('save'); } } // автосохранение: и место героя (этап 11)
     this.board.update(dt); this.people.update(dt);
+    { const L = this._wbL || (this._wbL = []); L.length = 0; // свет фар на стенах (этап 12)
+      for (const c of this.traffic.cars) if (c.beam) L.push({ o: c, x: c.mesh.position.x, z: c.mesh.position.z, a: c.mesh.rotation.y, front: c.L1, beam: c.beam, off: c.L1 - 0.25, len0: NIGHT_LIGHT.beamLen - 1.3, on: c.mesh.visible !== false });
+      for (const v of this.vehicles.list) if (v.beam && v.beamL1 != null) L.push({ o: v, x: v.x, z: v.z, a: v.a, front: v.beamL1, beam: v.beam, off: v.beamL1 - 0.3, len0: NIGHT_LIGHT.beamLen, on: v.beam.visible });
+      this.wallBeams.update(dt, L, this.cam.x, this.cam.z, this.night); }
     // --- камера
     let tx = h.x, tz = h.z, zm = S.set.zoom * FOOT_ZOOM, zk = 2.4;
     if (h.mode !== 'car' && h.mode !== 'boat') { // пешком: чем спокойнее, тем ближе

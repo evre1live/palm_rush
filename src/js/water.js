@@ -2,7 +2,39 @@
 import * as THREE from 'three';
 import { ISLANDS, BOUNDS, WATER_Y, LANDS } from './map.js';
 import { U } from './gfx.js';
-import { C } from './config.js';
+import { C, CAM } from './config.js';
+
+// волны на глади (этап 12): три пологие волны идут из открытого моря к берегам; d — направление, l — длина, м, a — высота над гладью, м.
+// Скорость — как у волн на глубокой воде (ω² = g·k). У берега гаснут: там свои гребни пены и прибой. В дождь — на 60 % выше.
+// Глади нужен лишь вид волн: свет и тень на склонах (склоны для света круче в slope раз, свет — свой, light: волны видны в любое время суток),
+// на гребнях, повёрнутых к камере, — блик солнца; катера и буи качаются на тех же волнах.
+export const SWELL = { waves: [{ d: [-0.94, 0.34], l: 14, a: 0.12 }, { d: [-0.7, -0.71], l: 9, a: 0.05 }, { d: [-0.99, -0.14], l: 23, a: 0.08 }], rain: 0.6, slope: 5, light: [-0.84, 0.48, -0.25] };
+for (const w of SWELL.waves) { const n = Math.hypot(w.d[0], w.d[1]); w.d = [w.d[0] / n, w.d[1] / n]; w.k = 2 * Math.PI / w.l; w.w = Math.sqrt(9.81 * w.k); }
+let MASK = null; // открытость воды для кода: размытая маска суши (канал g, как в шейдере)
+// 0 — у берега, 1 — открытая вода (то же, что op в шейдере)
+export function openAt(x, z) {
+  if (!MASK) return 0;
+  const i = Math.min(MASK.W - 1, Math.max(0, Math.round((x - BOUNDS.x0) * MASK.sx))), j = Math.min(MASK.H - 1, Math.max(0, Math.round((z - BOUNDS.z0) * MASK.sz)));
+  const g = MASK.g[j * MASK.W + i] / 255, depth = 1 - sstep(0, 0.5, g);
+  return sstep(0.15, 0.75, depth);
+}
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// часы и дождь для волн: игра ставит их каждый шаг (swellTick) — те же секунды, что у шейдера (U.uTime = game.time)
+let CLOCK = 0, RAIN = 0;
+export function swellTick(t, rain) { CLOCK = t; RAIN = rain || 0; }
+// высота волны h и наклоны gx, gz в точке (x, z) в момент t (секунды игры); rain — дождь 0…1
+export function swellAt(x, z, t = CLOCK, rain = RAIN) {
+  const o = openAt(x, z); let h = 0, gx = 0, gz = 0;
+  if (o > 0) for (const w of SWELL.waves) { const ph = (w.d[0] * x + w.d[1] * z) * w.k - w.w * t, a = w.a * o * (1 + SWELL.rain * rain), c = Math.cos(ph) * a * w.k; h += Math.sin(ph) * a; gx += c * w.d[0]; gz += c * w.d[1]; }
+  return { h, gx, gz, o };
+}
+// то же в шейдере: vec3(h, dh/dx, dh/dz), amp — множитель высоты (открытость и дождь)
+const SWELL_GLSL = 'vec3 swell(vec2 p, float t, float amp){ vec3 r = vec3(0.0); float ph; ' + SWELL.waves.map(w => {
+  const f = v => v.toFixed(5);
+  return `ph = dot(vec2(${f(w.d[0])}, ${f(w.d[1])}), p) * ${f(w.k)} - ${f(w.w)} * t; r += vec3(sin(ph) * ${f(w.a)}, cos(ph) * ${f(w.a * w.k)} * vec2(${f(w.d[0])}, ${f(w.d[1])})) * amp; `;
+}).join('') + 'return r; }';
+// откуда на воду смотрит камера (для блика)
+const VIEW = [Math.sin(CAM.yaw) * Math.cos(CAM.pitch), Math.sin(CAM.pitch), Math.cos(CAM.yaw) * Math.cos(CAM.pitch)];
 
 function landMask() {
   const W = 1024, H = Math.round(W * (BOUNDS.z1 - BOUNDS.z0) / (BOUNDS.x1 - BOUNDS.x0) / 8) * 8; // метр на точку — по обеим осям одинаково
@@ -34,6 +66,7 @@ function landMask() {
   const sand = blur(SHALLOW.blur);
   const img = g.createImageData(W, H);
   for (let i = 0; i < W * H; i++) { img.data[i * 4] = near[i * 4]; img.data[i * 4 + 1] = wide[i * 4]; img.data[i * 4 + 2] = sand[i * 4]; img.data[i * 4 + 3] = 255; }
+  { const gch = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) gch[i] = wide[i * 4]; MASK = { W, H, sx, sz, g: gch }; } // для openAt (этап 12)
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.flipY = false;
@@ -56,7 +89,7 @@ export function makeWater(quality = 'high') {
     uWake: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
   };
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uRain = U.uRain;
+    sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uRain = U.uRain; sh.uniforms.uSunW = U.uSunW;
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
@@ -67,7 +100,9 @@ varying vec3 vWP; uniform float uTime; uniform float uNight; uniform float uHdr;
 vec2 wh2(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
 float wh1(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); } // без синуса: вдали от начала координат синус больших чисел даёт полосы вместо случайных искр
 float voro(vec2 x, float t){ vec2 n=floor(x), f=fract(x); float md=8.0; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)); vec2 o=wh2(n+g); o=0.5+0.42*sin(t+6.2831*o); vec2 r=g+o-f; md=min(md,dot(r,r)); } return md; }
-float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(wh1(i),wh1(i+vec2(1,0)),f.x), mix(wh1(i+vec2(0,1)),wh1(i+vec2(1,1)),f.x), f.y); }`)
+float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(wh1(i),wh1(i+vec2(1,0)),f.x), mix(wh1(i+vec2(0,1)),wh1(i+vec2(1,1)),f.x), f.y); }
+uniform vec3 uSunW;
+${SWELL_GLSL}`)
       .replace('#include <map_fragment>', `
   vec2 p = vWP.xz;
   vec3 mk = texture2D(uMask, (p - uB.xy) * uB.zw).rgb;
@@ -93,6 +128,23 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix
       sb += cau * vec3(0.36, 0.40, 0.33) * (1.0 - 0.8 * uNight);
       vec3 seen = sb * vec3(0.30, 0.80, 0.82) * (1.0 - 0.3 * (1.0 - sh)); // вода красит дно в бирюзу: глубже — темнее
       wc = mix(wc, seen, sh * (1.0 - 0.75 * uNight) * (1.0 - 0.6 * uRain));
+    } }
+  // волны на глади (этап 12): склон к солнцу светлее, от солнца — темнее; на гребнях, повёрнутых к камере, — блик солнца
+  float swShade = 0.0;
+  { float op = smoothstep(0.15, 0.75, depth);
+    if (op > 0.001) {
+      vec3 sw = swell(p, uTime, op * (1.0 + ${SWELL.rain.toFixed(2)} * uRain));
+      vec3 nrm = normalize(vec3(-sw.y * ${SWELL.slope.toFixed(2)}, 1.0, -sw.z * ${SWELL.slope.toFixed(2)}));
+      vec3 Ls = normalize(vec3(${SWELL.light.map(v => v.toFixed(3)).join(', ')}));
+      float dif = dot(nrm, Ls) - Ls.y;
+      vec3 L = normalize(uSunW + vec3(0.0, 0.25, 0.0));
+      vec3 Hh = normalize(L + vec3(${VIEW.map(v => v.toFixed(4)).join(', ')}));
+      float glint = pow(max(dot(nrm, Hh), 0.0), 90.0) * smoothstep(0.02, 0.2, L.y);
+      float day = 1.0 - 0.75 * uNight;
+      wc *= 1.0 + dif * (dif > 0.0 ? 1.5 : 1.1) * day; // тень мягче света: впадины не чернеют
+      wc += vec3(1.0, 0.92, 0.78) * glint * 0.55 * day * op * (1.0 - 0.7 * uRain);
+      wc += vec3(0.10, 0.15, 0.14) * smoothstep(0.5, 1.0, sw.x / (0.25 * op * (1.0 + ${SWELL.rain.toFixed(2)} * uRain) + 0.001)) * day * op;
+      swShade = glint * day * op;
     } }
   // тёмные пятна дна
   float bed = vnoise(p*0.07 + 3.1);
@@ -129,7 +181,7 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix
   wc = mix(wc, vec3(0.93, 1.0, 0.97), clamp(foam*0.85 + foam2*0.45, 0.0, 1.0));
   diffuseColor.rgb = wc;`)
       // с обработкой кадра искры заката на воде ярче белого и сами дают лёгкое сияние
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.5, 0.65), uNight) * spark * (uHdr - 1.0) * 1.1;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.5, 0.65), uNight) * spark * (uHdr - 1.0) * 1.1 + vec3(1.0, 0.9, 0.75) * swShade * (uHdr - 1.0) * 0.7;');
   };
   mat.customProgramCacheKey = () => 'water' + quality;
   const mesh = new THREE.Mesh(geo, mat);

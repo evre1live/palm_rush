@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Batch } from './geom.js';
 import { canvasTex, U } from './gfx.js';
 import { WATER_Y } from './map.js';
+import { swellAt } from './water.js';
 import { carMaterials } from './car.js';
 
 // Стрелки маршрута — объёмные шевроны из «светящегося стекла»: срезанная кромка, стенки, светлая кайма по краю,
@@ -316,7 +317,7 @@ export class Buoys {
   }
   update(dt) {
     this.t += dt; const t = this.t, M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
-    for (const S of this.sets) { S.L.forEach((o, i) => { const ph = o.x * 0.13 + o.z * 0.07; e.set(Math.sin(t * 1.3 + ph) * BUOY.tilt, ph, Math.cos(t * 1.1 + ph) * BUOY.tilt); q.setFromEuler(e); M4.compose(p.set(o.x, WATER_Y + Math.sin(t * 1.6 + ph) * BUOY.bob, o.z), q, s); S.m.setMatrixAt(i, M4); }); S.m.instanceMatrix.needsUpdate = true; }
+    for (const S of this.sets) { S.L.forEach((o, i) => { const ph = o.x * 0.13 + o.z * 0.07, W = swellAt(o.x, o.z); e.set(Math.sin(t * 1.3 + ph) * BUOY.tilt - Math.atan(W.gz * 1.6), ph, Math.cos(t * 1.1 + ph) * BUOY.tilt + Math.atan(W.gx * 1.6)); q.setFromEuler(e); M4.compose(p.set(o.x, WATER_Y + W.h + Math.sin(t * 1.6 + ph) * BUOY.bob, o.z), q, s); S.m.setMatrixAt(i, M4); }); S.m.instanceMatrix.needsUpdate = true; } // с этапа 12 буй ещё и на волне глади
   }
 }
 // пена за кормой: лента, uv.x — от кормы (0) к хвосту (1), uv.y — поперёк (этап 11.10 «Такси»; катера героя — этап 8)
@@ -392,8 +393,9 @@ export class Boats {
   update(dt) {
     this.t += dt;
     this.list.forEach((b, i) => {
-      b.s += b.v * dt; const [x, z, dx, dz] = this.pos(b, b.s), bob = Math.sin(this.t * 2 + i) * 0.05;
-      if (b.model) { b.m.position.set(x, WATER_Y - b.draft + bob, z); b.m.rotation.y = Math.atan2(dx, dz); b.m.rotation.z = Math.sin(this.t * 1.7 + i) * 0.03; b.m.rotation.x = Math.sin(this.t * 1.3 + i * 2) * 0.012; }
+      b.s += b.v * dt; const [x, z, dx, dz] = this.pos(b, b.s), W = swellAt(x, z), bob = Math.sin(this.t * 2 + i) * 0.05 + W.h; // с этапа 12 — и на волнах глади
+      const gF = W.gx * dx + W.gz * dz, gX = W.gx * dz - W.gz * dx; // склон вдоль хода и поперёк (к правому борту)
+      if (b.model) { b.m.position.set(x, WATER_Y - b.draft + bob, z); b.m.rotation.y = Math.atan2(dx, dz); b.m.rotation.z = Math.sin(this.t * 1.7 + i) * 0.03 + Math.atan(gX * 1.4); b.m.rotation.x = Math.sin(this.t * 1.3 + i * 2) * 0.012 - Math.atan(gF * 1.4); }
       else { b.m.position.set(x, bob, z); b.m.rotation.y = Math.atan2(-dz, dx); b.m.rotation.z = Math.sin(this.t * 1.7 + i) * 0.04; }
       b.x = x; b.z = z;
     });

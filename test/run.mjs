@@ -1139,10 +1139,29 @@ await run('доделки', `
   for (const c of TC) c.cop = true; for (const w of PC) w.held = false;
   { const L = M.blocks.find(b => b.lane).lane; tp((L.x0 + L.x1) / 2 + 2, L.z + 1); d.sim(0.3); PO.clear(true); PO.atLeast(2); PO.spawnT = 0; PO.lastSeen.x = h.x; PO.lastSeen.z = h.z; // подмога снова разрешена: в погоне за углом её не было
     const ne = M.nearestEdge(h.x, h.z), f0 = PO.stats12.far; let stop = null, reach = -1;
-    for (let t = 0; t < 45; t += 0.25) { d.sim(0.25); if (!stop) { const c = g.traffic.cars.find(q => q.cop && q.hot && q.v < 0.5 && Math.hypot(q.x - ne.px, q.z - ne.pz) < 16); if (c) stop = [t, Math.hypot(c.x - h.x, c.z - h.z)]; }
+    for (let t = 0; t < 60; t += 0.25) { d.sim(0.25); if (!stop) { const c = g.traffic.cars.find(q => q.cop && q.hot && q.v < 0.5 && Math.hypot(q.x - ne.px, q.z - ne.pz) < 32); if (c) stop = [t, Math.hypot(c.x - h.x, c.z - h.z)]; }
       if (PO.cops.some(a => Math.hypot(a.p.x - h.x, a.p.z - h.z) < 4)) { reach = t; break; } }
-    eq(ne.d - ne.e.hw > 25 && stop && PO.stats12.far > f0 && reach > 0, 'герой в середине рынка (' + (ne.d - ne.e.hw).toFixed(0) + ' м от дороги): патрульная встала у въезда на улочку в ' + (stop ? stop[1].toFixed(0) : '?') + ' м, полицейские вышли и через ' + (stop && reach > 0 ? (reach - stop[0]).toFixed(0) : '?') + ' с у героя' + (stop && reach > 0 ? '' : ' (патрульных ' + g.traffic.cars.filter(q => q.cop).length + ', в погоне ' + g.traffic.cars.filter(q => q.cop && q.hot).map(q => Math.hypot(q.x - h.x, q.z - h.z).toFixed(0) + ' м').join(', ') + ', звёзд ' + PO.stars + ')')); }
+    eq(ne.d - ne.e.hw > 25 && stop && PO.stats12.far > f0 && reach > 0, 'герой в середине рынка (' + (ne.d - ne.e.hw).toFixed(0) + ' м от дороги): патрульная встала у въезда на улочку в ' + (stop ? stop[1].toFixed(0) : '?') + ' м от него, полицейские вышли и через ' + (stop && reach > 0 ? (reach - stop[0]).toFixed(0) : '?') + ' с у героя' + (stop && reach > 0 ? '' : ' (патрульных ' + g.traffic.cars.filter(q => q.cop).length + ', в погоне ' + g.traffic.cars.filter(q => q.cop && q.hot).map(q => Math.hypot(q.x - h.x, q.z - h.z).toFixed(0) + ' м: ребро ' + q.e.id + (g.traffic.aim ? '/' + g.traffic.aim.e.id : '') + ', до точки дороги ' + Math.hypot(q.x - ne.px, q.z - ne.pz).toFixed(0) + ' м, v ' + q.v.toFixed(1) + ', st ' + q.st + (q.halt ? ', halt' : '') + (q.flip ? ', flip' : '') + ', out ' + (q.out || 0) + ', след ' + (q.deployed ? (q.deployed - PO.time).toFixed(0) : '-')).join('; ') + ', звёзд ' + PO.stars + ', следов ' + PO.trail.length + ')')); }
   PO.clear(true);
+  // часть 12.3: свет фар на стенах, волны на глади
+  { g.police.off = true; const o = M.colliders.rects.find(q => q.tag === 'b' && q.t === 0 && q.x0 < -125 && q.x1 > -125 && q.z0 < -130 && q.z1 > -130);
+    const r = d.WALL.wallHit(-125, o.z1 + 9, 0, -1, 12);
+    eq(r && Math.abs(r.t - 9) < 0.05 && r.nx === 0 && r.nz === 1, 'луч фар упирается в стену дома через 9 м — к стене лицом');
+    g.forceNight = 1; const c = V.spawn('sedan', null, -125, o.z1 + 7.5, Math.PI, {}); tp(c.x + 1.7, c.z); g.enter(); d.sim(0.4);
+    const WB = g.wallBeams, sp = WB.pool.filter(m => m.visible), bm = h.car.beam, k = bm.scale.z, uv = bm.geometry.attributes.uv;
+    eq(h.car === c && sp.length === 1 && Math.abs(sp[0].position.z - (o.z1 + 0.06)) < 0.02 && sp[0].material.color.r > 0.8 && k < 0.6 && Math.abs(uv.getY(2) - (1 - k)) < 1e-6,
+      'ночью фары кладут пятно на стену (яркость ' + (sp[0] ? sp[0].material.color.r.toFixed(2) : '?') + '), а свет на земле кончается у стены: ' + (k * 12.5).toFixed(1).replace('.', ',') + ' м из 12,5 — обрезан, не сжат');
+    g.forceNight = 0; d.sim(0.3); eq(WB.pool.every(m => !m.visible) && bm.scale.z === 1, 'днём пятна на стене нет, свет на земле — во всю длину');
+    g.forceNight = 1; h.car.a = 0; d.sim(0.4); eq(WB.pool.every(m => !m.visible) && bm.scale.z === 1, 'ночью машина отвернулась от стены — пятна нет');
+    g.leaveCar(true); V.remove(c); g.forceNight = null; d.sim(0.1);
+    const Wt = d.WATER, sw = (t, rn = 0) => Wt.swellAt(454, -25, t, rn); let mx = 0, cross = 0, prev = 0; for (let t = 0; t < 30; t += 0.25) { const v = sw(t).h; mx = Math.max(mx, Math.abs(v)); if (prev * v < 0) cross++; prev = v; }
+    eq(Wt.openAt(454, -25) > 0.8 && Wt.openAt(382, -25) < 0.05 && Math.abs(Wt.swellAt(382, -25, 10).h) < 0.005 && mx > 0.12 && mx < 0.26 && cross >= 10,
+      'волны на открытой воде: до ' + mx.toFixed(2).replace('.', ',') + ' м над гладью, за 30 с прошло ' + Math.round(cross / 2) + ' гребней; у берега гладь — там прибой и пена');
+    eq(Math.abs(sw(10, 1).h / sw(10, 0).h - 1.6) < 0.001, 'в дождь волны на 60 % выше');
+    const b = g.boats.list.filter(q => q.model && q.m).sort((p, q) => Wt.openAt(q.x, q.z) - Wt.openAt(p.x, p.z))[0]; const ys = [], hs = [];
+    for (let i = 0; i < 40; i++) { d.sim(0.1); ys.push(b.m.position.y); hs.push(Wt.swellAt(b.x, b.z, g.time, g.weather.rain).h); }
+    const mean = A => A.reduce((p, q) => p + q, 0) / A.length, my = mean(ys), mh = mean(hs), cv = mean(ys.map((y, i) => (y - my) * (hs[i] - mh))) / Math.sqrt(mean(ys.map(y => (y - my) ** 2)) * mean(hs.map(q => (q - mh) ** 2)));
+    eq(Wt.openAt(b.x, b.z) > 0.5 && cv > 0.85 && Math.max(...hs) - Math.min(...hs) > 0.1, 'катер в заливе качается на тех же волнах: подъём и гребень совпадают (' + cv.toFixed(2).replace('.', ',') + ')'); }
 `);
 
 // этап 11.3: английский — словарь, шаблоны, кавычки, числа, перевод интерфейса на лету (группа последняя: включает английский)

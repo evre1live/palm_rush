@@ -187,7 +187,7 @@ export class PlayerCar {
     }
     // свет фар
     const bg = new THREE.PlaneGeometry(7.4, NIGHT_LIGHT.beamLen); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, S.L1 + NIGHT_LIGHT.beamLen / 2 - 0.3);
-    this.beam = new THREE.Mesh(bg, M.beamMat); this.beam.renderOrder = 8; this.beam.visible = this.lights !== false; this.group.add(this.beam);
+    this.beam = new THREE.Mesh(bg, M.beamMat); this.beam.renderOrder = 8; this.beam.visible = this.lights !== false; this.group.add(this.beam); this.beamL1 = S.L1; // бампер — для света фар на стенах (этап 12)
     this.len = S.L1 - S.L0; this.wid = S.W;
     this.wheelR = this.wheels.length ? this.wheels.reduce((a, w) => a + w.userData.r, 0) / this.wheels.length : S.wr; // колесо катится по своему радиусу
     this.groundWheels(0, true);
