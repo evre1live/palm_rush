@@ -11,6 +11,8 @@ import { attachModel, spinSites } from './sites.js';
 import { PROPS3D, attachProp } from './lands.js';
 import { PLACES } from './plan.js';
 import * as STORY from './story.js';
+import * as SIDE from './side.js';
+import { RAMPS } from './ramps.js';
 import * as MAP from './map.js';
 import { surfaceR } from './map.js';
 import { zonesAt } from './zones.js';
@@ -30,6 +32,7 @@ import { Minimap } from './minimap.js';
 import { Game } from './game.js';
 import { S, load, save, reset, hasSave } from './save.js';
 import { WORDER } from './combat.js';
+import { Replay } from './replay.js';
 
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -61,6 +64,9 @@ async function boot() {
     storyno: () => { sound.play('click'); sound.hush(); const f = ui._no; ui._no = null; ui.show('play'); if (f) f(); },
     passok: () => { sound.play('click'); ui.show('play'); },
     comicnext: () => { sound.play('click'); ui.comicNext(); },
+    // повтор прыжка (этап 10.2): мир стоит, машина и поток ездят по записи
+    replay: () => { const car = game.hero.car; if (G.state !== 'play' || !replay.offer || !car || game.time > replay.offer.until) return; if (replay.start(car, replay.offer.at)) { replay.apply(car, replay.cur); game.cam.x = car.x; game.cam.z = car.z; game.zoom = S.set.zoom * replay.zoomK(); ui.replayOffer(false); sound.play('click'); ui.show('replay'); } }, // повтор — сразу склейкой к началу разгона
+    replayexit: () => { if (G.state !== 'replay') return; const car = game.hero.car; if (car) replay.stop(car); else replay.on = false; ui.show('play'); },
     buy: (d) => game.buy(d.id),
     opt: (k, v) => {
       if (k === 'quality') { S.set.quality = v; G.autoQ = null; applyQuality(); }
@@ -77,7 +83,7 @@ async function boot() {
   input.on = {
     enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'comic') H.comicnext(); else if (G.state === 'help') H.helpok(); },
     use: () => { if (G.state === 'play') game.use(); },
-    pause: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'set') H.back(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } },
+    pause: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'set') H.back(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } else if (G.state === 'replay') H.replayexit(); },
     map: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); },
     horn: () => { if (G.state === 'play') game.horn(); },
     mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); },
@@ -85,6 +91,7 @@ async function boot() {
     next: () => { if (G.state === 'play') game.cycle(1); }, prev: () => { if (G.state === 'play') game.cycle(-1); },
     slot: () => { if (G.state === 'play') game.cycle(1, WORDER[input.slot - 1]); },
     cam: () => {},
+    replay: () => H.replay(),
   };
   input.bindMouse(canvas);
   input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-fire'), 'fire'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-hand'), 'hand'], [ui.el('tb-enter'), 'enter', 'enter'], [ui.el('tb-use'), 'use', 'use'], [ui.el('tb-wpn'), 'next', 'next'], [ui.el('tb-horn'), 'horn', 'horn']]);
@@ -107,6 +114,7 @@ async function boot() {
   ui.loading(0.88, 'Выгоняем машины из гаражей…'); await frame();
   await Promise.race([firstModels, new Promise(r => setTimeout(r, 9000))]); // медленная сеть — поедем на машинах из кода
   game = new Game({ engine, world, signals, water, people, ui, input, sound, S, saveFn: save });
+  const replay = game.replay = new Replay();
   game.hall = new GarageHall(engine); // зал гаража «Палм Раш» (этап 4)
   if (Q.get('night') != null && Q.get('night') !== '') game.forceNight = clamp(+Q.get('night') || 0, 0, 1);
   if (Q.get('rain') != null && Q.get('rain') !== '') game.weather.force = clamp(+Q.get('rain') || 0, 0, 1);
@@ -170,6 +178,8 @@ async function boot() {
     ui.tick(dt);
     const gdt = live ? game.warp(dt) : dt; // остановка кадра на ударе и замедление на трюке: игра идёт медленнее настоящего времени
     if (live) { const n = G.steps || 1; for (let i = 0; i < n; i++) game.step(gdt); } else if (st === 'menu') game.idle(dt);
+    if (st === 'replay') { if (!car || !replay.step(dt, car)) H.replayexit(); else { const k = 1 - Math.exp(-dt * 6); game.cam.x += (car.x - game.cam.x) * k; game.cam.z += (car.z - game.cam.z) * k; game.zoom += (S.set.zoom * replay.zoomK() - game.zoom) * k; } }
+    ui.replayOffer(st === 'play' && !!car && !!replay.offer && game.time < replay.offer.until);
     U.uTime.value = game.time;
     if (st === 'garage' && game.hall) { sound.ambient(game.night, 0, 'garage', 0); sound.space('hall'); game.hall.update(dt); game.hall.render(); window.__frames = (window.__frames || 0) + 1; return; } // зал гаража (этап 4): свой гул и отзвук (этап 5)
     sound.space('open');
@@ -215,7 +225,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS };
   ui.loading(1, 'Готово'); await frame();
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

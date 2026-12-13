@@ -6,19 +6,18 @@ import { PLACES, placeById } from './plan.js';
 import { PORT_SPOTS } from './lands.js';
 import { DRIFT } from './carfx.js';
 import { CARS } from './vehicles.js';
-import { nearestEdge, surface, groundY, pushOut } from './map.js';
+import { nearestEdge, surface, groundY, pushOut, edges } from './map.js';
 import { randomLook } from './people.js';
 import { rng } from './geom.js';
 import { MISSIONS, CAST, COMICS, actOf, lineIds, LAGOON, PORT_DROP } from './story.js';
-export { MISSIONS, LAGOON, PORT_DROP };
+import { ROUTES, STREET, STREET_AGAIN, FARE, fareOf, plu } from './side.js';
+import { fmt$ } from './ui.js';
+export { MISSIONS, LAGOON, PORT_DROP, ROUTES };
 
 // места, которых нет среди PLACES
 export const SPOTS = { docks: { x: -108, z: 226, name: 'Доки' } };
-// гонки: старт (место) и контрольные точки — снимаются на ближайшую дорогу; rk — прыть соперников (1 — предел 20 м/с на улице,
-// 24 на проспекте, 30 на шоссе; перекрёстки без светофоров и очереди, повороты — как у патруля: traffic.js, racer)
-export const ROUTES = {
-  lighthouse: { start: 'club', pts: [[167, -76], [93, 32], [167, 76], 'light'], rk: 1 },
-};
+// время гонки: «1:05,3»
+export const tfmt = (t) => { const d = Math.round(t * 10); return `${Math.floor(d / 600)}:${String(Math.floor(d / 10) % 60).padStart(2, '0')},${d % 10}`; };
 // startR — радиус старта, cpR — контрольной точки; count — отсчёт; foot — сколько секунд можно быть без машины
 export const RACE = { startR: 15, cpR: 16, count: 3, foot: 10, maxT: 240 };
 // слежка: фургон грузится, пока герой не подъедет ближе start; ближе near дольше spotT секунд — заметили; дальше far — потеряли;
@@ -30,7 +29,7 @@ export const SQUAD = { hp: 70, cash: [20, 60], range: 14 };
 export class Missions {
   constructor(game) {
     this.g = game; this.cur = null; this.job = null; this.R = rng(1986); this.left = []; // left — люди и машины прошлых дел: уберутся, когда героя рядом не будет
-    this.placeJob();
+    this.placeJob(); this.placeRaces();
   }
   get next() { return MISSIONS[this.g.S.mission] || null; }
   pos(at) {
@@ -50,6 +49,48 @@ export class Missions {
     const nx = a.p ? a.p.nx : 0, nz = a.p ? a.p.nz : 1;
     this.job = { id: 'job', kind: 'job', name: `Задание: «${m.title}»`, x: a.x + nz * 4.4, z: a.z - nx * 4.4, nx, nz };
     PLACES.push(this.job); if (g.places) g.places.mark(this.job);
+  }
+  // круги уличных гонок (этап 10.2): на дороге у старта трассы
+  placeRaces() {
+    const g = this.g; this.races = [];
+    for (const r of STREET) {
+      const st = this.roadAt(ROUTES[r.id].start); if (!st) continue;
+      const p = { id: 'race_' + r.id, kind: 'race', name: `Уличная гонка «${r.title}»`, x: st.x, z: st.z, nx: 0, nz: 1, race: r };
+      PLACES.push(p); if (g.places) g.places.mark(p); this.races.push(p);
+    }
+  }
+  prizeOf(r) { return this.g.S.races[r.id] ? Math.max(250, Math.round(r.prize * STREET_AGAIN / 50) * 50) : r.prize; }
+  racePrompt(p) {
+    const r = p.race, g = this.g, best = g.S.races[r.id]; if (this.cur) return null;
+    const info = `приз ${fmt$(this.prizeOf(r))}${best ? ', лучшее время ' + tfmt(best) : ''}`;
+    return g.hero.mode === 'car' ? `${g.keyName('use')} — уличная гонка «${r.title}»: ${info}` : `Уличная гонка «${r.title}»: приезжайте на машине`;
+  }
+  raceUse(p) {
+    const g = this.g, r = p.race; if (this.cur) return false;
+    if (g.hero.mode !== 'car') { g.sound.play('deny'); return true; }
+    if (g.police.stars > 0) { g.ui.toast('Сначала оторвитесь от полиции', 2.2, 'bad'); g.sound.play('deny'); return true; }
+    this.startSide({ id: 'race_' + r.id, side: 'race', race: r, title: `Гонка «${r.title}»`, reward: this.prizeOf(r), steps: [{ type: 'race', route: r.id, rivals: r.rivals, text: `Гонка «${r.title}»` }] });
+    return true;
+  }
+  // занятие вне сюжета (гонка, смена в такси или скорой): шаги — те же, что у дел, но без слов, голосов и сценок
+  startSide(m) {
+    const g = this.g;
+    this.cur = { m, i: -1, car: null, item: null, t: 0, left: 0, drift0: 0, foes: [], people: [], cars: [] }; this.placeJob();
+    g.sound.play('accept'); this.advance();
+  }
+  // подработка: в такси или скорой «Дело» начинает смену, ещё раз — заканчивает
+  shiftHint(car) {
+    const c = this.cur, g = this.g, key = g.keyName('use');
+    if (c && c.fare) return car === c.fare.car ? `${key} — закончить смену` : null;
+    const k = !c && fareOf(car, CARS); return k ? `${key} — подработка: ${FARE[k].title.toLowerCase()}` : null;
+  }
+  shiftUse(car) {
+    const c = this.cur, g = this.g;
+    if (c && c.fare) { if (car !== c.fare.car) return false; this.shiftEnd(''); return true; }
+    const k = !c && fareOf(car, CARS); if (!k) return false;
+    if (g.police.stars > 0) { g.ui.toast('С полицией на хвосте заказов не берут', 2.4, 'bad'); g.sound.play('deny'); return true; }
+    this.startSide({ id: 'fare_' + k, side: k, title: FARE[k].title, reward: 0, steps: [{ type: 'fare', kind: k, text: '' }] });
+    return true;
   }
   promptAt() { const m = this.next; if (!m || this.cur) return null; if (this.pre !== m.id && this.g.sound.prep(lineIds(m).in)) this.pre = m.id; // слова заказчика — раскодировать, пока герой подходит
     return this.g.hero.foot ? `${this.g.keyName('use')} — задание: «${m.title}»` : `Задание «${m.title}»: выйдите из машины`; }
@@ -95,6 +136,7 @@ export class Missions {
     if (s.type === 'tail') this.tailStart(s);
     if (s.type === 'wreck') this.wreckStart(s);
     if (s.type === 'rescue') this.rescueStart(s);
+    if (s.type === 'fare') { this.fareStart(s); return; }
     g.ui.objective(s.text, true); g.sound.play('offer');
   }
   // ---------- банды ----------
@@ -163,6 +205,9 @@ export class Missions {
     (s.rivals || []).forEach((r, k) => {
       const car = this.jobCar(r.kind, r.paint, Rt.start, Rt.pts[0], { ds: (k ? -9 : 9), name: r.name, brake: false });
       if (!car) return; car.halt = true; car.v = 0; car.racer = Rt.rk || 1; T_clear(g.traffic, car);
+      // место занято (машина героя, поток, брошенная машина) — отъехать дальше по той же полосе, вперёд или назад
+      const T = g.traffic, busy = (q) => T.cars.some(o => o !== q && Math.hypot(o.x - q.x, o.z - q.z) < 5.5) || g.vehicles.list.some(o => !o.gone && !o.dead && Math.hypot(o.x - q.x, o.z - q.z) < 5.5);
+      for (let n = 0; n < 4 && busy(car); n++) { const s2 = car.s + (k ? -6 : 6); if (s2 < 4 || s2 > car.e.len - 4) break; T.put(car, car.e, car.from, s2); car.halt = true; }
       c.race.rivals.push({ car, cp: 0, done: false, name: r.name });
     });
   }
@@ -184,13 +229,13 @@ export class Missions {
     if (R.st === 'count') {
       R.cd -= dt; const n = Math.ceil(R.cd);
       if (n !== R.shown && n > 0) { R.shown = n; g.ui.count(String(n)); g.sound.play('click'); }
-      if (R.cd <= 0) { R.st = 'go'; R.T = 0; g.ui.count('Вперёд!'); g.sound.play('offer'); for (const r of R.rivals) { r.car.halt = false; T.setGoal(r.car, R.pts[0].e, R.pts[0].t); } g.ui.objective(c.m.steps[c.i].text + ': финиш у маяка', true); }
+      if (R.cd <= 0) { R.st = 'go'; R.T = 0; g.ui.count('Вперёд!'); g.sound.play('offer'); for (const r of R.rivals) { r.car.halt = false; T.setGoal(r.car, R.pts[0].e, R.pts[0].t); } g.ui.objective(c.m.steps[c.i].text + ': ' + (ROUTES[c.m.steps[c.i].route].fin || 'финиш'), true); }
       return;
     }
     R.T += dt;
     if (hero.mode !== 'car' && hero.mode !== 'boat') { R.foot += dt; if (R.foot > RACE.foot) return this.fail('Без машины гонку не выиграть'); } else R.foot = 0;
     const P = R.pts[R.my];
-    if (P && Math.hypot(hero.x - P.x, hero.z - P.z) < RACE.cpR) { R.my++; g.sound.play(R.my >= R.pts.length ? 'mission' : 'cash'); if (R.my >= R.pts.length) { g.ui.goal(null); return this.advance(); } }
+    if (P && Math.hypot(hero.x - P.x, hero.z - P.z) < RACE.cpR) { R.my++; g.sound.play(R.my >= R.pts.length ? 'mission' : 'cash'); if (R.my >= R.pts.length) { c.raceT = R.T; g.ui.goal(null); return this.advance(); } }
     for (const r of R.rivals) {
       if (r.done || r.out) continue;
       if (!T.cars.includes(r.car)) { r.out = true; continue; } // разбили — выбыл
@@ -201,7 +246,7 @@ export class Missions {
       }
     }
     if (R.T > RACE.maxT) return this.fail('Гонка затянулась');
-    g.ui.goal(`Гонка: ${this.racePlace()}-е место · точка ${Math.min(R.my + 1, R.pts.length)} из ${R.pts.length}`);
+    g.ui.goal(`Гонка: ${this.racePlace()}-е место · точка ${Math.min(R.my + 1, R.pts.length)} из ${R.pts.length} · ${tfmt(R.T)}`);
   }
   // ---------- слежка ----------
   tailStart(s) {
@@ -270,6 +315,78 @@ export class Missions {
     for (const o of this.left) { if (o.foe) g.foes.remove(o.foe); if (o.p) g.people.remove(o.p); if (o.car && g.traffic.cars.includes(o.car)) g.traffic.removeCar(o.car); }
     this.left.length = 0; g.ui.timer(null); g.ui.objective(null); this.placeJob();
   }
+  // ---------- подработки: такси и скорая (этап 10.2) ----------
+  fareStart(s) {
+    const c = this.cur; c.fare = { kind: s.kind, F: FARE[s.kind], n: 0, sum: 0, st: 'seek', p: null, to: null, car: this.g.hero.car, left: 0, dist: 0 };
+    this.g.sound.play('offer'); this.fareNext();
+  }
+  // точка тротуара у случайной улицы в кольце [d0, d1] метров от героя
+  curbSpot(d0, d1) {
+    const h = this.g.hero, R = this.R;
+    for (let k = 0; k < 160; k++) {
+      const e = edges[Math.floor(R() * edges.length)]; if (!e || e.bridge || !e.pts || e.pts.length < 2) continue;
+      const a = e.pts[0], b = e.pts[1], t = 0.25 + R() * 0.5, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, d = Math.hypot(x - h.x, z - h.z);
+      if (d < d0 || d > d1) continue;
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, side = R() < 0.5 ? 1 : -1, hw = e.hw || 4;
+      for (let off = hw + 1; off < hw + 4.5; off += 0.5) {
+        const px = x + nx * off * side, pz = z + nz * off * side; if (surface(px, pz) !== 'walk') continue;
+        const q = this.freeSpot(px, pz); if (q) return { x: q.x, z: q.z, rx: x, rz: z };
+      }
+    }
+    return null;
+  }
+  // следующий заказ: пассажир машет у бордюра или больной лежит на тротуаре
+  fareNext() {
+    const g = this.g, c = this.cur, f = c.fare, F = f.F, h = g.hero;
+    for (let i = c.people.length - 1; i >= 0; i--) { const q = c.people[i]; if (q.vis === false || Math.hypot(q.x - h.x, q.z - h.z) > 60) { g.people.remove(q); c.people.splice(i, 1); } } // прошлые пассажиры уходят
+    const q = this.curbSpot(F.near[0], F.near[1]) || this.curbSpot(40, 420); if (!q) return this.shiftEnd('Заказов нет');
+    const seed = 7700 + f.n * 13 + (f.kind === 'amb' ? 5 : 0), p = g.people.add({ x: q.x, z: q.z, a: Math.atan2(q.rx - q.x, q.rz - q.z), y: groundY(q.x, q.z), look: randomLook(rng(seed), { bag: null }), seed });
+    if (!p) return this.shiftEnd('Заказов нет');
+    if (f.kind === 'amb') p.fall = 1; else p.wave = 1;
+    c.people.push(p); f.p = p; f.st = 'pick'; f.to = null; g.ui.timer(null);
+    g.ui.objective(f.kind === 'amb' ? 'Больной на тротуаре: подъезжайте и встаньте рядом' : 'Пассажир машет у бордюра: подъезжайте и встаньте рядом', true);
+  }
+  fareDest(p) {
+    const F = this.cur.fare.F, ok = (q) => { const d = Math.hypot(q.x - p.x, q.z - p.z); return q.name && q.kind !== 'job' && q.kind !== 'race' && d > F.far[0] && d < F.far[1]; };
+    const L = PLACES.filter(ok), q = L.length ? L[Math.floor(this.R() * L.length)] : placeById('home');
+    return { x: q.x, z: q.z, name: q.name };
+  }
+  fareUpdate(dt, hero) {
+    const g = this.g, c = this.cur, f = c.fare, F = f.F;
+    if (hero.car !== f.car) return this.shiftEnd(hero.mode === 'car' ? 'Пересели в другую машину' : 'Вышли из машины');
+    if (f.car.dead || f.car.burn > 0) return this.shiftEnd('Машина разбита');
+    if (g.police.stars >= 2) return this.shiftEnd('В розыске заказов не берут');
+    if (f.st === 'pick') {
+      const p = f.p;
+      if (Math.hypot(hero.x - p.x, hero.z - p.z) < 7.5 && hero.speed < 2) {
+        p.vis = false; // сел в машину
+        if (f.kind === 'amb') { const hp = placeById('hospital'); f.to = { x: hp.x, z: hp.z, name: 'клиника «Санта-Роза»' }; } else f.to = this.fareDest(p);
+        f.dist = Math.hypot(f.to.x - p.x, f.to.z - p.z); f.left = F.t0 + f.dist * 1.3 / F.perS; f.st = 'ride';
+        g.sound.play('offer'); g.ui.objective(f.kind === 'amb' ? 'Отвезите больного в клинику «Санта-Роза»' : `Отвезите пассажира: ${f.to.name}`, true);
+      }
+    } else if (f.st === 'ride') {
+      f.left -= dt; g.ui.timer(Math.max(0, f.left));
+      if (f.left <= 0) return this.shiftEnd(f.kind === 'amb' ? 'Больной не дождался помощи' : 'Пассажир не дождался и ушёл');
+      if (Math.hypot(hero.x - f.to.x, hero.z - f.to.z) < 10 && hero.speed < 3) {
+        const pay = Math.round(F.base + f.dist * F.perM + Math.max(0, f.left)); f.n++; f.sum += pay; g.pay(pay); g.S.jobs[f.kind] = (g.S.jobs[f.kind] || 0) + 1;
+        let msg = `${f.kind === 'amb' ? 'Больной в клинике' : 'Приехали'}: +${fmt$(pay)}`;
+        if (f.n % F.every === 0) { g.pay(F.streak); f.sum += F.streak; msg += ` · ${f.n} подряд — премия ${fmt$(F.streak)}`; }
+        g.ui.toast(msg, 3, 'good'); g.sound.play('cash'); g.ui.timer(null);
+        if (f.kind === 'taxi') { const p = f.p, car = f.car, sx = Math.cos(car.a), sz = -Math.sin(car.a), q = this.freeSpot(car.x + sx * 2.4, car.z + sz * 2.4) || this.freeSpot(car.x - sx * 2.4, car.z - sz * 2.4); if (q) { p.x = q.x; p.z = q.z; p.y = groundY(q.x, q.z); p.vis = true; p.wave = 0; p.dirty = true; } } // пассажир выходит у машины
+        f.st = 'seek'; this.fareNext(); if (!this.cur) return;
+      }
+    }
+    g.ui.goal(`${F.title}: ${plu(f.n, F.words)} · ${fmt$(f.sum)}`);
+  }
+  // конец смены: итог, пассажир в машине выходит
+  shiftEnd(why) {
+    const c = this.cur, g = this.g; if (!c || !c.fare) return;
+    const f = c.fare, F = f.F, h = g.hero;
+    if (f.p && f.st === 'ride') { const q = this.freeSpot(h.x + 2, h.z) || { x: h.x + 2, z: h.z }; f.p.x = q.x; f.p.z = q.z; f.p.y = groundY(q.x, q.z); f.p.vis = f.kind === 'taxi'; f.p.fall = 0; f.p.wave = 0; f.p.dirty = true; }
+    this.cleanup(c); this.cur = null; g.ui.timer(null); g.ui.objective(null);
+    g.ui.toast(`${F.title}: смена окончена${why ? ' — ' + why.toLowerCase() : ''}. ${f.n ? plu(f.n, F.words) + ', ' + fmt$(f.sum) : 'Заказов не было'}`, 4.5, f.n ? 'good' : '');
+    g.save(); this.placeJob();
+  }
   // куда вести героя сейчас: { x, z, name } или null
   target() {
     const c = this.cur, g = this.g;
@@ -287,6 +404,7 @@ export class Missions {
     if (s.type === 'tail') return c.tail ? { x: c.tail.x, z: c.tail.z, name: 'Фургон' } : null;
     if (s.type === 'wreck') return c.target ? { x: c.target.x, z: c.target.z, name: c.target.name || 'Машина' } : null;
     if (s.type === 'rescue') return c.vip ? { x: c.vip.x, z: c.vip.z, name: 'Мигель' } : null;
+    if (s.type === 'fare') { const f = c.fare; return f.st === 'pick' && f.p ? { x: f.p.x, z: f.p.z, name: f.F.who } : f.st === 'ride' && f.to ? f.to : null; }
     return null;
   }
   // события игры: 'incar', 'inboat', 'rob', 'jump', 'pickup', 'cleared', 'wasted', 'busted', 'carlost', 'wrecked'
@@ -307,6 +425,7 @@ export class Missions {
   }
   update(dt, hero) {
     this.sweep(hero);
+    for (const p of this.races) if (p.ring) p.ring.visible = !this.cur; // круги гонок — только когда нет дела
     const c = this.cur, g = this.g; if (!c) return;
     const s = this.step(); if (!s) return; c.t += dt;
     if (s.limit) { c.left -= dt; g.ui.timer(Math.max(0, c.left)); if (c.left <= 0) return this.fail('Время вышло'); }
@@ -326,6 +445,7 @@ export class Missions {
     else if (s.type === 'tail') this.tailUpdate(dt, hero);
     else if (s.type === 'wreck') this.wreckUpdate(dt, hero);
     else if (s.type === 'rescue') this.rescueUpdate(dt, hero);
+    else if (s.type === 'fare') this.fareUpdate(dt, hero);
   }
   // люди и машины прошлого дела: уходят, когда героя рядом нет (на глазах не исчезают)
   sweep(hero) {
@@ -344,12 +464,13 @@ export class Missions {
     for (const f of c.foes) { f.hostile = false; this.left.push({ foe: f, p: f.p }); }
     for (const p of c.people) if (!c.foes.some(f => f.p === p)) this.left.push({ p });
     for (const car of c.cars) { car.halt = false; if (car.job) { car.job = false; g.traffic.clearGoal(car); this.left.push({ car, x: car.x, z: car.z }); } }
-    if (c.race) for (const r of c.race.rivals) if (r.car) { r.car.racer = 0; r.car.k = 1; }
+    if (c.race) for (const r of c.race.rivals) if (r.car) { const q = r.car; q.racer = 0; q.k = 1; if (q.hold && q.st === 'edge') { if (q.hold.lock === q) q.hold.lock = null; q.hold = null; } } // гонка кончилась: перекрёсток впереди соперник больше не держит — иначе, застряв, запер бы его
     if (c.gang) c.gang.hold = false;
     g.ui.goal(null); g.ui.count(null);
   }
   finish() {
     const c = this.cur, g = this.g, m = c.m, S = g.S;
+    if (m.side) return this.finishSide(c);
     this.cleanup(c);
     this.cur = null; S.mission++; g.ui.timer(null); g.ui.objective(null);
     g.pay(m.reward);
@@ -364,14 +485,27 @@ export class Missions {
     if (g.stats) g.stats.story(S.mission);
     g.save(); this.placeJob();
   }
+  // гонка выиграна: время, рекорд, приз
+  finishSide(c) {
+    const g = this.g, m = c.m, S = g.S;
+    this.cleanup(c); this.cur = null; g.ui.timer(null); g.ui.objective(null);
+    if (m.side === 'race') {
+      const T = c.raceT || 0, best = S.races[m.race.id], rec = !best || T < best;
+      if (rec) S.races[m.race.id] = +T.toFixed(1); S.stats.races = (S.stats.races || 0) + 1;
+      g.pay(m.reward); g.sound.play('mission');
+      g.ui.passed(m.title, m.reward, `Время ${tfmt(T)}${best ? (rec ? ' — новый рекорд!' : ' · рекорд ' + tfmt(best)) : ''}`, false, '', 'Гонка выиграна');
+    }
+    g.save(); this.placeJob();
+  }
   fail(why) {
     const c = this.cur, g = this.g; if (!c) return;
+    if (c.fare) return this.shiftEnd(why); // подработка: срыв — это конец смены
     if (c.item && !c.item.gone) g.pickups.remove(c.item);
     if (c.car && !c.car.gone && g.hero.car !== c.car) g.vehicles.remove(c.car); else if (c.car) c.car.keep = 0;
     if (c.vip && c.aboard) { c.vip.vis = true; c.vip.x = g.hero.x + 1.5; c.vip.z = g.hero.z; }
     this.cleanup(c);
     this.cur = null; g.ui.timer(null); g.ui.objective(null);
-    g.ui.toast(`Дело сорвано: ${why.toLowerCase()}. Возьмите его заново у жёлтого круга`, 4.5, 'bad'); g.sound.play('deny');
+    g.ui.toast(c.m.side === 'race' ? `Гонка проиграна: ${why.toLowerCase()}` : `Дело сорвано: ${why.toLowerCase()}. Возьмите его заново у жёлтого круга`, 4.5, 'bad'); g.sound.play('deny');
     this.placeJob();
   }
 }

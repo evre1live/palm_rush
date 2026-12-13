@@ -357,7 +357,7 @@ export class Traffic {
       // объезд стоящего такси (passPlan): сдать назад, уйти вбок, проехать мимо, вернуться в полосу
       let P = c.pass, pk = null; const pl = P && c.passO ? c.passO : this.pickObst(c), sees = !!pl && !(this.ghost && !c.cop); // такси на другом уровне (эстакада над нами или под нами) — не помеха
       if (P && (c.st !== 'edge' || fast || !sees)) P = c.pass = null;
-      if (!P && sees && !fast && c.st === 'edge' && c.hold !== T && (pl.still || 0) > PASS.wait && (c.passCd = (c.passCd || 0) - dt) <= 0) { c.passCd = 0.4; P = c.pass = this.passPlan(c, pl, sStop); c.passO = P ? pl : null; }
+      if (!P && sees && !fast && c.st === 'edge' && (c.hold !== T || rc) && (pl.still || 0) > (rc ? 1 : PASS.wait) && (c.passCd = (c.passCd || 0) - dt) <= 0) { c.passCd = 0.4; P = c.pass = this.passPlan(c, pl, sStop); c.passO = P ? pl : null; }
       if (P) {
         const A0 = nodes[c.from], sP = (pl.x - A0.x) * c.fx + (pl.z - A0.z) * c.fz, yP = -(pl.x - A0.x) * c.fz + (pl.z - A0.z) * c.fx, yb = this.off(e, c.lane);
         const ca = Math.abs(Math.cos(pl.a - Math.atan2(c.fx, c.fz))), sa = Math.sqrt(Math.max(0, 1 - ca * ca)), hl = ca * pl.len / 2 + sa * pl.wid / 2, hw = ca * pl.wid / 2 + sa * pl.len / 2;

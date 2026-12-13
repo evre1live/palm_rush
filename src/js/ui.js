@@ -25,6 +25,7 @@ export class UI {
           <div class="wp" id="h-wp"><canvas id="h-wpi" width="64" height="64"></canvas><b id="h-wpn">Кулаки</b><span id="h-ammo"></span></div></div>
         <div class="h-obj" id="h-obj"><span id="h-objt"></span><span class="h-goal" id="h-goal"></span></div><div class="h-timer" id="h-timer"></div><div class="h-count" id="h-count"></div>
         <div class="toasts" id="toasts"></div>
+        <button class="rp-offer hide" id="rp-offer" data-a="replay"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>Повтор прыжка<i class="key">V</i></button>
         <div class="h-zone" id="h-zone"></div>
         <div class="h-radar"><canvas id="minimap"></canvas><div class="h-clock" id="h-clock">19:00</div></div>
         <div class="h-place" id="h-place"></div>
@@ -45,6 +46,7 @@ export class UI {
       $(`<div id="s-story" class="scr"><div class="story"><div class="st-sub" id="st-sub"></div><div class="st-who" id="st-who"></div><div class="st-text" id="st-text"></div><div class="st-btns"><button class="btn" data-a="storyno">Позже</button><button class="btn pri" data-a="storyok">За дело</button></div></div></div>`),
       $(`<div id="s-pass" class="scr"><div class="pass"><div class="ps-top" id="ps-top">Дело сделано</div><div class="ps-title" id="ps-title"></div><div class="ps-sum" id="ps-sum"></div><div class="ps-text" id="ps-text"></div><button class="btn pri" data-a="passok">Дальше</button></div></div>`),
       $(`<div id="s-comic" class="scr" data-a="comicnext"><div class="cm"><div class="cm-title" id="cm-title"></div><div class="cm-frame" id="cm-frame"><img id="cm-img" alt="" draggable="false"><div class="cm-cap" id="cm-cap"></div></div><div class="cm-hint" id="cm-hint">Коснитесь — дальше</div></div></div>`),
+      $(`<div id="s-replay" class="scr"><div class="rp-bar t"></div><div class="rp-bar b"></div><div class="rp-tag"><i></i>ПОВТОР</div><button class="rp-x" data-a="replayexit">Выйти<span class="kb"> · Esc</span></button></div>`),
       $(`<div id="s-dead" class="scr"><div class="dead" id="dead-box"><b id="dead-title">ПОТРАЧЕНО</b><span id="dead-sub"></span></div></div>`),
       $(`<div id="fade"></div>`),
     );
@@ -98,7 +100,7 @@ export class UI {
   fade(on) { this.el('fade').classList.toggle('on', !!on); }
   // ---- экраны ----
   story(who, text, sub, ok, no, col) { const w = this.el('st-who'); w.textContent = who; w.style.color = col || ''; this.el('st-text').textContent = '«' + text + '»'; this.el('st-sub').textContent = sub || ''; this._ok = ok; this._no = no; this.show('story'); }
-  passed(title, sum, text, final, who) { this.el('ps-top').textContent = final ? 'Сюжет пройден' : 'Дело сделано'; this.el('ps-title').textContent = '«' + title + '»'; this.el('ps-sum').textContent = '+' + fmt$(sum); this.el('ps-text').textContent = text ? (who ? who + ': «' + text + '»' : '— ' + text) : ''; this.show('pass'); }
+  passed(title, sum, text, final, who, top) { this.el('ps-top').textContent = top || (final ? 'Сюжет пройден' : 'Дело сделано'); this.el('ps-title').textContent = '«' + title + '»'; this.el('ps-sum').textContent = '+' + fmt$(sum); this.el('ps-text').textContent = text ? (who ? who + ': «' + text + '»' : '— ' + text) : ''; this.show('pass'); }
   // сценка-комикс (этап 10): кадры по одному; касание или «Ввод» — следующий, после последнего — done. Картинка не пришла — подпись на цветном фоне
   comic(sc, done) {
     if (!sc || !sc.panels || !sc.panels.length) { if (done) done(); return; }
@@ -114,6 +116,12 @@ export class UI {
     const more = C.i < C.sc.panels.length - 1; this.el('cm-cap').textContent = p.cap || '';
     this.el('cm-hint').textContent = this.touch ? (more ? 'Коснитесь — дальше' : 'Коснитесь — продолжить') : (more ? 'Щелчок или Enter — дальше · Esc — пропустить' : 'Щелчок или Enter — продолжить');
     for (const q of C.sc.panels.slice(C.i + 1, C.i + 2)) { const im = new Image(); im.src = 'comics/' + q.img + '.webp'; } // следующий кадр — заранее
+  }
+  // кнопка «Повтор прыжка» (этап 10.2)
+  // кнопка «Повтор прыжка»: на компьютере — сразу под блоком денег и оружия (он выше, когда есть броня)
+  replayOffer(on) {
+    if (on === this.rpOn) return; this.rpOn = on; const b = this.el('rp-offer'); b.classList.toggle('hide', !on);
+    if (on && !this.touch && !this.root.classList.contains('port')) { const st = this.root.querySelector('.h-stat').getBoundingClientRect(), hud = this.el('hud').getBoundingClientRect(); b.style.top = Math.round(st.bottom - hud.top + 8) + 'px'; } else b.style.top = '';
   }
   // пропустить сценку целиком (Esc)
   comicSkip() { const C = this._cm; if (!C) return; C.i = C.sc.panels.length - 1; this.comicNext(); }

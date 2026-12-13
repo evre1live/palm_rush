@@ -238,3 +238,17 @@ canvas{display:block}
 #s-garage .gnote{margin:10px 0 8px;font-size:12px;opacity:.7}
 #s-garage .btn{width:100%}#s-garage .gup .btn{width:auto;min-width:78px}
 @media (orientation:portrait){#s-garage .gpanel{left:8px;right:8px;top:auto;bottom:8px;transform:none;width:auto;max-height:46vh}}
+/* повтор прыжка (этап 10.2): полосы кино, метка «Повтор», выход; кнопка-предложение под заданием */
+#s-replay{background:none;pointer-events:none}#s-replay>*{pointer-events:auto}
+.rp-bar{position:absolute;left:0;right:0;height:9%;background:#000;pointer-events:none!important}.rp-bar.t{top:0}.rp-bar.b{bottom:0}
+.rp-tag{position:absolute;left:1.6em;top:calc(9% + .9em);display:flex;align-items:center;gap:.55em;font-size:1.5em;font-weight:900;letter-spacing:.14em;color:#fff;text-shadow:0 .1em .3em rgba(0,0,0,.6);pointer-events:none!important}
+.rp-tag i{width:.62em;height:.62em;border-radius:50%;background:#ff4f6a;animation:rpblink 1s steps(2) infinite}@keyframes rpblink{50%{opacity:.2}}
+.rp-x{position:absolute;right:1.4em;top:calc(9% + .6em);padding:.5em 1.1em;border-radius:1em;border:2px solid rgba(255,255,255,.5);background:rgba(20,8,28,.6);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.rp-offer{position:absolute;right:1em;top:9.6em;display:flex;align-items:center;gap:.5em;padding:.45em 1em;border-radius:1em;border:2px solid var(--pink);background:rgba(42,16,70,.86);color:#fff;font:inherit;font-size:.92em;font-weight:800;cursor:pointer;pointer-events:auto;animation:rpin .3s ease-out}
+.rp-offer.hide{display:none}.rp-offer svg{width:1.1em;height:1.1em;color:var(--mint,#62f0b4)}.rp-offer .key{font-style:normal;font-size:.8em;padding:.05em .4em;border-radius:.35em;background:rgba(255,255,255,.18)}
+.touch .rp-offer .key,.touch .rp-x .kb{display:none}@keyframes rpin{from{opacity:0;transform:translateY(-.5em)}}
+/* где кнопка «Повтор прыжка»: под оружием (на сенсорном — слева от кнопки паузы); стоя — по центру над подсказкой */
+.touch .rp-offer{right:4.3em;padding:.72em 1.2em;font-size:1em}
+.port .rp-offer{right:auto;left:50%;top:auto;bottom:5.4em;transform:translateX(-50%);animation-name:rpinc}
+.port.touch .rp-offer{bottom:calc(54vmin + 3.8em)}.port.touch.incar .rp-offer{bottom:calc(66vmin + 3.8em)}
+@keyframes rpinc{from{opacity:0;transform:translate(-50%,-.5em)}}

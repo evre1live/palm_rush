@@ -13,6 +13,7 @@ import { buildCity } from './city.js';
 import { makeArt } from './deco.js';
 import { buildBridges } from './bridges.js';
 import { buildBeach, buildPort, buildMarina, containerMeshes } from './lands.js';
+import { buildRamps } from './ramps.js';
 import { cityPlan, makePlanArt } from './plan.js';
 import { Signals } from './signals.js';
 import { dressCity } from './dress.js';
@@ -28,7 +29,7 @@ export async function buildWorld(engine, step = async () => {}) {
   await step(0.22, 'Строим мосты, порт и пляж…');
   buildBridges(world);
   const beach = buildBeach(world), marina = buildMarina(world);
-  buildPort(world);
+  buildPort(world); buildRamps(world); // трамплины по городу (этап 10.2)
   await step(0.36, 'Возводим кварталы…');
   buildCity(world, cityPlan(world));
   await step(0.6, 'Сажаем пальмы…');

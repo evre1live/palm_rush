@@ -20,7 +20,7 @@ const fresh = () => ({
   ach: {},               // достижения: id → когда открыто (этап 10)
   time: 17.6 * 60,       // время суток игры, минуты (начинаем перед закатом)
   playT: 0,              // сколько секунд сыграно (для остывания касс)
-  stats: { kills: 0, cops: 0, cars: 0, robs: 0, loot: 0, busted: 0, wasted: 0, best: 0, dist: 0, exported: 0, helis: 0, races: 0, stunts: 0, fares: 0, patients: 0, gangs: 0, earned: 0 },
+  stats: { kills: 0, cops: 0, cars: 0, robs: 0, loot: 0, busted: 0, wasted: 0, best: 0, dist: 0, exported: 0, helis: 0, races: 0, stunts: 0, gangs: 0, earned: 0 },
   set: { quality: 'auto', zoom: 1, music: 0.45, sfx: 0.8, touch: 'stick', rain: true, seenHelp: false, fps: false, aim: 'auto' },
 });
 export const S = fresh();

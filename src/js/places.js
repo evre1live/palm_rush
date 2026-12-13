@@ -9,14 +9,15 @@ import { CARS, PAINTS } from './vehicles.js';
 import { randomLook } from './people.js';
 import { HALL_SUM } from './halls.js';
 import { HERO_BAG } from './player.js';
+import { LIST } from './side.js';
 
 export const BAG_T = 75; // сколько секунд после налёта в зале герой носит сумку с добычей (в машине — сразу без неё)
 export const HALL_CLOSE = 16; // на сколько метров отойти от зала, чтобы дом встал на место
 export const ROB = { T: [7, 11, 16], sum: [[180, 420], [700, 1300], [3200, 5400]], stars: [2, 3, 4], cool: 300 };
 export const PRICE = { spray: 120, repair: 80, hq: 15000, heal: 0 };
-const COL = { home: 0x62f0b4, rob: 0xff4f9a, gun: 0xff8a3c, spray: 0xb48cff, repair: 0x5fd0ff, garage: 0xffd84a, export: 0x62f0e0, job: 0xffe14a };
+const COL = { home: 0x62f0b4, rob: 0xff4f9a, gun: 0xff8a3c, spray: 0xb48cff, repair: 0x5fd0ff, garage: 0xffd84a, export: 0x62f0e0, job: 0xffe14a, race: 0xf4f0ff };
 // что написать в подсказке и на карте
-export const KIND_NAME = { home: 'Убежище', rob: 'Налёт', gun: 'Оружие', spray: 'Покраска', repair: 'Ремонт', garage: 'Гараж', export: 'Экспорт машин', job: 'Задание', police: 'Полиция', hospital: 'Клиника' };
+export const KIND_NAME = { home: 'Убежище', rob: 'Налёт', gun: 'Оружие', spray: 'Покраска', repair: 'Ремонт', garage: 'Гараж', export: 'Экспорт машин', job: 'Задание', police: 'Полиция', hospital: 'Клиника', race: 'Уличная гонка', ramp: 'Трамплин' };
 const fmt = n => '$' + Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
 export class Places {
@@ -36,7 +37,7 @@ export class Places {
   }
   mark(p) {
     const m = new THREE.Mesh(this.geo, addKeepA(new THREE.MeshBasicMaterial({ map: this.tex, color: COL[p.kind] || 0xffffff, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })));
-    const big = p.kind === 'spray' || p.kind === 'repair' || p.kind === 'export' || p.kind === 'garage';
+    const big = p.kind === 'spray' || p.kind === 'repair' || p.kind === 'export' || p.kind === 'garage' || p.kind === 'race';
     p.r = big ? 3.6 : 1.9; m.scale.setScalar(p.r * 2); m.position.set(p.x, groundY(p.x, p.z) + 0.05, p.z); m.renderOrder = 3; m.userData.p = p;
     this.group.add(m); p.ring = m;
     return m;
@@ -63,8 +64,10 @@ export class Places {
       case 'gun': return hero.foot ? (g.police.stars > 1 ? 'Оружейная закрыта: вас ищет полиция' : `${key} — оружейная «Калибр»`) : 'Оружейная «Калибр»: выйдите из машины';
       case 'spray': return hero.foot ? `${p.name}: приезжайте на машине` : `${key} — перекрасить и починить за ${fmt(PRICE.spray)}${g.police.stars ? ' — розыск снимут' : ''}`;
       case 'repair': return hero.foot ? `${p.name}: приезжайте на машине` : `${key} — починить машину за ${fmt(PRICE.repair)}`;
-      case 'export': return hero.foot ? `Экспорт машин. Сегодня берут: ${this.exportList.map(k => CARS[k].name).join(', ')}` : `${key} — сдать машину на экспорт: ${fmt(this.exportPrice(hero.car))}`;
+      case 'export': { const n = LIST.kinds.filter(k => S.list[k]).length, onList = !hero.foot && LIST.kinds.includes(hero.car.kind) && !S.list[hero.car.kind];
+        return hero.foot ? `Экспорт машин. Сегодня берут: ${this.exportList.map(k => CARS[k].name).join(', ')}. Угон по списку: ${n} из ${LIST.kinds.length}` : `${key} — сдать машину на экспорт: ${fmt(this.exportPrice(hero.car))}${onList ? ` (в списке «Карго» +${fmt(LIST.each)})` : ''}`; }
       case 'job': return g.missions.promptAt(p);
+      case 'race': return g.missions.racePrompt(p);
     }
     return null;
   }
@@ -84,6 +87,7 @@ export class Places {
       case 'repair': if (hero.foot) return false; this.spray(hero.car, PRICE.repair, false); return true;
       case 'export': if (hero.foot) return false; this.sell(hero.car); return true;
       case 'job': return g.missions.useAt(p);
+      case 'race': return g.missions.raceUse(p);
     }
     return false;
   }
@@ -104,6 +108,14 @@ export class Places {
     if (g.police.stars > 0) { g.ui.toast('С полицией на хвосте груз не примут', 2.4, 'bad'); g.sound.play('deny'); return; }
     g.leaveCar(true); g.vehicles.remove(car); g.pay(sum); g.S.stats.exported++; g.sound.play('buy');
     g.ui.toast(`${CARS[car.kind].name} ушла на экспорт: +${fmt(sum)}`, 3.2, 'good'); g.fade(0.5); g.missions.event('export', car);
+    this.listCar(car.kind);
+  }
+  // угон по списку (этап 10.2): первая машина каждого вида — премия; весь список — большая премия
+  listCar(kind) {
+    const g = this.g, S = g.S; if (!LIST.kinds.includes(kind) || S.list[kind]) return;
+    S.list[kind] = 1; const n = LIST.kinds.filter(k => S.list[k]).length, all = n >= LIST.kinds.length, sum = LIST.each + (all ? LIST.all : 0);
+    g.pay(sum); g.sound.play(all ? 'mission' : 'cash');
+    g.ui.toast(all ? `Список «Карго» собран: все ${n} видов! +${fmt(sum)}` : `Угон по списку: ${CARS[kind].name} — ${n} из ${LIST.kinds.length} · +${fmt(sum)}`, 3.6, 'good'); g.save();
   }
   // ---- налёт ----
   startRob(p) {

@@ -36,7 +36,7 @@ await run('мир', `
   const st = g.vehicles.spots; eq(st.length > 40, 'мест стоянок ' + st.length + ', из них на площадках ' + st.filter(s => s.lot).length);
   eq(st.filter(s => s.tag === 'dealer').length === 6, 'у автосалонов машин: ' + st.filter(s => s.tag === 'dealer').length);
   eq(st.some(s => s.tag === 'hero') && st.some(s => s.tag === 'hq'), 'есть место машины героя у отеля и место у гаража');
-  eq(g.flams.length === 10, 'фламинго ' + g.flams.length);
+  eq(g.flams.length === 50, 'фламинго ' + g.flams.length);
   eq(g.peds.walkers.length > 150 && d.people.free.length > 60, 'прохожих ' + g.peds.walkers.length + ', свободных мест людей ' + d.people.free.length);
   eq(g.traffic.cars.length === 34 && g.traffic.cars.filter(c => c.cop).length === 3, 'машин потока 34, патрульных 3');
 `);
@@ -147,7 +147,7 @@ await run('сервис', `
   const rep = place('repair'); car.place(rep.x, rep.z, 0); car.hurt(60); h.x = car.x; h.z = car.z; g.hud(0.1); g.use(); eq(car.hp === car.maxHp && S.money === 300, 'ремонт: машина цела, −$80');
   // экспорт
   const ex = place('export'); car.place(ex.x, ex.z, 0); h.x = car.x; h.z = car.z; g.hud(0.1); const price = g.places.exportPrice(car); g.use();
-  eq(h.mode === 'foot' && car.gone && S.money === 300 + price && S.stats.exported === 1, 'экспорт: машина сдана за $' + price);
+  eq(h.mode === 'foot' && car.gone && S.money === 300 + price + 400 && S.stats.exported === 1 && S.list.sedan === 1, 'экспорт: машина сдана за $' + price + ' и +$400 — седан был в списке «Карго» (этап 10.2)');
   // гараж
   const hq = place('hq'); tp(hq.x, hq.z); g.hud(0.1); g.use(); eq(!S.hq, 'гараж без денег не купить: ' + d.ui.el('hint').textContent);
   S.money = 20000; g.use(); eq(S.hq && S.money === 5000, 'гараж куплен за $15 000'); g.use(); d.sim(1.2); eq(h.health === 100, 'в гараже можно отдохнуть');
@@ -173,7 +173,7 @@ await run('трамплин', `
   const L = M.landAt(car.x, car.z);
   eq(flew && top > 1, 'купе взлетело с трамплина в порту: высота ' + top.toFixed(1) + ' м, скорость на взлёте до ' + (car.P.vmax * 3.6).toFixed(0) + ' км/ч');
   eq(!!h.car && !!L && L.id === 'dock', 'перелетело канал и встало на восточном причале: x=' + car.x.toFixed(1) + ' (' + (L ? L.id : 'нет земли') + ')');
-  eq(S.jumps.port === 1 && S.money === m0 + 500, 'премия за трюк: +$500');
+  eq(S.jumps.port >= 1 && S.money === m0 + 500, 'премия за трюк: +$500 (длина прыжка в сохранении: ' + S.jumps.port + ' м)');
   eq(slowAir > 1 && g.slowT <= 0.3, 'в полёте время замедляется (в воздухе ' + airT.toFixed(1) + ' с игры), после приземления — снова обычное');
   g.stopT = 0; g.slowMo(0.4, 1); const w1 = g.warp(0.02); g.slowT = 0; g.hitStop(0.05); const w2 = g.warp(0.02), w3 = g.warp(0.02), w4 = g.warp(0.02), w5 = g.warp(0.02);
   eq(Math.abs(w1 - 0.008) < 1e-6 && w2 < 0.001 && w3 < 0.001 && w4 < 0.001 && w5 === 0.02, 'замедление: кадр 20 мс идёт как 8 мс; остановка на ударе 50 мс: три кадра почти стоят, четвёртый — обычный');
@@ -805,6 +805,71 @@ await run('сюжет', `
     put({ mission: 4, story: 8 }); d.start(false); const a = S.mission; put({ mission: 8, story: 8 }); d.start(false); const b2 = S.mission; put({ mission: 7 }); d.start(false); const c2 = S.mission; put({ mission: 3, story: 20 }); d.start(false); const d2 = S.mission;
     eq(a === 6 && b2 === 18 && c2 === 18 && d2 === 3 && S.story === 20 && S.money === 999, 'старые сохранения: 4 из 8 → ' + a + ' из 20, весь старый сюжет → ' + b2 + ', до этапа 8 → ' + c2 + ', новое → ' + d2);
     if (was) localStorage.setItem('palmrush.v1', was); else localStorage.removeItem('palmrush.v1'); }
+`);
+
+// этап 10.2: занятия — трамплины и повтор прыжка, уличные гонки, такси и скорая, угон по списку, пятьдесят фламинго
+await run('занятия', `
+  fresh(); g.god = true; const MS = g.missions, P = g.police, V = g.vehicles, T = g.traffic, SD = d.STORY && d.SIDE;
+  const carTo = (p) => { const c = h.car; c.place(p.x, p.z, c.a); c.vx = c.vz = 0; h.x = c.x; h.z = c.z; d.sim(0.4); };
+  const mount = (kind, x, z, a = 0) => { if (h.car) { const o = h.car; g.leaveCar(true); V.remove(o); } const c = V.spawn(kind, null, x, z, a, {}); tp(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7); g.enter(); d.sim(0.2); return h.car === c ? c : null; };
+  const toasts = () => d.ui.el('toasts').textContent;
+  // ---------- трамплины ----------
+  eq(d.RAMPS.length === 10, 'трамплинов в городе: ' + d.RAMPS.length);
+  { let okN = 0; const bad = [];
+    for (const r of d.RAMPS) { if (r.id === 'port') continue; P.clear(true);
+      const c = mount('rush', r.x - r.fx * 26, r.z - r.fz * 26, r.a); if (!c) { bad.push(r.id + ': не сел'); continue; }
+      const m0 = S.money; drive(1); let flew = false, t = 0; for (; t < 9; t += 0.1) { d.sim(0.1); if (h.car && h.car.fly) flew = true; if (flew && h.car && !h.car.fly && (h.car.air || 0) < 0.05) break; if (!h.car) break; }
+      g.auto = null; d.sim(0.3);
+      const ok = flew && S.jumps[r.id] >= 9 && S.money >= m0 + 500 && h.car && M.surface(h.car.x, h.car.z) !== 'water' && !h.car.dead;
+      if (ok) okN++; else bad.push(r.id + ': ' + (flew ? 'летел' : 'не взлетел') + ', прыжок ' + (S.jumps[r.id] || 0) + ' м, ' + (h.car ? M.surface(h.car.x, h.car.z) : 'без машины')); }
+    eq(okN === 9, 'с девяти новых трамплинов купе взлетает и садится на сушу, каждый трюк — +$500: ' + okN + ' из 9' + (bad.length ? ' [' + bad.join('; ') + ']' : '')); }
+  { const bad = V.spots.filter(s => d.RAMPS.some(r => { if (r.id === 'port') return false; const dx = s.x - r.x, dz = s.z - r.z, u = dx * r.fx + dz * r.fz; return u > -30 && u < 45 && Math.abs(dx * r.fz - dz * r.fx) < 5; }));
+    eq(!bad.length, 'на разгоне и посадке у трамплинов машины не паркуются' + (bad.length ? ': ' + bad.map(s => s.x.toFixed(0) + ',' + s.z.toFixed(0)).join(' ') : '')); }
+  eq(Object.keys(S.jumps).length === 9 && S.stats.stunts >= 9 && toasts().length > 0, 'трюки в сохранении: ' + Object.entries(S.jumps).map(([k, v]) => k + ' ' + v + ' м').join(', '));
+  { const R = g.replay; eq(!!R.offer && R.count > 30, 'после прыжка предложен повтор (записей ' + R.count + ')'); const c = h.car, x0 = c.x, z0 = c.z;
+    d.H.replay(); eq(d.G.state === 'replay' && R.on, 'повтор начался: мир стоит, машина едет по записи');
+    let moved = 0; for (let i = 0; i < 40 && R.on; i++) { R.step(0.05, c); moved = Math.max(moved, Math.hypot(c.x - x0, c.z - z0)); }
+    eq(moved > 8, 'в повторе машина проезжает разгон и прыжок заново: до ' + moved.toFixed(0) + ' м от места'); d.H.replayexit(); eq(d.G.state === 'play' && Math.hypot(c.x - x0, c.z - z0) < 0.01, 'повтор кончился — машина там же, где была'); }
+  { S.jumps = {}; const last = d.RAMPS.find(r => r.id === 'isle'); for (const r of d.RAMPS) if (r !== last) S.jumps[r.id] = 12; const m0 = S.money; g.stunt('isle', 14); eq(S.money === m0 + 5500 && toasts().includes('Все 10 трюков'), 'десятый трюк — премия $5 000 сверху'); }
+  { const m0 = S.money; g.stunt('isle', 20); const a = toasts().includes('20 м — рекорд!'); g.stunt('isle', 15); eq(a && toasts().includes('15 м (рекорд — 20 м)') && S.money === m0 && S.jumps.isle === 20, 'повторный прыжок — без денег, дальше прежнего — рекорд'); }
+  { const B = g.blips(); eq(B.filter(b => b.kind === 'race').length === 4 && !B.some(b => b.kind === 'ramp'), 'на радаре круги четырёх гонок; трамплины все сделаны — меток нет'); S.jumps = {}; eq(g.blips().filter(b => b.kind === 'ramp' && b.full).length === 10, 'несделанные трамплины — на карте паузы (не на радаре)'); }
+  // ---------- уличные гонки ----------
+  { const RP = d.PLACES.filter(p => p.kind === 'race'); eq(RP.length === 4 && RP.every(p => M.surface(p.x, p.z) === 'road'), 'кругов уличных гонок: ' + RP.length + ', все на дороге');
+    const p = RP.find(q => q.race.id === 'downtown'); P.clear(true); mount('rush', p.x, p.z, 0); g.hud(0.1); eq(d.ui.el('hint').textContent.includes('уличная гонка «Даунтаун»') && d.ui.el('hint').textContent.includes('$1 500'), 'на машине в круге: ' + d.ui.el('hint').textContent);
+    const m0 = S.money; g.use(); const R = MS.cur && MS.cur.race; eq(!!R && MS.cur.m.side === 'race' && R.rivals.length === 2, 'гонка началась, соперники: ' + (R ? R.rivals.map(r => r.name).join(', ') : '—'));
+    d.sim(0.3); eq(R.st === 'count', 'отсчёт: герой уже на старте'); d.sim(3.3); eq(R.st === 'go', 'старт');
+    const s0 = R.rivals.map(r => [r.car.x, r.car.z]); let vm = 0; for (let k = 0; k < 10; k++) { d.sim(0.5); vm = Math.max(vm, ...R.rivals.map(r => r.car.v)); } eq(vm > 12, 'соперники разгоняются: до ' + vm.toFixed(1) + ' м/с');
+    { const mv = R.rivals.map((r, i) => Math.hypot(r.car.x - s0[i][0], r.car.z - s0[i][1])); eq(mv.every(m => m > 10), 'герой стоит на старте — соперник сзади объезжает его: за 5 с ' + mv.map(m => m.toFixed(0) + ' м').join(' и ')); }
+    for (const q of R.pts) carTo(q);
+    eq(d.G.state === 'pass' && d.ui.el('ps-top').textContent === 'Гонка выиграна' && S.money === m0 + 1500 && S.races.downtown > 0, 'гонка выиграна: +$1 500, время ' + S.races.downtown + ' с · ' + d.ui.el('ps-text').textContent); d.H.passok();
+    carTo(p); g.hud(0.1); eq(d.ui.el('hint').textContent.includes('$400') && d.ui.el('hint').textContent.includes('лучшее время'), 'повторная гонка — приз меньше: ' + d.ui.el('hint').textContent);
+    g.use(); const R2 = MS.cur.race; d.sim(3.8); const r = R2.rivals[0], F = R2.pts[R2.pts.length - 1]; r.cp = R2.pts.length - 1; T.put(r.car, F.e, F.e.a, F.t * F.e.len); d.sim(0.3);
+    eq(!MS.cur && toasts().includes('Гонка проиграна'), 'соперник первым — гонка проиграна'); d.sim(0.5); eq(!!MS.job, 'жёлтый круг сюжета на месте'); }
+  // ---------- такси ----------
+  { P.clear(true); const hm = d.PLACES.find(p => p.id === 'home'), ne = M.nearestEdge(hm.x + 30, hm.z); const c = mount('taxi', ne.px, ne.pz, 0); g.hud(0.1);
+    eq(!!c && d.ui.el('hint').textContent.includes('подработка: такси'), 'в такси: ' + d.ui.el('hint').textContent);
+    const m0 = S.money; g.use(); const f = MS.cur && MS.cur.fare; eq(!!f && f.kind === 'taxi' && f.st === 'pick' && f.p.vis && f.p.wave > 0, 'смена началась: пассажир машет в ' + (f ? Math.hypot(f.p.x - h.x, f.p.z - h.z).toFixed(0) : '—') + ' м');
+    eq(MS.target() && MS.target().name === 'Пассажир', 'маяк — над пассажиром');
+    { const p = f.p; c.place(p.x + 3, p.z, c.a); c.vx = c.vz = 0; d.sim(0.3); } eq(f.st === 'ride' && !f.p.vis && d.ui.el('h-timer').classList.contains('on'), 'подъехал и встал — пассажир сел: ' + d.ui.el('h-obj').textContent);
+    carTo(f.to); eq(S.jobs.taxi === 1 && S.money > m0 && f.st === 'pick' && f.n === 1, 'довёз: +$' + (S.money - m0) + ', следующий пассажир ждёт'); eq(d.ui.el('h-goal').textContent.startsWith('Такси: 1 пассажир ·'), 'строка смены: ' + d.ui.el('h-goal').textContent);
+    g.use(); eq(!MS.cur && toasts().includes('смена окончена'), '«Дело» ещё раз — смена окончена');
+    g.use(); const f2 = MS.cur.fare; { const p = f2.p; c.place(p.x + 3, p.z, c.a); c.vx = c.vz = 0; d.sim(0.3); } d.sim(f2.left + 1); eq(!MS.cur && toasts().includes('не дождался'), 'опоздал — пассажир ушёл, смена окончена');
+    g.use(); d.sim(0.2); g.leaveCar(true); d.sim(0.2); eq(!MS.cur && toasts().includes('вышли из машины'), 'вышел из такси — смена окончена'); }
+  // ---------- скорая ----------
+  { P.clear(true); const hp = d.PLACES.find(p => p.id === 'hospital'), ne = M.nearestEdge(hp.x + 40, hp.z); const c = mount('amb', ne.px, ne.pz, 0);
+    const m0 = S.money; g.use(); const f = MS.cur && MS.cur.fare; eq(!!f && f.kind === 'amb' && f.p.fall === 1, 'смена на скорой: больной лежит на тротуаре');
+    { const p = f.p; c.place(p.x + 3, p.z, c.a); c.vx = c.vz = 0; d.sim(0.3); } eq(f.st === 'ride' && f.to.name.includes('Санта-Роза'), 'больной в машине — в клинику');
+    carTo(f.to); eq(S.jobs.amb === 1 && S.money > m0, 'больной в клинике: +$' + (S.money - m0)); g.use(); }
+  // ---------- угон по списку ----------
+  { P.clear(true); const L = d.SIDE.LIST, ex = d.PLACES.find(p => p.id === 'export'); S.list = {};
+    const c = mount('hatch', ex.x, ex.z, 0); g.hud(0.1); eq(d.ui.el('hint').textContent.includes('в списке «Карго»'), 'на складе: ' + d.ui.el('hint').textContent);
+    const m0 = S.money; g.places.sell(c); eq(S.list.hatch === 1 && S.money - m0 >= L.each && toasts().includes('1 из 12'), 'первая машина по списку: +$' + (S.money - m0));
+    for (const k of L.kinds) if (k !== 'noche') S.list[k] = 1; const c2 = mount('noche', ex.x, ex.z, 0), m1 = S.money; g.places.sell(c2); eq(S.money - m1 >= L.each + L.all && toasts().includes('собран'), 'последняя — весь список: +$' + (S.money - m1));
+    const pc = mount('police', ex.x, ex.z, 0); g.places.sell(pc); eq(!!h.car && toasts().includes('не возьмут'), 'патрульную не берут'); g.leaveCar(true); }
+  // ---------- фламинго ----------
+  { eq(g.flams.length === 50, 'фламинго: ' + g.flams.length); const F = g.pickups.list.filter(i => i.kind === 'flam'); eq(F.every(i => M.surface(i.x, i.z) !== 'water'), 'все на суше');
+    const it = F.find(i => i.id === 'f30'); const m0 = S.money; g.take(it); eq(S.money === m0 + 200 && toasts().includes('из 50'), 'найден фламинго: ' + toasts().match(/Розовый фламинго[^·]*/)); }
+  eq(g.legend().length === 12, 'в легенде карты гонки и трамплины');
 `);
 
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);
