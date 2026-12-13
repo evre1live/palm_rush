@@ -33,6 +33,8 @@ import { Game } from './game.js';
 import { S, load, save, reset, hasSave, exportCode, importCode, adopt } from './save.js';
 import { WORDER } from './combat.js';
 import { Replay } from './replay.js';
+import { FIXED, assign, actName, keyLabel } from './keys.js';
+import { Photo, PHOTO } from './photo.js';
 
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -47,6 +49,7 @@ async function boot() {
   const coarse = matchMedia('(pointer: coarse)').matches;
   let game = null, engine = null, mini = null, world = null;
   const input = new Input(); input.enabled = false;
+  const photo = new Photo(), _pe = new THREE.Vector3(), _pt = new THREE.Vector3(), _ps = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0); // фоторежим (этап 11.2)
   const H = {
     onShow: (name) => { G.state = name; if (input) input.enabled = name === 'play'; if (engine) engine.shadowDirty = true; },
     cont: () => start(false),
@@ -55,6 +58,17 @@ async function boot() {
     helpok: () => { sound.play('click'); if (!S.set.seenHelp) { S.set.seenHelp = true; save(); } back(G.helpRet); },
     settings: () => { G.setRet = G.state; sound.play('click'); ui.settings(S, engine.quality); },
     back: () => { sound.play('click'); save(); back(G.setRet); },
+    // свои клавиши (этап 11.2): экран «Клавиши» из настроек; щелчок по клавише — ждём новую (Esc — отмена), занятую — обмен
+    keys: () => { sound.play('click'); input.capture = null; ui.keys(input.map); },
+    kback: () => { sound.play('click'); input.capture = null; save(); ui.settings(S, engine.quality); },
+    kreset: () => { sound.play('click'); input.capture = null; S.set.keys = {}; const m = input.setKeys(null); ui.setKeys(m); save(); ui.keys(m, null, 'Все клавиши — как было'); },
+    kset: (ds) => { const id = ds.k; if (!input.map[id]) return; sound.play('click'); ui.keys(input.map, id);
+      input.capture = (code) => {
+        if (code === 'Escape') { ui.keys(input.map); return; }
+        if (FIXED.test(code)) { ui.keys(input.map, null, `«${keyLabel(code)}» не назначить: Esc, 1–6 и системные клавиши заняты`, true); return; }
+        const r = assign(S.set.keys, id, code); S.set.keys = r.over; const m = input.setKeys(S.set.keys); ui.setKeys(m); save(); sound.play('click');
+        ui.keys(m, null, `«${actName(id)}» — ${keyLabel(m[id])}` + (r.swapped ? `; «${actName(r.swapped)}» — теперь ${keyLabel(m[r.swapped])}` : ''));
+      }; },
     pause: () => { if (G.state !== 'play' || game.hero.down) return; sound.play('click'); sound.pause(true); sound.siren(0); showPause(); },
     resume: () => { if (G.state !== 'pause') return; sound.play('click'); sound.pause(false); ui.show('play'); },
     stats: () => { if (G.state !== 'pause') return; sound.play('click'); const { c, P } = game.progress(); ui.stats(P, game.ach.list(c), game.statsNums(), game.ach.count()); }, // итоги (этап 10.3)
@@ -83,6 +97,15 @@ async function boot() {
     replay: () => { const car = game.hero.car; if (G.state !== 'play' || !replay.offer || !car || game.time > replay.offer.until) return; if (replay.start(car, replay.offer.at)) { replay.apply(car, replay.cur); game.cam.x = car.x; game.cam.z = car.z; game.zoom = S.set.zoom * replay.zoomK(); ui.replayOffer(false); sound.play('click'); ui.show('replay'); } }, // повтор — сразу склейкой к началу разгона
     replayexit: () => { if (G.state !== 'replay') return; const car = game.hero.car; if (car) replay.stop(car); else replay.on = false; ui.show('play'); },
     buy: (d) => game.buy(d.id),
+    // фоторежим (этап 11.2): из паузы (или клавишей в игре); мир стоит, камера облетает героя; выход — назад на паузу
+    photo: () => { if (G.state === 'play') H.pause(); if (G.state !== 'pause') return; const h = game.hero, t = photoTarget(); photo.start(t.a, S.time, !!(h.car || h.boat));
+      engine.post.fx.filter = 0; U.uSeeD.value.w = 0; engine.setView('chase', 320); ui.photoHide(); ui.photoLabels(PHOTO.filters[0][0], PHOTO.times[0][0]); ui.photoHint(id => keyLabel(input.map[id])); sound.play('click'); ui.show('photo'); },
+    photoExit: () => { if (G.state !== 'photo') return; S.time = photo.stop(); game.relight(); engine.post.fx.filter = 0; ui.photoHide(); engine.setView('iso'); sound.play('click'); showPause(); },
+    photoFilter: () => { if (G.state !== 'photo') return; const f = photo.nextFilter(); engine.post.fx.filter = f[1]; ui.photoLabels(f[0], PHOTO.times[photo.time][0]); sound.play('click'); },
+    photoTime: () => { if (G.state !== 'photo') return; const t = photo.nextTime(); S.time = t[1] == null ? photo.time0 : t[1]; game.relight(); ui.photoLabels(PHOTO.filters[photo.filter][0], t[0]); sound.play('click'); },
+    photoShot: () => { if (G.state === 'photo') { G.snap = true; sound.play('shutter', 1); } },
+    photoShare: () => { const b = photo.blob; if (!b || !navigator.share) return; try { navigator.share({ files: [new File([b], 'palm-rush.png', { type: 'image/png' })], title: 'PALM RUSH' }).catch(() => {}); } catch (e) { /* не поделиться */ } },
+    photoBack: () => { sound.play('click'); ui.photoHide(); },
     opt: (k, v) => {
       if (k === 'quality') { S.set.quality = v; G.autoQ = null; applyQuality(); }
       else if (k === 'zoom') S.set.zoom = +v;
@@ -90,19 +113,30 @@ async function boot() {
       else if (k === 'sfx') { S.set.sfx = +v; sound.setVol(S.set.music, S.set.sfx); }
       else if (k === 'rain') { S.set.rain = !!v; game.weather.on = !!v; }
       else if (k === 'fps') { S.set.fps = !!v; if (!v) ui.setFps(null); }
+      else if (k === 'rumble') { S.set.rumble = !!v; if (v) game.rumble(0.5, 0.25, 160); } // отдача (этап 11.2): включили — коротко дрогнет
+      else if (k === 'tbk' || k === 'tba' || k === 'tbl') { const tb = S.set.tb = { ...(S.set.tb || {}) }; if (k === 'tbl') tb.left = !!v; else tb[k === 'tbk' ? 'k' : 'a'] = +v; ui.applyPad(tb); input.padK = ui.padK; } // кнопки на телефоне (этап 11.2)
     },
   };
   const back = (to) => { if (to === 'menu') ui.menu(hasSave() || !!G.started); else if (to === 'pause') showPause(); else ui.show('play'); };
   // метка на карте паузы (этап 11): щелчок или касание; рядом с меткой — убрать
   const mapTap = (e) => { if (G.state !== 'pause') return; const cv = ui.el('bigmap'), r = cv.getBoundingClientRect(); const w = mini.unproject((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height); if (!w) return;
     const wp = game.setWaypoint(w.x, w.z); sound.play('click'); mini.drawFull(cv, game.hero, game.blips(), game.time); ui.toast(wp ? 'Метка поставлена: стрелки поведут к ней, когда вы в машине' : 'Метка убрана', 2.2, 'good'); };
+  // цель фоторежима: машина или катер героя, иначе он сам (a — куда смотрит)
+  const photoTarget = () => { const h = game.hero, v = h.car || h.boat; return v ? { x: v.x, z: v.z, y: (v.el || 0) + (v.air || 0), a: v.a, car: true } : { x: h.x, z: h.z, y: h.p.y || 0, a: h.a || 0, car: false }; };
+  { const P = new Map(); let pd = 0; // фоторежим: тянуть — повернуть, два пальца — ближе и дальше, колесо — тоже
+    addEventListener('pointerdown', (e) => { if (G.state !== 'photo' || (e.target.closest && e.target.closest('button,a,img'))) return; P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const [a, b] = [...P.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+    addEventListener('pointermove', (e) => { if (G.state !== 'photo' || !P.has(e.pointerId)) return; const q = P.get(e.pointerId);
+      if (P.size === 1) photo.drag((e.clientX - q[0]) / Math.max(1, innerWidth), (e.clientY - q[1]) / Math.max(1, innerHeight));
+      P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd > 0 && d > 0) photo.zoom(pd / d); pd = d; } });
+    const up = (e) => { P.delete(e.pointerId); pd = 0; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    addEventListener('wheel', (e) => { if (G.state === 'photo') photo.zoom(e.deltaY > 0 ? 1.1 : 1 / 1.1); }, { passive: true }); }
   const showPause = () => { ui.pause(S, game.legend(), game.police.stars, game.progress().P.total); const cv = ui.el('bigmap'); mini.drawFull(cv, game.hero, game.blips(), game.time); };
   const ui = new UI(root, H);
   ui.el('bigmap').addEventListener('pointerdown', mapTap); // метка на карте (этап 11)
   input.on = {
     enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'comic') H.comicnext(); else if (G.state === 'help') H.helpok(); },
     use: () => { if (G.state === 'play') game.use(); },
-    pause: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'set') H.back(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } else if (G.state === 'replay') H.replayexit(); else if (G.state === 'stats') H.statsback(); },
+    pause: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'set') H.back(); else if (G.state === 'keys') H.kback(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } else if (G.state === 'replay') H.replayexit(); else if (G.state === 'stats') H.statsback(); else if (G.state === 'photo') { if (!ui.el('ph-prev').classList.contains('hide')) H.photoBack(); else H.photoExit(); } },
     map: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); },
     horn: () => { if (G.state === 'play') game.horn(); },
     mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); },
@@ -112,10 +146,12 @@ async function boot() {
     cam: () => {},
     replay: () => H.replay(),
     retry: () => H.retry(),
+    photo: () => { if (G.state === 'photo') H.photoExit(); else H.photo(); }, // фоторежим (этап 11.2)
   };
   input.bindMouse(canvas);
   input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-fire'), 'fire'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-hand'), 'hand'], [ui.el('tb-enter'), 'enter', 'enter'], [ui.el('tb-use'), 'use', 'use'], [ui.el('tb-wpn'), 'next', 'next'], [ui.el('tb-horn'), 'horn', 'horn']]);
   if (coarse) { input.touch = true; ui.setTouch(true); }
+  input.setKeys(S.set.keys); ui.setKeys(input.map); ui.applyPad(S.set.tb); input.padK = ui.padK; // свои клавиши и кнопки телефона (этап 11.2)
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !ui.touch) { input.touch = true; ui.setTouch(true); if (mini) mini.resize(Math.round(150 * ui.hs)); } }, true);
   addEventListener('contextmenu', e => e.preventDefault());
 
@@ -225,27 +261,33 @@ async function boot() {
       F.mistCol.setRGB(0.82 + (0.1 - 0.82) * n, 0.74 + (0.09 - 0.74) * n, 0.75 + (0.15 - 0.75) * n); F.rayCol.setRGB(0.98, 0.5, 0.36).multiplyScalar(0.34 * (1 - 0.6 * n)); }
     // камера
     const shx = game.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * game.shake * 0.5 : 0;
-    engine.look(game.cam.x + shx + game.camK.x, game.cam.z + shx * 0.6 + game.camK.z, game.zoom, 0);
-    sprops.update(game.cam.x, game.cam.z, SPR.iso / game.zoom + SPR.isoPad); dress.update(game.cam.x, game.cam.z, SPR.iso / game.zoom + SPR.isoPad);
+    const pt = st === 'photo' ? photoTarget() : null; // фоторежим (этап 11.2): камера с перспективой облетает героя
+    if (pt) { const kd = dt * 0.35; if (input.held('left')) photo.drag(-kd, 0); if (input.held('right')) photo.drag(kd, 0); if (input.held('up')) photo.drag(0, kd * 0.6); if (input.held('down')) photo.drag(0, -kd * 0.6);
+      photo.eye(pt, _pe, _pt); _ps.set(_pt.x, 0, _pt.z); engine.lookPersp(_pe, _pt, _up, photo.fov, _ps, 90); }
+    else engine.look(game.cam.x + shx + game.camK.x, game.cam.z + shx * 0.6 + game.camK.z, game.zoom, 0);
+    const vx = pt ? pt.x : game.cam.x, vz = pt ? pt.z : game.cam.z, vr = pt ? 70 : SPR.iso / game.zoom + SPR.isoPad;
+    sprops.update(vx, vz, vr); dress.update(vx, vz, vr);
     const play = st === 'play' || st === 'dead';
     game.dfx.update(play ? gdt : 0, car, engine, ng, play && !!car, wx.wet);
     game.fx.update(play ? gdt : 0, engine, ng);
     game.routeFx.update(st === 'pause' ? 0 : dt, play ? game.route : null, play && !!game.route, game.time);
-    if (st !== 'pause') spinSites(world, dt, game.cam.x, game.cam.z);
+    if (st !== 'pause' && st !== 'photo') spinSites(world, dt, game.cam.x, game.cam.z);
     if (st === 'play' || st === 'dead' || st === 'story' || st === 'pass' || st === 'shop') game.hud(st === 'play' || st === 'dead' ? dt : 0, st === 'play' || st === 'dead' ? mini : null);
     ui.root.classList.toggle('driveby', !!car && h.armed && h.gun.gun === 1);
-    people.draw(game.cam.x, game.cam.z, Math.hypot(engine.halfW, engine.halfH / Math.sin(CAM.pitch)) + 6);
+    people.draw(vx, vz, pt ? 80 : Math.hypot(engine.halfW, engine.halfH / Math.sin(CAM.pitch)) + 6);
     // отражения на машинах: панорама города вокруг героя — по грани за кадр
     envHide.length = 0; if (car) envHide.push(car.group); for (const t of people.types) envHide.push(t.mesh);
     engine.env.update(engine.scene, h.x, 1.05, h.z, envHide, engine.night, wx.rain, !!engine.sun.shadow.map || !engine.sun.castShadow);
     engine.render();
+    if (G.snap) { G.snap = false; try { canvas.toBlob((b) => { if (!b) return; photo.blob = b; photo.shots++; S.stats.photos = (S.stats.photos || 0) + 1; if (photo.url) URL.revokeObjectURL(photo.url); photo.url = URL.createObjectURL(b);
+      let share = false; try { share = !!(navigator.canShare && navigator.canShare({ files: [new File([b], 'palm-rush.png', { type: 'image/png' })] })); } catch (e) { /* нет */ } ui.photoPreview(photo.url, share); }, 'image/png'); } catch (e) { G.snapErr = String(e); } } // снимок — сразу после кадра
     window.__frames = (window.__frames || 0) + 1;
     { const F = G.fc || (G.fc = { t0: now, n: 0 }); F.n++; const el = now - F.t0; if (el >= 500) { G.fpsNow = el > 2000 ? 0 : Math.round(F.n * 1000 / el); F.t0 = now; F.n = 0; if (S.set.fps) ui.setFps(G.fpsNow, engine.quality, engine.scale); } }
     if (st === 'play' && S.set.quality === 'auto' && !G.fixedDt) autoQ(now); else if (G.aq) G.aq.last = now;
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO };
   ui.loading(1, 'Готово'); await frame();
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

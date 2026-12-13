@@ -2,6 +2,7 @@
 // пауза с картой города, настройки, оружейная, реплики сюжета, сенсорное управление.
 import { WEAPONS, WORDER, ARMOR_PRICE, iconCanvas } from './combat.js';
 import { MISSIONS } from './missions.js';
+import { ACTS, keyLabel } from './keys.js';
 
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
 export const fmt$ = n => '$' + Math.round(n).toLocaleString('ru-RU').replace(/[  ]/g, ' ');
@@ -40,11 +41,15 @@ export class UI {
           <button id="tb-brake" class="tb car">Тормоз</button><button id="tb-hand" class="tb car sm">Ручник</button><button id="tb-horn" class="tb car sm">Сигнал</button></div></div>
       </div>`),
       $(`<div id="s-pause" class="scr dim"><div class="panel wide"><h2>Пауза</h2><div class="p-cols"><div class="p-map"><canvas id="bigmap" width="800" height="700"></canvas><div class="legend" id="legend"></div><div class="map-tip" id="map-tip"></div></div>
-        <div class="p-side"><div class="p-stats" id="p-stats"></div><button class="btn pri" data-a="resume">Продолжить</button><button class="btn" data-a="stats">Итоги</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="menu">В главное меню</button></div></div></div></div>`),
+        <div class="p-side"><div class="p-stats" id="p-stats"></div><button class="btn pri" data-a="resume">Продолжить</button><div class="p-row"><button class="btn" data-a="stats">Итоги</button><button class="btn" data-a="photo">Фото</button></div><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="menu">В главное меню</button></div></div></div></div>`),
       $(`<div id="s-stats" class="scr dim"><div class="panel wide sx"><div class="sx-h"><h2>Итоги</h2><div class="sx-pct"><b id="sx-pct">0 %</b><span>игры пройдено</span></div></div>
         <div class="sx-cols"><div class="sx-col"><h3>Прогресс</h3><div class="sx-rows" id="sx-rows"></div><h3>Цифры</h3><div class="sx-nums" id="sx-nums"></div></div>
         <div class="sx-col"><h3>Награды <span id="sx-achn"></span></h3><div class="sx-ach" id="sx-ach"></div></div></div><button class="btn pri" data-a="statsback">Назад</button></div></div>`),
       $(`<div id="s-set" class="scr dim"><div class="panel"><h2>Настройки</h2><div class="set" id="set-body"></div><button class="btn pri" data-a="back">Готово</button></div></div>`),
+      $(`<div id="s-photo" class="scr"><div class="ph-top"><button class="ph-back" data-a="photoExit" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>Фоторежим</b><span class="ph-hint" id="ph-hint"></span></div>
+        <div class="ph-bar"><button class="ph-chip" data-a="photoFilter" id="ph-f"></button><button class="ph-shutter" data-a="photoShot" aria-label="Снять"><i></i></button><button class="ph-chip" data-a="photoTime" id="ph-t"></button></div>
+        <div class="ph-prev hide" id="ph-prev"><img id="ph-img" alt="Снимок"><div class="ph-act"><a class="btn pri" id="ph-save" download="palm-rush.png">Сохранить</a><button class="btn hide" data-a="photoShare" id="ph-share">Поделиться</button><button class="btn" data-a="photoBack">Ещё снимок</button></div></div></div>`),
+      $(`<div id="s-keys" class="scr dim"><div class="panel wide"><h2>Клавиши</h2><div class="keys" id="keys-body"></div><div class="k-msg" id="k-msg"></div><div class="k-btns"><button class="btn" data-a="kreset">Как было</button><button class="btn pri" data-a="kback">Готово</button></div></div></div>`),
       $(`<div id="s-help" class="scr dim"><div class="panel"><h2>Управление</h2><div class="help" id="help-body"></div><button class="btn pri" data-a="helpok">Понятно</button></div></div>`),
       $(`<div id="s-shop" class="scr dim"><div class="panel"><h2>Оружейная «Калибр»</h2><div class="shop-money" id="shop-money"></div><div class="shop" id="shop-body"></div><button class="btn pri" data-a="shopclose">Уйти</button></div></div>`),
       $(`<div id="s-garage" class="scr"><div class="gpanel" id="garage-body"></div></div>`),
@@ -71,6 +76,20 @@ export class UI {
   loading(k, text) { this.el('ld-bar').style.width = Math.round(k * 100) + '%'; if (text) this.el('ld-text').textContent = text; }
   menu(hasSave) { this.el('m-cont').style.display = hasSave ? '' : 'none'; this.el('m-play').classList.toggle('pri', !hasSave); this.show('menu'); }
   setTouch(on) { this.touch = on; this.root.classList.toggle('touch', on); this.fitHud(); }
+  // свои клавиши (этап 11.2): подписи клавиш на кнопках повтора; экран «Клавиши» (wait — действие, для которого ждём клавишу)
+  setKeys(map) { this.km = map; const q = (sel, id) => { const e = this.root.querySelector(sel); if (e) e.textContent = keyLabel(map[id]); }; q('#rt-offer .key', 'retry'); q('#rp-offer .key', 'replay'); }
+  keys(map, wait, msg, bad) {
+    this.el('keys-body').innerHTML = ACTS.map(([id, name]) => `<div class="kr${wait === id ? ' wait' : ''}"><span>${name}</span><button class="kbtn" data-a="kset" data-k="${id}">${wait === id ? 'Нажмите клавишу…' : keyLabel(map[id])}</button></div>`).join('');
+    const m = this.el('k-msg'); m.className = 'k-msg' + (bad ? ' bad' : ''); m.textContent = msg || 'Щёлкните по клавише и нажмите новую; Esc — отмена. Запасные: стрелки — идти и руль, Enter — сесть, Esc — пауза.';
+    if (this.state !== 'keys') this.show('keys');
+  }
+  // фоторежим (этап 11.2): подписи фильтра и времени, снимок, подсказка
+  photoLabels(f, t) { this.el('ph-f').textContent = 'Фильтр: ' + f; this.el('ph-t').textContent = 'Время: ' + t; }
+  photoPreview(url, share) { this.el('ph-img').src = url; this.el('ph-save').href = url; this.el('ph-share').classList.toggle('hide', !share); this.el('ph-prev').classList.remove('hide'); }
+  photoHide() { this.el('ph-prev').classList.add('hide'); }
+  photoHint(L) { this.el('ph-hint').textContent = this.touch ? 'тяните — повернуть, двумя пальцами — ближе и дальше' : `тяните мышью или ${L('left')} ${L('right')} ${L('up')} ${L('down')} — повернуть, колесо — ближе и дальше, Esc — выйти`; }
+  // кнопки на телефоне (этап 11.2): размер, видимость, для левой руки
+  applyPad(tb) { tb = tb || {}; const k = Math.max(0.8, Math.min(1.3, +tb.k || 1)), a = Math.max(0.35, Math.min(1, +tb.a || 1)); this.root.style.setProperty('--tbk', k); this.root.style.setProperty('--tba', a); this.root.classList.toggle('lefty', !!tb.left); this.padK = k; }
   // ---- HUD ----
   setMoney(n, instant) { this.money = n; if (instant) { this.moneyShown = n; this.el('h-money').textContent = fmt$(n); } }
   setStars(n, searchK = 0, t = 0) { const blink = searchK > 0 && Math.sin(t * 9) > 0; this.stars.forEach((s, i) => { s.classList.toggle('on', i < n && !blink); s.classList.toggle('dim', i < n && blink); }); this.el('h-stars').classList.toggle('hot', n > 0); }
@@ -153,7 +172,7 @@ export class UI {
     this.el('sx-ach').scrollTop = 0; this.show('stats');
   }
   settings(S, quality) {
-    const q = [['auto', 'Авто'], ['high', 'Высокая'], ['mid', 'Средняя'], ['low', 'Низкая'], ['min', 'Минимум']];
+    const q = [['auto', 'Авто'], ['high', 'Высокая'], ['mid', 'Средняя'], ['low', 'Низкая'], ['min', 'Минимум']], tb = S.set.tb || {};
     this.el('set-body').innerHTML = `
       <label><span>Графика${S.set.quality === 'auto' ? ` <em>(сейчас: ${({ high: 'высокая', mid: 'средняя', low: 'низкая', min: 'минимум' })[quality] || quality})</em>` : ''}</span><select data-opt="quality">${q.map(([v, n]) => `<option value="${v}" ${S.set.quality === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label><span>Масштаб камеры</span><input type="range" min="0.8" max="1.3" step="0.05" value="${S.set.zoom}" data-opt="zoom"></label>
@@ -161,15 +180,21 @@ export class UI {
       <label><span>Звуки</span><input type="range" min="0" max="1" step="0.05" value="${S.set.sfx}" data-opt="sfx"></label>
       <label class="chk"><span>Дождь</span><input type="checkbox" ${S.set.rain ? 'checked' : ''} data-opt="rain"></label>
       <label class="chk"><span>Счётчик кадров</span><input type="checkbox" ${S.set.fps ? 'checked' : ''} data-opt="fps"></label>
+      <label class="chk"><span>${this.touch ? 'Вибрация и отдача геймпада' : 'Отдача геймпада'}</span><input type="checkbox" ${S.set.rumble !== false ? 'checked' : ''} data-opt="rumble"></label>
+      ${this.touch ? `<div class="xfer"><span>Кнопки на экране</span>
+        <label><span>Размер</span><input type="range" min="0.8" max="1.3" step="0.05" value="${tb.k || 1}" data-opt="tbk"></label>
+        <label><span>Видимость</span><input type="range" min="0.35" max="1" step="0.05" value="${tb.a || 1}" data-opt="tba"></label>
+        <label class="chk"><span>Для левой руки: стик справа</span><input type="checkbox" ${tb.left ? 'checked' : ''} data-opt="tbl"></label></div>`
+    : `<div class="xfer set-keys"><span>Свои клавиши</span><button class="btn" data-a="keys">Клавиши</button></div>`}
       <div class="xfer"><span>Перенос сохранения на другое устройство</span><div class="xf-btns"><button class="btn" data-a="xcode">Получить код</button><button class="btn" data-a="xenter">Ввести код</button></div>
         <textarea id="xf-text" class="hide" spellcheck="false" autocomplete="off"></textarea><button class="btn pri hide" id="xf-load" data-a="xload">Загрузить</button><div class="xf-msg" id="xf-msg"></div></div>`;
     this.show('set');
   }
   help(touch) {
-    const K = (k, t) => `<div><b>${k}</b><span>${t}</span></div>`;
+    const K = (k, t) => `<div><b>${k}</b><span>${t}</span></div>`, L = (id) => keyLabel(this.km && this.km[id]);
     this.el('help-body').innerHTML = touch
-      ? [K('Стик слева', 'идти и ехать; до упора — бег'), K('Огонь', 'удар или выстрел (цель берётся сама)'), K('Сесть / Выйти', 'сесть в машину или катер рядом — или выкинуть водителя; в воде — плыть к берегу или лодке'), K('Дело', 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — ограбить'), K('Оружие', 'сменить оружие'), K('Тормоз, Ручник', 'за рулём: стик — «куда тянешь, туда едет»'), K('❚❚ — пауза', 'карта (коснитесь — метка), итоги, настройки; игра сохраняется сама'), K('Розыск', 'спрячьтесь: под мост, под навесы рынка, между контейнерами; другая машина — полиция ищет не ту')].join('')
-      : [K('W A S D', 'идти; за рулём — газ, тормоз и руль'), K('Shift', 'бежать'), K('Мышь / Пробел', 'мышь — прицел, левая кнопка или Пробел — удар и выстрел; за рулём Пробел — ручник'), K('F', 'сесть в машину или катер, выйти (чужую машину — угнать); в воду — шагнуть с причала или пляжа'), K('E', 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — «кошелёк или жизнь»'), K('Q · Tab · 1–6', 'сменить оружие'), K('H · R', 'сигнал · следующая песня по радио'), K('M · Esc', 'карта и пауза: щелчок по карте — метка; итоги'), K('V · T', 'повтор прыжка · начать сорванное дело заново'), K('Розыск', 'спрячьтесь: под мост, под навесы рынка, между контейнерами; другая машина — полиция ищет не ту')].join('');
+      ? [K('Стик слева', 'идти и ехать; до упора — бег'), K('Огонь', 'удар или выстрел (цель берётся сама)'), K('Сесть / Выйти', 'сесть в машину или катер рядом — или выкинуть водителя; в воде — плыть к берегу или лодке'), K('Дело', 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — ограбить'), K('Оружие', 'сменить оружие'), K('Тормоз, Ручник', 'за рулём: стик — «куда тянешь, туда едет»'), K('❚❚ — пауза', 'карта (коснитесь — метка), итоги, фото, настройки (размер и место кнопок); игра сохраняется сама'), K('Розыск', 'спрячьтесь: под мост, под навесы рынка, между контейнерами; другая машина — полиция ищет не ту')].join('')
+      : [K(`${L('up')} ${L('left')} ${L('down')} ${L('right')}`, 'идти; за рулём — газ, тормоз и руль (и стрелки)'), K(L('run'), 'бежать'), K(`Мышь / ${L('act')}`, `мышь — прицел, левая кнопка или ${L('act')} — удар и выстрел; за рулём ${L('act')} — ручник`), K(L('enter'), 'сесть в машину или катер, выйти (чужую машину — угнать); в воду — шагнуть с причала или пляжа'), K(L('use'), 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — «кошелёк или жизнь»'), K(`${L('prev')} · ${L('next')} · 1–6`, 'сменить оружие'), K(`${L('horn')} · ${L('radio')}`, 'сигнал · следующая песня по радио'), K(`${L('map')} · Esc`, 'карта и пауза: щелчок по карте — метка; итоги'), K(`${L('replay')} · ${L('retry')}`, 'повтор прыжка · начать сорванное дело заново'), K(L('photo'), 'фоторежим: облететь героя, фильтры, снимок'), K('Розыск', 'спрячьтесь: под мост, под навесы рынка, между контейнерами; другая машина — полиция ищет не ту'), K('Геймпад', 'левый стик — идти и руль, RT — газ и выстрел, LT — тормоз, A — дело, Y — сесть, X — удар, B — ручник, LB и RB — оружие, Start — пауза, Back — карта'), K('Настройки', 'свои клавиши, громкость, перенос сохранения')].join('');
     this.show('help');
   }
   shop(S) {

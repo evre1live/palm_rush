@@ -1,6 +1,7 @@
 // Управление: клавиатура и мышь, сенсорный стик и кнопки, геймпад.
 // Пешком стик и WASD ведут героя по экрану («вверх» — туда, куда смотрит камера); за рулём клавиши — газ и руль, стик — «куда тянешь, туда едет».
 import { VIEW } from './config.js';
+import { ACTS, ALT, EVENTS, keyMap } from './keys.js';
 
 export class Input {
   constructor() {
@@ -9,29 +10,29 @@ export class Input {
     this.touch = false; this.mode = 'stick';
     this.stick = { on: false, id: -1, x0: 0, y0: 0, x: 0, y: 0 }; this.btn = { fire: false, run: false, hand: false, brake: false, gas: false };
     this.mouse = { x: 0, y: 0, down: false, right: false, at: -1e9, used: false }; // где курсор и когда им двигали
-    this.on = {}; this.enabled = true;
+    this.on = {}; this.enabled = true; this.capture = null; this.setKeys(null);
     addEventListener('keydown', e => {
       if (e.repeat) return;
-      const k = e.code; this.keys.add(k);
-      if (k === 'KeyF' || k === 'Enter') this.fireEv('enter');
-      if (k === 'KeyE') this.fireEv('use');
-      if (k === 'Escape' || k === 'KeyP') this.fireEv('pause');
-      if (k === 'KeyH') this.fireEv('horn');
-      if (k === 'KeyM') this.fireEv('map');
-      if (k === 'KeyN') this.fireEv('mute');
-      if (k === 'KeyR') this.fireEv('radio');
-      if (k === 'KeyQ') this.fireEv('prev');
-      if (k === 'Tab') { this.fireEv('next'); e.preventDefault(); }
-      if (k === 'KeyC') this.fireEv('cam');
-      if (k === 'KeyV') this.fireEv('replay'); // повтор прыжка (этап 10.2)
-      if (k === 'KeyT') this.fireEv('retry'); // повтор сорванного дела (этап 11)
+      const k = e.code;
+      if (this.capture) { e.preventDefault(); e.stopPropagation(); const f = this.capture; this.capture = null; f(k); return; } // выбор своей клавиши (этап 11.2)
+      if (e.target && e.target.closest && e.target.closest('textarea,input[type=text]')) return; // код сохранения печатают — это не управление
+      this.keys.add(k);
+      const a = this.codeAct.get(k); if (a && EVENTS.has(a)) this.fireEv(a); // свои клавиши (этап 11.2): Esc и Enter — запасные у паузы и посадки
       { const m = /^(?:Digit|Numpad)([1-6])$/.exec(k); if (m) { this.slot = +m[1]; this.fireEv('slot'); } }
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k)) e.preventDefault();
+      if (k === 'Tab' || a === 'up' || a === 'down' || a === 'left' || a === 'right' || a === 'act' || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k)) e.preventDefault();
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); this.stick.on = false; this.mouse.down = false; this.mouse.right = false; for (const k in this.btn) this.btn[k] = false; });
   }
   fireEv(n) { if (this.on[n]) this.on[n](); }
+  // свои клавиши (этап 11.2): map — клавиша каждого действия, codeAct — действие по клавише (свои, потом запасные, если свободны)
+  setKeys(over) {
+    this.map = keyMap(over); this.codeAct = new Map();
+    for (const [id] of ACTS) this.codeAct.set(this.map[id], id);
+    for (const id in ALT) if (!this.codeAct.has(ALT[id])) this.codeAct.set(ALT[id], id);
+    this.keys.clear(); return this.map;
+  }
+  held(id) { for (const k of this.keys) if (this.codeAct.get(k) === id) return true; return false; }
   // мышь на холсте: прицел и выстрел
   bindMouse(canvas) {
     canvas.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.at = performance.now(); this.mouse.used = true; });
@@ -43,7 +44,7 @@ export class Input {
   // подключить сенсорные элементы: зона стика и кнопки [элемент, имя]; у кнопок-событий — имя события в ev
   bindTouch(zone, knob, base, buttons) {
     const st = this.stick;
-    const R = () => Math.max(44, Math.min(innerWidth, innerHeight) * 0.11);
+    const R = () => Math.max(44, Math.min(innerWidth, innerHeight) * 0.11) * (this.padK || 1); // размер кнопок (этап 11.2) — и ход стика
     const draw = () => {
       if (!st.on) { base.classList.add('rest'); base.style.opacity = ''; base.style.left = ''; base.style.top = ''; knob.style.transform = ''; return; }
       base.classList.remove('rest'); base.style.opacity = '1'; base.style.left = st.x0 + 'px'; base.style.top = st.y0 + 'px';
@@ -65,14 +66,15 @@ export class Input {
     const K = this.keys, F = VIEW.f, Rr = VIEW.r;
     let thr = 0, steer = 0, hand = false, sx = 0, sy = 0; this.abs = null;
     if (!this.enabled) { this.thr = 0; this.steer = 0; this.hand = false; this.mx = this.mz = this.mag = 0; this.fire = false; this.run = false; return this; }
-    if (K.has('KeyW') || K.has('ArrowUp')) { thr += 1; sy += 1; }
-    if (K.has('KeyS') || K.has('ArrowDown')) { thr -= 1; sy -= 1; }
-    if (K.has('KeyD') || K.has('ArrowRight')) { steer += 1; sx += 1; }
-    if (K.has('KeyA') || K.has('ArrowLeft')) { steer -= 1; sx -= 1; }
-    const space = K.has('Space');
-    if (space) hand = true;
-    let fire = this.mouse.down || space || K.has('ControlLeft') || K.has('ControlRight') || this.btn.fire;
-    let run = K.has('ShiftLeft') || K.has('ShiftRight') || this.btn.run;
+    if (this.held('up')) { thr += 1; sy += 1; }
+    if (this.held('down')) { thr -= 1; sy -= 1; }
+    if (this.held('right')) { steer += 1; sx += 1; }
+    if (this.held('left')) { steer -= 1; sx -= 1; }
+    const act = this.held('act'); // пешком — удар и выстрел, за рулём — ручник
+    if (act) hand = true;
+    const ctrl = (K.has('ControlLeft') && !this.codeAct.has('ControlLeft')) || (K.has('ControlRight') && !this.codeAct.has('ControlRight')); // Ctrl — запасной выстрел, если не занят
+    let fire = this.mouse.down || act || ctrl || this.btn.fire;
+    let run = this.held('run') || this.btn.run;
     let mag = Math.hypot(sx, sy); if (mag > 0) { sx /= mag; sy /= mag; mag = 1; }
     // сенсор
     const st = this.stick, b = this.btn;
@@ -92,6 +94,8 @@ export class Input {
       if (l > 0.25) { this.abs = { x: Rr.x * ax / l + F.x * -ay / l, z: Rr.z * ax / l + F.z * -ay / l, mag: Math.min(1, l) }; sx = ax / l; sy = -ay / l; mag = Math.min(1, l); }
       const press = (i, ev) => { const p = gp.buttons[i] && gp.buttons[i].pressed; if (p && !this['_g' + i]) this.fireEv(ev); this['_g' + i] = p; };
       press(3, 'enter'); press(0, 'use'); press(9, 'pause'); press(4, 'prev'); press(5, 'next');
+      press(8, 'map'); press(14, 'prev'); press(15, 'next'); press(12, 'replay'); press(13, 'retry'); press(11, 'horn'); // этап 11.2: Back — карта, крестовина — оружие и повторы, R3 — сигнал
+      this.pad = gp.id || 'pad';
       if (gp.buttons[1] && gp.buttons[1].pressed) hand = true;
       if (gp.buttons[2] && gp.buttons[2].pressed) fire = true;
       if (rt > 0.5 && !this.inCar) fire = true;

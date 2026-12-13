@@ -1017,6 +1017,63 @@ await run('удобство', `
     eq(S.money === 7777 && S.mission === 5 && S.biz.cafe && S.biz.cafe.done === 1 && d.G.state === 'play', 'второй раз — загружено: $7 777, дело 6 из 20, кафе своё'); g.noTips = true; }
 `);
 
+// этап 11.2: свои клавиши, кнопки на телефоне, отдача геймпада, фоторежим
+await run('клавиши и фото', `
+  fresh(); g.god = true; const I = d.input, V = g.vehicles, P = g.police;
+  const key = (code, up = true) => { dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); if (up) dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); };
+  const spyOn = (name) => { const f = I.on[name]; let n = 0; I.on[name] = () => { n++; }; return { get n() { return n; }, off() { I.on[name] = f; } }; };
+  const free = () => { if (h.car) { const o = h.car; g.leaveCar(true); V.remove(o); } P.clear(true); d.sim(0.1); };
+  // ---------- свои клавиши ----------
+  { d.H.kreset(); d.H.kback(); d.H.back(); eq(I.map.use === 'KeyE' && I.map.enter === 'KeyF' && g.keyName('use') === 'E', 'клавиши по умолчанию: «Дело» — E, «Сесть» — F');
+    d.H.pause(); d.H.settings(); eq(!!d.ui.el('set-body').querySelector('[data-a=keys]'), 'в настройках — кнопка «Клавиши»'); d.H.keys(); eq(d.G.state === 'keys' && d.ui.el('keys-body').querySelectorAll('.kr').length === 18, 'экран «Клавиши»: 18 действий');
+    d.H.kset({ k: 'use' }); eq(!!I.capture && !!d.ui.el('keys-body').querySelector('.kr.wait'), 'щелчок по клавише — ждём новую');
+    key('KeyF'); eq(I.map.use === 'KeyF' && I.map.enter === 'KeyE' && S.set.keys.use === 'KeyF' && S.set.keys.enter === 'KeyE', 'F для «Дела» — «Сесть» получило E (обмен): ' + d.ui.el('k-msg').textContent);
+    d.H.kset({ k: 'map' }); key('Digit1'); eq(I.map.map === 'KeyM' && d.ui.el('k-msg').className.includes('bad'), '1–6 не назначить: ' + d.ui.el('k-msg').textContent);
+    d.H.kset({ k: 'map' }); key('Escape'); eq(I.map.map === 'KeyM' && !I.capture && d.G.state === 'keys', 'Esc — отмена, экран остаётся');
+    d.H.kset({ k: 'retry' }); key('KeyG'); eq(d.ui.root.querySelector('#rt-offer .key').textContent === 'G', 'кнопка «Повторить дело» подписана новой клавишей: G');
+    d.H.kset({ k: 'up' }); key('KeyI'); d.H.kback(); d.H.back(); d.H.resume(); eq(d.G.state === 'play', 'назад в игру');
+    { const u = spyOn('use'), e = spyOn('enter'); key('KeyF'); key('KeyE'); key('Enter'); eq(u.n === 1 && e.n === 2, 'в игре F — «Дело», E и Enter (запасная) — «Сесть»'); u.off(); e.off(); }
+    { key('KeyI', false); I.poll(); const a = I.thr; dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyI' })); key('KeyW', false); I.poll(); const b = I.thr; dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); key('ArrowUp', false); I.poll(); const c = I.thr; dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowUp' }));
+      eq(a === 1 && b === 0 && c === 1, 'газ — на I (W свободна, стрелка вверх — запасная): ' + [a, b, c].join(', ')); }
+    { const ne = M.nearestEdge(h.x + 20, h.z), c = V.spawn('sedan', null, ne.px, ne.pz, 0, {}); h.place(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7, 0); d.sim(0.1); g.hud(0.1); eq(d.ui.el('hint').textContent.startsWith('E —'), 'подсказка у машины — своей клавишей: ' + d.ui.el('hint').textContent); V.remove(c); }
+    d.H.help(); { const t = d.ui.el('help-body').textContent; eq(t.includes('I A S D') && t.includes('G') && t.includes('Геймпад'), 'справка — со своими клавишами и геймпадом'); } d.H.helpok();
+    { const raw = JSON.parse(localStorage.getItem('palmrush.v1')); eq(raw.set && raw.set.keys && raw.set.keys.use === 'KeyF' && raw.set.keys.up === 'KeyI', 'свои клавиши — в сохранении (настройки устройства)'); }
+    { const bad = { use: 'KeyF', enter: 'KeyF' }; I.setKeys(bad); eq(I.map.use === 'KeyE' && I.map.enter === 'KeyF', 'одна клавиша у двух действий (испорченное) — всё по умолчанию'); I.setKeys(S.set.keys); }
+    { const ta = d.ui.el('xf-text'); ta.classList.remove('hide'); const m0 = spyOn('map'), p0 = spyOn('pause'); ta.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', bubbles: true })); ta.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', bubbles: true })); eq(m0.n === 0 && p0.n === 0, 'печать в поле кода — не управление'); m0.off(); p0.off(); ta.classList.add('hide'); }
+    d.H.pause(); d.H.settings(); d.H.keys(); d.H.kreset(); eq(I.map.use === 'KeyE' && I.map.up === 'KeyW' && Object.keys(S.set.keys).length === 0, '«Как было» — всё по умолчанию'); d.H.kback(); d.H.back(); d.H.resume(); }
+  // ---------- кнопки на телефоне ----------
+  { d.ui.setTouch(true); d.sim(0.1); const fire = () => d.ui.el('tb-fire').getBoundingClientRect(), zone = () => d.ui.el('stickzone').getBoundingClientRect();
+    const f0 = fire(), z0 = zone(); d.H.opt('tbl', true); d.H.opt('tbk', 1.2); const f1 = fire(), z1 = zone();
+    eq(f0.left > innerWidth / 2 && z0.left < 10 && f1.right < innerWidth / 2 && z1.right > innerWidth - 10, 'для левой руки: «Огонь» слева, стик справа');
+    eq(Math.abs(f1.width / f0.width - 1.2) < 0.03 && I.padK === 1.2, 'размер кнопок ×1,2 (и ход стика): ' + (f1.width / f0.width).toFixed(2));
+    d.H.opt('tba', 0.5); eq(Math.abs(+getComputedStyle(d.ui.el('tb-fire').parentElement).opacity - 0.5) < 0.01, 'видимость кнопок 0,5');
+    eq(S.set.tb.left === true && S.set.tb.k === 1.2 && S.set.tb.a === 0.5, 'раскладка — в настройках устройства');
+    d.H.opt('tbl', false); d.H.opt('tbk', 1); d.H.opt('tba', 1); d.ui.setTouch(false); I.touch = false; }
+  // ---------- отдача геймпада ----------
+  { const calls = []; const pad = { id: 'проба', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), vibrationActuator: { playEffect: (t, o) => { calls.push([t, o]); return Promise.resolve('complete'); } } };
+    const was = navigator.getGamepads; navigator.getGamepads = () => [pad];
+    free(); g.rumbleT = 0; g._shk = 0; g.shake = 0.6; d.sim(0.05); /* толчок кадра, как от взрыва рядом */
+    eq(calls.length >= 1 && calls[0][0] === 'dual-rumble' && calls[0][1].strongMagnitude > 0.5 && calls[0][1].strongMagnitude <= 1 && calls[0][1].duration > 100, 'толчок как от взрыва — геймпад дрогнул: ' + (calls[0] ? calls[0][1].strongMagnitude.toFixed(2) + ' на ' + calls[0][1].duration + ' мс' : 'нет'));
+    S.set.rumble = false; calls.length = 0; g.rumbleT = 0; d.sim(1.5); g._shk = 0; g.shake = 0.6; d.sim(0.05); eq(calls.length === 0, 'отдача выключена — тихо'); S.set.rumble = true;
+    { const u = spyOn('use'), m = spyOn('map'); pad.buttons[0].pressed = true; pad.buttons[8].pressed = true; I.enabled = true; I.poll(); pad.buttons[0].pressed = false; pad.buttons[8].pressed = false; I.poll(); pad.axes[0] = 1; I.poll(); const mag = I.mag; pad.axes[0] = 0; I.poll();
+      eq(u.n === 1 && m.n === 1 && mag > 0.9, 'геймпад: A — «Дело», Back — карта, стик — ходьба'); u.off(); m.off(); }
+    navigator.getGamepads = was; free(); }
+  // ---------- фоторежим ----------
+  { free(); g.forceNight = null; const ne = M.nearestEdge(h.x + 15, h.z), c = V.spawn('rush', null, ne.px, ne.pz, 0, {}); h.place(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7, 0); g.enter(); d.sim(0.2);
+    const t0 = S.time, gt = g.time; d.H.photo(); eq(d.G.state === 'photo' && d.engine.mode === 'chase' && d.ui.el('hud').classList.contains('off'), 'фоторежим: мир на паузе, камера с перспективой, экран без интерфейса');
+    d.H.photoFilter(); eq(d.engine.post.fx.filter === 6 && d.ui.el('ph-f').textContent === 'Фильтр: Неон-Бэй', 'фильтр «Неон-Бэй»');
+    d.H.photoTime(); d.H.photoTime(); d.H.photoTime(); eq(S.time === 1380 && g.night > 0.99 && d.ui.el('ph-t').textContent === 'Время: Ночь', 'время «Ночь»: на снимке ночь');
+    { const ph = d.photo, o = new d.THREE.Vector3(), t = new d.THREE.Vector3(); let bad = 0; const H0 = { x: -150, y: 0, z: 76, car: false }; const B = M.blocks[5]; const T = { x: (B.x0 + B.x1) / 2, y: 0, z: B.z1 + 3, car: false };
+      for (let i = 0; i < 24; i++) { ph.yaw = i / 24 * Math.PI * 2; ph.pitch = 0.2; ph.dist = 30; ph.eye(T, o, t); if (o.y < d.PHOTO.roof && M.surface(o.x, o.z) === 'block' && ph.used > d.PHOTO.dist[0] + 0.01) bad++; }
+      eq(bad === 0, 'камера не встаёт внутрь дома: подтягивается к герою (из 24 сторон плохих ' + bad + ')'); }
+    d.G.hold = false; d.H.photoShot(); { const w0 = performance.now(); while (d.photo.shots < 1 && performance.now() - w0 < 40000) await new Promise(r => setTimeout(r, 250)); } d.G.hold = true; /* снимок — в цикле кадра: первый кадр с перспективой собирает шейдеры долго */
+    eq(d.photo.shots === 1 && !d.ui.el('ph-prev').classList.contains('hide') && d.ui.el('ph-save').href.startsWith('blob:') && S.stats.photos === 1, 'снимок: картинка и «Сохранить» (' + (d.G.snapErr || 'без ошибок') + ')');
+    I.on.pause(); eq(d.G.state === 'photo' && d.ui.el('ph-prev').classList.contains('hide'), 'Esc — закрыть снимок');
+    eq(g.time === gt, 'пока снимают — игра стоит');
+    I.on.pause(); eq(d.G.state === 'pause' && S.time === t0 && d.engine.mode === 'iso' && d.engine.post.fx.filter === 0, 'Esc ещё раз — назад на паузу: время и вид прежние');
+    d.H.resume(); I.on.photo(); eq(d.G.state === 'photo', 'клавиша фоторежима (K) — прямо из игры'); I.on.photo(); eq(d.G.state === 'pause', 'K ещё раз — выход'); d.H.resume(); free(); }
+`);
+
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);
 const errs = page.logs.filter(l => !l.includes('GPU stall')); if (errs.length) console.log('--- консоль ---\n' + errs.slice(0, 20).join('\n'));
 await b.close();

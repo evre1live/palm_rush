@@ -37,6 +37,7 @@ import { RAMP_NAMES, RAMP_N, RAMP_SPOTS } from './ramps.js';
 import { Achievements, counters, percent } from './ach.js';
 import { FULL_PRIZE } from './side.js';
 import { fmt$ } from './ui.js';
+import { keyLabel } from './keys.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const _v = new THREE.Vector3(), _pr = { x: 0, y: 0 }, _cq = [], _door = { x: 0, z: 0 }, _mz = { x: 0, y: 0, z: 0 }, _hs = { x: 0, z: 0 };
@@ -47,7 +48,6 @@ const COVER = { hall: { air: true, name: 'в зале' }, bridge: { air: true, n
 const PH = [[0, 0], [10, 165], [14, 215], [22, 380], [24, 430]];
 export function phaseOf(min) { const h = (((min / 60 - 7) % 24) + 24) % 24; let i = 0; while (i < PH.length - 2 && h >= PH[i + 1][0]) i++; const a = PH[i], b = PH[i + 1]; return a[1] + (b[1] - a[1]) * (h - a[0]) / (b[0] - a[0]); }
 export function nightOf(min) { const x = phaseOf(min), sm = k => k * k * (3 - 2 * k); if (x < 165) return 0; if (x < 215) return sm((x - 165) / 50); if (x < 380) return 1; return 1 - sm((x - 380) / 50); }
-const KEYS = { use: 'E', enter: 'F' };
 const COAST = { thr: 0, steer: 0, hand: false, abs: null };
 const FOOT_ZOOM = 1.5; // пешком камера ближе: герой и прохожие должны читаться
 // Камера пешком (этап 3): стоит и идёт спокойно — ближе всего; на бегу, с оружием в руках и в розыске отъезжает — видно, кто подбегает
@@ -69,11 +69,11 @@ export const rampLane = (x, z) => RAMP_SPOTS.some(r => { const fx = Math.sin(r.a
 // подсказки обучения (этап 11): показываются по одной и один раз (S.set.tips); t — сенсорный экран.
 // Первые дела идут шаг за шагом: угнать (шаг «машина»), управление — при первой посадке (seenCar), стрелки к цели, укрытия в погоне
 const TIPS = {
-  steal: (t) => t ? 'Угнать: подойдите к машине — «Сесть». Машину на дороге — когда она стоит или едет медленно' : 'Угнать: подойдите к машине и нажмите F. Машину на дороге — когда она стоит или едет медленно',
+  steal: (t, K) => t ? 'Угнать: подойдите к машине — «Сесть». Машину на дороге — когда она стоит или едет медленно' : `Угнать: подойдите к машине и нажмите ${K('enter')}. Машину на дороге — когда она стоит или едет медленно`,
   wanted: (t) => 'Звёзды гаснут быстрее в укрытии — под мостом, под навесами рынка, между контейнерами — и в другой машине, пока полиция не видит',
   route: (t) => 'Розовые стрелки на дороге и жёлтая точка на радаре ведут к цели',
-  gun: (t) => t ? 'Оружие: «Оружие» — сменить, «Огонь» — стрелять, цель берётся сама' : 'Оружие: Q или Tab — сменить, мышь — прицел, левая кнопка — выстрел',
-  map: (t) => t ? 'Карта — на паузе (кнопка ❚❚): коснитесь карты, и к метке лягут стрелки' : 'M — карта: щёлкните по ней, и к метке лягут стрелки',
+  gun: (t, K) => t ? 'Оружие: «Оружие» — сменить, «Огонь» — стрелять, цель берётся сама' : `Оружие: ${K('prev')} или ${K('next')} — сменить, мышь — прицел, левая кнопка — выстрел`,
+  map: (t, K) => t ? 'Карта — на паузе (кнопка ❚❚): коснитесь карты, и к метке лягут стрелки' : `${K('map')} — карта: щёлкните по ней, и к метке лягут стрелки`,
   save: (t) => 'Игра сохраняется сама, когда нет погони и дела: «Продолжить» вернёт вас на это место',
   side: (t) => 'Занятия: на карте — уличные гонки «С» и трамплины «Т»; в такси и скорой «Дело» начинает подработку',
   biz: (t) => 'Свои заведения — зелёные круги «З» на карте: купите и забирайте выручку',
@@ -138,7 +138,8 @@ export class Game {
     this.zoneName = ''; this.zoneT = 0; this.saveT = 0; this.refillT = 0; this.sayT = 0; this.hitCd = 0; this.aim = { x: 0, z: 1 }; this.aimPt = null; this.jump = null; this.fadeT = 0;
     this.spawnHero(true);
   }
-  keyName(k) { return this.input.touch ? (k === 'use' ? '«Дело»' : this.hero.mode === 'car' || this.hero.mode === 'boat' ? '«Выйти»' : '«Сесть»') : KEYS[k]; }
+  keyName(k) { return this.input.touch ? (k === 'use' ? '«Дело»' : this.hero.mode === 'car' || this.hero.mode === 'boat' ? '«Выйти»' : '«Сесть»') : keyLabel(this.input.map[k]); } // своя клавиша (этап 11.2)
+  K(k) { return keyLabel(this.input.map[k]); }
   // ---------- гараж «Палм Раш» (этап 4): зал с машиной на круге — краска, диски, улучшения; ремонт и мойка бесплатно ----------
   openGarage(car) {
     if (!this.hall) return false;
@@ -170,6 +171,8 @@ export class Game {
   }
   fade(sec) { this.ui.fade(true); this.fadeT = sec; }
   setClock(min, rain) { this.S.time = min; if (rain && this.weather.on) this.weather.storm(200); }
+  // свет по S.time без хода времени (фоторежим, этап 11.2): ночь, туман и лучи заката
+  relight() { const S = this.S, x = phaseOf(S.time), fc = this.forceNight != null; this.night = fc ? this.forceNight : nightOf(S.time); this.atmos.update(0, this.time, 430, this.weather.rain, true); this.atmos.mist = fc ? 0 : mistAt(x, 430) * (1 - Math.min(1, this.weather.rain * 2.5)); this.atmos.rays = fc ? 0 : raysAt(x, 430) * (1 - Math.min(1, this.weather.rain * 2)); }
   // сбиваемые предметы и ящики: sprops — копии моделей мелочей улиц (main.js создаёт их после игры)
   initWreck(sprops) {
     const scene = this.engine.scene, avoid = [];
@@ -418,7 +421,7 @@ export class Game {
     this.board.enter(car, from, HERO_LOOK, this.rider);
     this.sound.play('door_close'); this.sound.play('engine_start'); this.sound.setScene('drive'); this.dfx.clear();
     this.ui.root.classList.add('incar'); this.ui.el('tb-enter').textContent = 'Выйти'; this.missions.event('incar', car);
-    if (!this.S.set.seenCar) { this.S.set.seenCar = true; this.ui.toast(this.input.touch ? 'Стик — «куда тянешь, туда и едет». «Выйти» — справа' : 'W A S D — газ и руль, Пробел — ручник, F — выйти', 4.2); }
+    if (!this.S.set.seenCar) { this.S.set.seenCar = true; this.ui.toast(this.input.touch ? 'Стик — «куда тянешь, туда и едет». «Выйти» — справа' : `${this.K('up')} ${this.K('left')} ${this.K('down')} ${this.K('right')} — газ и руль, ${this.K('act')} — ручник, ${this.K('enter')} — выйти`, 4.2); }
   }
   // выйти из машины: у левой двери, не вышло — у правой, сзади, спереди. force — выйти любой ценой (взрыв, арест, сдача на экспорт)
   leaveCar(force) {
@@ -447,7 +450,7 @@ export class Game {
     b.driver = 'player'; this.rider = this.people.addRider(b, 0, { look: { ...HERO_LOOK } }); this.fleet.stats.boarded++;
     this.sound.play('engine_start'); this.sound.play('splash', 0.35); this.sound.setScene('drive');
     this.ui.root.classList.add('incar'); this.ui.el('tb-enter').textContent = 'Выйти'; this.missions.event('inboat', b);
-    if (!this.S.set.seenBoat) { this.S.set.seenBoat = true; this.ui.toast(this.input.touch ? `${b.S.name}: стик — куда тянешь, туда и плывёт. «Выйти» — на причал или в воду` : `${b.S.name}: W A S D — газ и руль, Пробел — резкий поворот, F — выйти на причал или в воду`, 4.4); }
+    if (!this.S.set.seenBoat) { this.S.set.seenBoat = true; this.ui.toast(this.input.touch ? `${b.S.name}: стик — куда тянешь, туда и плывёт. «Выйти» — на причал или в воду` : `${b.S.name}: ${this.K('up')} ${this.K('left')} ${this.K('down')} ${this.K('right')} — газ и руль, ${this.K('act')} — резкий поворот, ${this.K('enter')} — выйти на причал или в воду`, 4.4); }
   }
   // выйти: на причал или берег рядом с бортом, а если суши нет — в воду (дальше вплавь). force — любой ценой (взрыв, арест, лодка тонет)
   leaveBoat(force) {
@@ -495,7 +498,21 @@ export class Game {
   // подсказка обучения: один раз за всё время (не за игру); true — показана
   tip(id) {
     if (this.noTips) return false; const T = this.S.set.tips || (this.S.set.tips = {}); if (T[id] || !TIPS[id]) return false;
-    T[id] = 1; this.ui.toast(TIPS[id](this.input.touch), 6, 'tip'); return true;
+    T[id] = 1; this.ui.toast(TIPS[id](this.input.touch, (a) => this.K(a)), 6, 'tip'); return true;
+  }
+  // отдача (этап 11.2): геймпад с вибромоторами (vibrationActuator в Chrome и Edge, hapticActuators в Firefox); на телефоне —
+  // вибрация (Android; iPhone её не даёт) только на сильных толчках. Слабая отдача не перебивает идущую сильную
+  rumble(strong, weak, ms) {
+    if (this.S.set.rumble === false || this.noRumble) return false;
+    const now = performance.now(); if (now < (this.rumbleT || 0) && strong <= (this.rumbleS || 0)) return false;
+    this.rumbleT = now + ms * 0.6; this.rumbleS = strong;
+    try {
+      const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null, va = gp && (gp.vibrationActuator || (gp.hapticActuators && gp.hapticActuators[0]));
+      if (va && va.playEffect) { const p = va.playEffect('dual-rumble', { startDelay: 0, duration: Math.round(ms), weakMagnitude: weak, strongMagnitude: strong }); if (p && p.catch) p.catch(() => {}); this.rumbles = (this.rumbles || 0) + 1; return true; }
+      if (va && va.pulse) { va.pulse(strong, Math.round(ms)); this.rumbles = (this.rumbles || 0) + 1; return true; }
+      if (this.input.touch && navigator.vibrate && strong >= 0.45) { navigator.vibrate(Math.round(ms * 0.5)); this.rumbles = (this.rumbles || 0) + 1; return true; }
+    } catch (e) { this.noRumble = true; }
+    return false;
   }
   // метка на карте (этап 11): щелчок по карте паузы; щелчок рядом с меткой — убрать. Стрелки ведут к ней, когда нет цели дела
   setWaypoint(x, z) {
@@ -892,7 +909,8 @@ export class Game {
     else if (this.aimPt && h.armed && this.mouseMode && !h.down) { tx += clamp((this.aimPt.x - h.x) * 0.26, -5, 5); tz += clamp((this.aimPt.z - h.z) * 0.26, -5, 5); }
     if (this.camAt) { tx = this.camAt.x; tz = this.camAt.z; if (this.camAt.zoom) zm = this.camAt.zoom; }
     const k = 1 - Math.exp(-dt * 4.4); this.cam.x += (tx - this.cam.x) * k; this.cam.z += (tz - this.cam.z) * k; this.zoom += (zm - this.zoom) * (1 - Math.exp(-dt * zk));
-    this.shake = Math.max(this.shake, this.fx.shake) * Math.exp(-dt * 7);
+    { const sh = Math.max(this.shake, this.fx.shake); if (sh > (this._shk || 0) + 0.05) this.rumble(clamp(sh * 1.6, 0.15, 1), clamp(sh * 2, 0.2, 1), 80 + sh * 300); // отдача (этап 11.2): толчок кадра — толчок в руках
+      this.shake = sh * Math.exp(-dt * 7); this._shk = this.shake; }
     { const f = Math.exp(-dt * 12); this.camK.x *= f; this.camK.z *= f; }
     // --- сбитое и разбитое: летит, лежит, возвращается на место
     if (this.knock) { if (!this.knock.ready) this.knock.link(); this.knock.update(dt, h.x, h.z, this.fx, this.say, V.list); this.crates.update(dt, h.x, h.z, T.cars, this.fx, it => this.smashed(it, false)); }
