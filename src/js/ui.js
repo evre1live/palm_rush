@@ -26,6 +26,7 @@ export class UI {
           <div class="wp" id="h-wp"><canvas id="h-wpi" width="64" height="64"></canvas><b id="h-wpn">Кулаки</b><span id="h-ammo"></span></div></div>
         <div class="h-obj" id="h-obj"><span id="h-objt"></span><span class="h-goal" id="h-goal"></span></div><div class="h-timer" id="h-timer"></div><div class="h-count" id="h-count"></div>
         <div class="toasts" id="toasts"></div>
+        <button class="rp-offer hide" id="rt-offer" data-a="retry"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5H2l3.5-4L9 9H6.7A6 6 0 1 0 12 6z" fill="currentColor"/></svg>Повторить дело<i class="key">T</i></button>
         <button class="rp-offer hide" id="rp-offer" data-a="replay"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>Повтор прыжка<i class="key">V</i></button>
         <div class="h-zone" id="h-zone"></div>
         <div class="h-radar"><canvas id="minimap"></canvas><div class="h-clock" id="h-clock">19:00</div></div>
@@ -38,7 +39,7 @@ export class UI {
           <div class="tbs"><button id="tb-fire" class="tb big">Огонь</button><button id="tb-enter" class="tb">Сесть</button><button id="tb-use" class="tb">Дело</button><button id="tb-wpn" class="tb sm">Оружие</button>
           <button id="tb-brake" class="tb car">Тормоз</button><button id="tb-hand" class="tb car sm">Ручник</button><button id="tb-horn" class="tb car sm">Сигнал</button></div></div>
       </div>`),
-      $(`<div id="s-pause" class="scr dim"><div class="panel wide"><h2>Пауза</h2><div class="p-cols"><div class="p-map"><canvas id="bigmap" width="800" height="700"></canvas><div class="legend" id="legend"></div></div>
+      $(`<div id="s-pause" class="scr dim"><div class="panel wide"><h2>Пауза</h2><div class="p-cols"><div class="p-map"><canvas id="bigmap" width="800" height="700"></canvas><div class="legend" id="legend"></div><div class="map-tip" id="map-tip"></div></div>
         <div class="p-side"><div class="p-stats" id="p-stats"></div><button class="btn pri" data-a="resume">Продолжить</button><button class="btn" data-a="stats">Итоги</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="menu">В главное меню</button></div></div></div></div>`),
       $(`<div id="s-stats" class="scr dim"><div class="panel wide sx"><div class="sx-h"><h2>Итоги</h2><div class="sx-pct"><b id="sx-pct">0 %</b><span>игры пройдено</span></div></div>
         <div class="sx-cols"><div class="sx-col"><h3>Прогресс</h3><div class="sx-rows" id="sx-rows"></div><h3>Цифры</h3><div class="sx-nums" id="sx-nums"></div></div>
@@ -123,8 +124,10 @@ export class UI {
   }
   // кнопка «Повтор прыжка» (этап 10.2)
   // кнопка «Повтор прыжка»: на компьютере — сразу под блоком денег и оружия (он выше, когда есть броня)
-  replayOffer(on) {
-    if (on === this.rpOn) return; this.rpOn = on; const b = this.el('rp-offer'); b.classList.toggle('hide', !on);
+  replayOffer(on) { if (on === this.rpOn) return; this.rpOn = on; this.offerBtn('rp-offer', on); }
+  retryOffer(on) { if (on === this.rtOn) return; this.rtOn = on; this.offerBtn('rt-offer', on); } // повтор сорванного дела (этап 11)
+  offerBtn(id, on) {
+    const b = this.el(id); b.classList.toggle('hide', !on);
     if (on && !this.touch && !this.root.classList.contains('port')) { const st = this.root.querySelector('.h-stat').getBoundingClientRect(), hud = this.el('hud').getBoundingClientRect(); b.style.top = Math.round(st.bottom - hud.top + 8) + 'px'; } else b.style.top = '';
   }
   // пропустить сценку целиком (Esc)
@@ -136,6 +139,7 @@ export class UI {
     const st = S.stats, m = Math.min(S.mission, MISSIONS.length);
     this.el('p-stats').innerHTML = `<div><span>Пройдено</span><b>${pct} %</b></div><div><span>Наличные</span><b>${fmt$(S.money)}</b></div><div><span>Сюжет</span><b>${m} из ${MISSIONS.length}</b></div><div><span>Налётов</span><b>${st.robs}</b></div><div><span>Добыча</span><b>${fmt$(st.loot)}</b></div><div><span>Угнано машин</span><b>${st.cars}</b></div><div><span>Сдано на экспорт</span><b>${st.exported}</b></div><div><span>Задержан / погиб</span><b>${st.busted} / ${st.wasted}</b></div><div><span>Розыск</span><b>${stars ? '★'.repeat(stars) : 'нет'}</b></div>`;
     this.el('legend').innerHTML = legend.map(([c, l, n]) => `<span><i style="background:${c}">${l}</i>${n}</span>`).join('');
+    this.el('map-tip').textContent = this.touch ? 'Коснитесь карты — метка: к ней лягут стрелки. Ещё раз рядом — убрать' : 'Щёлкните по карте — метка: к ней лягут стрелки. Ещё раз рядом — убрать';
     this.show('pause');
   }
   // итоги (этап 10.3): P — «100 %» по разделам, list — награды, nums — цифры [подпись, значение], got — сколько наград открыто
@@ -156,14 +160,16 @@ export class UI {
       <label><span>Музыка</span><input type="range" min="0" max="1" step="0.05" value="${S.set.music}" data-opt="music"></label>
       <label><span>Звуки</span><input type="range" min="0" max="1" step="0.05" value="${S.set.sfx}" data-opt="sfx"></label>
       <label class="chk"><span>Дождь</span><input type="checkbox" ${S.set.rain ? 'checked' : ''} data-opt="rain"></label>
-      <label class="chk"><span>Счётчик кадров</span><input type="checkbox" ${S.set.fps ? 'checked' : ''} data-opt="fps"></label>`;
+      <label class="chk"><span>Счётчик кадров</span><input type="checkbox" ${S.set.fps ? 'checked' : ''} data-opt="fps"></label>
+      <div class="xfer"><span>Перенос сохранения на другое устройство</span><div class="xf-btns"><button class="btn" data-a="xcode">Получить код</button><button class="btn" data-a="xenter">Ввести код</button></div>
+        <textarea id="xf-text" class="hide" spellcheck="false" autocomplete="off"></textarea><button class="btn pri hide" id="xf-load" data-a="xload">Загрузить</button><div class="xf-msg" id="xf-msg"></div></div>`;
     this.show('set');
   }
   help(touch) {
     const K = (k, t) => `<div><b>${k}</b><span>${t}</span></div>`;
     this.el('help-body').innerHTML = touch
-      ? [K('Стик слева', 'идти и ехать; до упора — бег'), K('Огонь', 'удар или выстрел (цель берётся сама)'), K('Сесть / Выйти', 'сесть в машину или катер рядом — или выкинуть водителя; в воде — плыть к берегу или лодке'), K('Дело', 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — ограбить'), K('Оружие', 'сменить оружие'), K('Тормоз, Ручник', 'за рулём: стик — «куда тянешь, туда едет»'), K('Розыск', 'спрячьтесь: под мост, под навесы рынка, между контейнерами; другая машина — полиция ищет не ту')].join('')
-      : [K('W A S D', 'идти; за рулём — газ, тормоз и руль'), K('Shift', 'бежать'), K('Мышь / Пробел', 'мышь — прицел, левая кнопка или Пробел — удар и выстрел; за рулём Пробел — ручник'), K('F', 'сесть в машину или катер, выйти (чужую машину — угнать); в воду — шагнуть с причала или пляжа'), K('E', 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — «кошелёк или жизнь»'), K('Q · Tab · 1–6', 'сменить оружие'), K('H · R', 'сигнал · следующая песня по радио'), K('M · Esc', 'карта и пауза'), K('Розыск', 'спрячьтесь: под мост, под навесы рынка, между контейнерами; другая машина — полиция ищет не ту')].join('');
+      ? [K('Стик слева', 'идти и ехать; до упора — бег'), K('Огонь', 'удар или выстрел (цель берётся сама)'), K('Сесть / Выйти', 'сесть в машину или катер рядом — или выкинуть водителя; в воде — плыть к берегу или лодке'), K('Дело', 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — ограбить'), K('Оружие', 'сменить оружие'), K('Тормоз, Ручник', 'за рулём: стик — «куда тянешь, туда едет»'), K('❚❚ — пауза', 'карта (коснитесь — метка), итоги, настройки; игра сохраняется сама'), K('Розыск', 'спрячьтесь: под мост, под навесы рынка, между контейнерами; другая машина — полиция ищет не ту')].join('')
+      : [K('W A S D', 'идти; за рулём — газ, тормоз и руль'), K('Shift', 'бежать'), K('Мышь / Пробел', 'мышь — прицел, левая кнопка или Пробел — удар и выстрел; за рулём Пробел — ручник'), K('F', 'сесть в машину или катер, выйти (чужую машину — угнать); в воду — шагнуть с причала или пляжа'), K('E', 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — «кошелёк или жизнь»'), K('Q · Tab · 1–6', 'сменить оружие'), K('H · R', 'сигнал · следующая песня по радио'), K('M · Esc', 'карта и пауза: щелчок по карте — метка; итоги'), K('V · T', 'повтор прыжка · начать сорванное дело заново'), K('Розыск', 'спрячьтесь: под мост, под навесы рынка, между контейнерами; другая машина — полиция ищет не ту')].join('');
     this.show('help');
   }
   shop(S) {

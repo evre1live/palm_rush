@@ -30,7 +30,7 @@ import { Input } from './input.js';
 import { UI } from './ui.js';
 import { Minimap } from './minimap.js';
 import { Game } from './game.js';
-import { S, load, save, reset, hasSave } from './save.js';
+import { S, load, save, reset, hasSave, exportCode, importCode, adopt } from './save.js';
 import { WORDER } from './combat.js';
 import { Replay } from './replay.js';
 
@@ -59,7 +59,20 @@ async function boot() {
     resume: () => { if (G.state !== 'pause') return; sound.play('click'); sound.pause(false); ui.show('play'); },
     stats: () => { if (G.state !== 'pause') return; sound.play('click'); const { c, P } = game.progress(); ui.stats(P, game.ach.list(c), game.statsNums(), game.ach.count()); }, // итоги (этап 10.3)
     statsback: () => { if (G.state !== 'stats') return; sound.play('click'); showPause(); },
-    menu: () => { sound.play('click'); sound.pause(false); sound.engine(0, 0, 0, false); if (!game.police.stars && !game.missions.cur) game.save(); sound.setScene('menu'); ui.menu(hasSave() || !!G.started); },
+    retry: () => { if (G.state === 'play' && game.missions.retryNow()) sound.play('click'); }, // повтор сорванного дела (этап 11)
+    // перенос сохранения кодом (этап 11)
+    xcode: async () => { sound.play('click'); const t = ui.el('xf-text'), m = ui.el('xf-msg'); if (!G.started) save(); else if (!game.police.stars && !game.missions.cur) { game.savePos(); game.save(); } // как автосохранение: не в погоне и не посреди дела
+      try { const code = await exportCode(); t.value = code; t.readOnly = true; t.classList.remove('hide'); ui.el('xf-load').classList.add('hide'); t.focus(); t.select();
+        let copied = false; try { await navigator.clipboard.writeText(code); copied = true; } catch (e) { /* без буфера обмена */ }
+        m.className = 'xf-msg'; m.textContent = copied ? 'Код скопирован: вставьте его в «Ввести код» на другом устройстве' : 'Скопируйте код и вставьте его в «Ввести код» на другом устройстве'; } catch (e) { m.className = 'xf-msg bad'; m.textContent = 'Код не получился'; } },
+    xenter: () => { sound.play('click'); const t = ui.el('xf-text'); t.value = ''; t.readOnly = false; t.placeholder = 'Вставьте код сохранения'; t.classList.remove('hide'); ui.el('xf-load').classList.remove('hide'); ui.el('xf-msg').textContent = ''; G.xsure = null; t.focus(); },
+    xload: async () => { sound.play('click'); const t = ui.el('xf-text'), m = ui.el('xf-msg'), code = t.value.trim();
+      try { const d = await importCode(code);
+        if (G.xsure !== code) { G.xsure = code; m.className = 'xf-msg'; m.textContent = `В коде: сюжет ${Math.min(d.mission, 20)} из 20, ${'$' + Math.round(d.money).toLocaleString('ru-RU').replace(/\s/g, ' ')}. Нынешний прогресс заменится — нажмите «Загрузить» ещё раз`; return; }
+        G.xsure = null; if (!adopt(d)) throw new Error('Не удалось записать сохранение');
+        m.className = 'xf-msg'; m.textContent = 'Сохранение загружено'; if (G.started) setTimeout(() => start(false), 300); else setTimeout(() => ui.menu(true), 300);
+      } catch (e) { m.className = 'xf-msg bad'; m.textContent = e.message || 'Код повреждён'; } },
+    menu: () => { sound.play('click'); sound.pause(false); sound.engine(0, 0, 0, false); if (!game.police.stars && !game.missions.cur) { game.savePos(); game.save(); } sound.setScene('menu'); ui.menu(hasSave() || !!G.started); },
     shopclose: () => { sound.play('click'); ui.show('play'); },
     gbuy: (ds) => game.garageBuy(ds.k, ds.id), gclose: () => { sound.play('click'); game.closeGarage(); },
     storyok: () => { const f = ui._ok; ui._ok = null; ui.show('play'); if (f) f(); },
@@ -80,8 +93,12 @@ async function boot() {
     },
   };
   const back = (to) => { if (to === 'menu') ui.menu(hasSave() || !!G.started); else if (to === 'pause') showPause(); else ui.show('play'); };
+  // метка на карте паузы (этап 11): щелчок или касание; рядом с меткой — убрать
+  const mapTap = (e) => { if (G.state !== 'pause') return; const cv = ui.el('bigmap'), r = cv.getBoundingClientRect(); const w = mini.unproject((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height); if (!w) return;
+    const wp = game.setWaypoint(w.x, w.z); sound.play('click'); mini.drawFull(cv, game.hero, game.blips(), game.time); ui.toast(wp ? 'Метка поставлена: стрелки поведут к ней, когда вы в машине' : 'Метка убрана', 2.2, 'good'); };
   const showPause = () => { ui.pause(S, game.legend(), game.police.stars, game.progress().P.total); const cv = ui.el('bigmap'); mini.drawFull(cv, game.hero, game.blips(), game.time); };
   const ui = new UI(root, H);
+  ui.el('bigmap').addEventListener('pointerdown', mapTap); // метка на карте (этап 11)
   input.on = {
     enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'comic') H.comicnext(); else if (G.state === 'help') H.helpok(); },
     use: () => { if (G.state === 'play') game.use(); },
@@ -94,6 +111,7 @@ async function boot() {
     slot: () => { if (G.state === 'play') game.cycle(1, WORDER[input.slot - 1]); },
     cam: () => {},
     replay: () => H.replay(),
+    retry: () => H.retry(),
   };
   input.bindMouse(canvas);
   input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-fire'), 'fire'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-hand'), 'hand'], [ui.el('tb-enter'), 'enter', 'enter'], [ui.el('tb-use'), 'use', 'use'], [ui.el('tb-wpn'), 'next', 'next'], [ui.el('tb-horn'), 'horn', 'horn']]);
@@ -181,7 +199,7 @@ async function boot() {
     const gdt = live ? game.warp(dt) : dt; // остановка кадра на ударе и замедление на трюке: игра идёт медленнее настоящего времени
     if (live) { const n = G.steps || 1; for (let i = 0; i < n; i++) game.step(gdt); } else if (st === 'menu') game.idle(dt);
     if (st === 'replay') { if (!car || !replay.step(dt, car)) H.replayexit(); else { const k = 1 - Math.exp(-dt * 6); game.cam.x += (car.x - game.cam.x) * k; game.cam.z += (car.z - game.cam.z) * k; game.zoom += (S.set.zoom * replay.zoomK() - game.zoom) * k; } }
-    ui.replayOffer(st === 'play' && !!car && !!replay.offer && game.time < replay.offer.until);
+    { const rt = st === 'play' && game.missions.canRetry(); ui.retryOffer(rt); ui.replayOffer(!rt && st === 'play' && !!car && !!replay.offer && game.time < replay.offer.until); }
     U.uTime.value = game.time;
     if (st === 'garage' && game.hall) { sound.ambient(game.night, 0, 'garage', 0); sound.space('hall'); game.hall.update(dt); game.hall.render(); window.__frames = (window.__frames || 0) + 1; return; } // зал гаража (этап 4): свой гул и отзвук (этап 5)
     sound.space('open');

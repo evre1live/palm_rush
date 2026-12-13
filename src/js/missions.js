@@ -104,8 +104,16 @@ export class Missions {
     if (i === act.from && !seen[act.comic]) { seen[act.comic] = 1; g.ui.comic(COMICS[act.comic], talk); } else talk();
     return true;
   }
+  // повтор сорванного дела (этап 11): герой — у жёлтого круга, погоня снята, дело начинается сразу
+  retryNow() {
+    const g = this.g, r = this.retryOf, j = this.job, h = g.hero; if (!r || this.cur || g.time > r.until || !j || !this.next || h.down) return false;
+    this.retryOf = null; if (h.car) g.leaveCar(true); if (h.boat) g.leaveBoat(true); if (h.swim) h.stopSwim();
+    g.police.clear(true); h.place(j.x, j.z, Math.atan2(j.nx || 0, j.nz || 1)); g.cam.x = h.x; g.cam.z = h.z; g.fade(0.6);
+    g.ui.toast(`Заново: «${this.next.title}»`, 2.4, 'good'); this.start(this.next); return true;
+  }
+  canRetry() { const r = this.retryOf; return !!r && !this.cur && this.g.time < r.until && !!this.job && !this.g.hero.down; }
   start(m) {
-    const g = this.g;
+    const g = this.g; this.retryOf = null;
     this.cur = { m, i: -1, car: null, item: null, t: 0, left: 0, drift0: g.carfx ? g.carfx.total : 0, foes: [], people: [], cars: [] }; this.placeJob();
     if (m.night) g.setClock(22 * 60, 0.9);
     g.sound.play('accept'); g.sound.voice(lineIds(m).re, 1, 0.15);
@@ -317,7 +325,7 @@ export class Missions {
   reset() {
     const g = this.g, c = this.cur; if (c) { this.cleanup(c); this.cur = null; }
     for (const o of this.left) { if (o.foe) g.foes.remove(o.foe); if (o.p) g.people.remove(o.p); if (o.car && g.traffic.cars.includes(o.car)) g.traffic.removeCar(o.car); }
-    this.left.length = 0; g.ui.timer(null); g.ui.objective(null); this.placeJob();
+    this.left.length = 0; g.ui.timer(null); g.ui.objective(null); this.retryOf = null; this.placeJob();
   }
   // ---------- подработки: такси и скорая (этап 10.2) ----------
   fareStart(s) {
@@ -513,7 +521,8 @@ export class Missions {
     if (c.vip && c.aboard) { c.vip.vis = true; c.vip.x = g.hero.x + 1.5; c.vip.z = g.hero.z; }
     this.cleanup(c);
     this.cur = null; g.ui.timer(null); g.ui.objective(null);
-    g.ui.toast(c.m.side === 'race' ? `Гонка проиграна: ${why.toLowerCase()}` : c.m.side === 'biz' ? `Дело заведения сорвано: ${why.toLowerCase()}. Начните его заново у круга заведения` : `Дело сорвано: ${why.toLowerCase()}. Возьмите его заново у жёлтого круга`, 4.5, 'bad'); g.sound.play('deny');
+    if (!c.m.side) this.retryOf = { until: g.time + 25 }; // дело сюжета (этап 11): 25 секунд можно начать заново сразу
+    g.ui.toast(c.m.side === 'race' ? `Гонка проиграна: ${why.toLowerCase()}` : c.m.side === 'biz' ? `Дело заведения сорвано: ${why.toLowerCase()}. Начните его заново у круга заведения` : `Дело сорвано: ${why.toLowerCase()}. Можно начать заново сразу — или у жёлтого круга`, 4.5, 'bad'); g.sound.play('deny');
     this.placeJob();
   }
 }

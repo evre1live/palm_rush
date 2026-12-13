@@ -24,6 +24,7 @@ export class Input {
       if (k === 'Tab') { this.fireEv('next'); e.preventDefault(); }
       if (k === 'KeyC') this.fireEv('cam');
       if (k === 'KeyV') this.fireEv('replay'); // повтор прыжка (этап 10.2)
+      if (k === 'KeyT') this.fireEv('retry'); // повтор сорванного дела (этап 11)
       { const m = /^(?:Digit|Numpad)([1-6])$/.exec(k); if (m) { this.slot = +m[1]; this.fireEv('slot'); } }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k)) e.preventDefault();
     });

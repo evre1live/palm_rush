@@ -5,7 +5,7 @@ import { CAM } from './config.js';
 
 const BS = 2; // точек на метр на снимке города
 const COL = { water: '#178f8c', land: '#f6c9a6', block: '#e99f8a', road: '#4a2a4a', line: '#7a4f6c', sand: '#f3dca8', yard: '#d8c8c0', wood: '#c08a5e', house: '#c9736f', bridge: '#f2d3bd' };
-export const BLIP = { home: '#62f0b4', rob: '#ff4f9a', gun: '#ff8a3c', spray: '#b48cff', repair: '#5fd0ff', garage: '#ffd84a', export: '#62f0e0', job: '#ffe14a', police: '#6f9fff', hospital: '#ff6f7f', target: '#ffe14a', car: '#ffffff', race: '#f4f0ff', ramp: '#ffb02a', biz: '#9cff57' };
+export const BLIP = { home: '#62f0b4', rob: '#ff4f9a', gun: '#ff8a3c', spray: '#b48cff', repair: '#5fd0ff', garage: '#ffd84a', export: '#62f0e0', job: '#ffe14a', police: '#6f9fff', hospital: '#ff6f7f', target: '#ffe14a', car: '#ffffff', race: '#f4f0ff', ramp: '#ffb02a', biz: '#9cff57', wp: '#ff5fd0' };
 const DARK = new Set(['job', 'garage', 'home', 'export', 'target', 'race', 'ramp', 'biz']); // светлые метки — с тёмной буквой
 const LETTER = { home: 'О', rob: '$', gun: 'К', spray: 'П', repair: 'Р', garage: 'Г', export: 'Э', job: '!', police: 'У', hospital: '+', race: 'С', ramp: 'Т', biz: 'З' };
 
@@ -64,6 +64,8 @@ export class Minimap {
     g.beginPath(); g.moveTo(0, -s * 1.25); g.lineTo(s * 0.85, s); g.lineTo(0, s * 0.45); g.lineTo(-s * 0.85, s); g.closePath();
     g.fillStyle = '#fff'; g.strokeStyle = '#2a1026'; g.lineWidth = 2 * px; g.fill(); g.stroke(); g.restore();
   }
+  // точка холста карты паузы (в пикселях холста) → место в городе (этап 11: метка)
+  unproject(px, py) { const F = this.full; return F ? { x: F.cx0 + (px - F.ox) / F.k, z: F.cz0 + (py - F.oz) / F.k } : null; }
   // карта на паузе: весь город, север вверху
   drawFull(cv, hero, blips, t) {
     if (!this.base) this.bake();
@@ -72,7 +74,7 @@ export class Minimap {
     const g = cv.getContext('2d'), W = cv.width, H = cv.height, bw = cx1 - cx0, bh = cz1 - cz0, k = Math.min(W / bw, H / bh), ox = (W - bw * k) / 2, oz = (H - bh * k) / 2;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = COL.water; g.fillRect(0, 0, W, H);
     g.drawImage(this.base, ox + (BOUNDS.x0 - cx0) * k, oz + (BOUNDS.z0 - cz0) * k, (BOUNDS.x1 - BOUNDS.x0) * k, (BOUNDS.z1 - BOUNDS.z0) * k);
-    const X = x => ox + (x - cx0) * k, Z = z => oz + (z - cz0) * k, px = W / 640;
+    const X = x => ox + (x - cx0) * k, Z = z => oz + (z - cz0) * k, px = W / 640; this.full = { cx0, cz0, k, ox, oz, W, H };
     for (const b of blips) {
       if (b.blink && Math.sin(t * 9) < 0) continue;
       const r = Math.max(6, (b.r || 5) * 1.5) * px;

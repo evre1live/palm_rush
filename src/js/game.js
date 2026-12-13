@@ -66,6 +66,18 @@ export const FLAM = { each: 200, all: 10000 };
 const FLAMS40 = [[-202, 241], [-158, 333], [-278, 241], [390, 65], [382, -131], [386, -19], [410, 141], [-198, -11], [-86, 65], [-86, -59], [-290, 41], [-282, -47], [-166, 65], [-138, -219], [-182, -119], [-234, -191], [-86, -163], [-266, -111], [-114, 165], [-206, 141], [-262, 177], [-258, 97], [254, -91], [262, -219], [326, -187], [322, -99], [258, 161], [330, 121], [258, 85], [334, 189], [230, -11], [314, 25], [282, -39], [338, -47], [102, -15], [50, 49], [50, -35], [102, 37], [210, -183], [178, -203]];
 // точка на разгоне (30 м до трамплина) или в зоне посадки (до 48 м после) одного из трамплинов, полоса ±5,5 м
 export const rampLane = (x, z) => RAMP_SPOTS.some(r => { const fx = Math.sin(r.a), fz = Math.cos(r.a), dx = x - r.x, dz = z - r.z, u = dx * fx + dz * fz; return u > -32 && u < 48 && Math.abs(dx * fz - dz * fx) < 5.5; });
+// подсказки обучения (этап 11): показываются по одной и один раз (S.set.tips); t — сенсорный экран.
+// Первые дела идут шаг за шагом: угнать (шаг «машина»), управление — при первой посадке (seenCar), стрелки к цели, укрытия в погоне
+const TIPS = {
+  steal: (t) => t ? 'Угнать: подойдите к машине — «Сесть». Машину на дороге — когда она стоит или едет медленно' : 'Угнать: подойдите к машине и нажмите F. Машину на дороге — когда она стоит или едет медленно',
+  wanted: (t) => 'Звёзды гаснут быстрее в укрытии — под мостом, под навесами рынка, между контейнерами — и в другой машине, пока полиция не видит',
+  route: (t) => 'Розовые стрелки на дороге и жёлтая точка на радаре ведут к цели',
+  gun: (t) => t ? 'Оружие: «Оружие» — сменить, «Огонь» — стрелять, цель берётся сама' : 'Оружие: Q или Tab — сменить, мышь — прицел, левая кнопка — выстрел',
+  map: (t) => t ? 'Карта — на паузе (кнопка ❚❚): коснитесь карты, и к метке лягут стрелки' : 'M — карта: щёлкните по ней, и к метке лягут стрелки',
+  save: (t) => 'Игра сохраняется сама, когда нет погони и дела: «Продолжить» вернёт вас на это место',
+  side: (t) => 'Занятия: на карте — уличные гонки «С» и трамплины «Т»; в такси и скорой «Дело» начинает подработку',
+  biz: (t) => 'Свои заведения — зелёные круги «З» на карте: купите и забирайте выручку',
+};
 const SEE_FOOT = 2.4, SEE_CAR = 3.4;
 // гараж (этап 4): краска, диски, ступень улучшения (× номер ступени); ups — что улучшается (car.up, car.recalc)
 const GARAGE = { paint: 200, rim: 150, up: 500, ups: [{ id: 'engine', name: 'Двигатель' }, { id: 'brakes', name: 'Тормоза' }, { id: 'tires', name: 'Шины' }, { id: 'susp', name: 'Подвеска' }] }; // радиус «окна» к герою за домом, метры: пешком и в машине
@@ -301,9 +313,28 @@ export class Game {
     const S = this.S, h = this.hero, p = placeById('home') || PLACES[0];
     h.mode = 'foot'; h.car = null; h.boat = null; h.stopSwim(); h.health = clamp(S.health || 100, 30, 100); h.armor = S.armor || 0; h.weapon = S.guns[S.cur] ? S.cur : 'fist'; h.p.fall = 0; h.p.sink = 0; h.p.vis = true; h.p.act = null; this.board.clear();
     h.place(p.x + p.nx * 1.4 - p.nz * 1.6, p.z + p.nz * 1.4 + p.nx * 1.6, Math.atan2(p.nx, p.nz));
+    const at = first && this.posOk(S.pos) ? S.pos : null; // «Продолжить» (этап 11): там, где было последнее автосохранение
+    if (at) h.place(at.x, at.z, at.a || 0);
     this.cam.x = h.x; this.cam.z = h.z; this.zoom = S.set.zoom * FOOT_ZOOM; this.lastLand.x = h.x; this.lastLand.z = h.z;
     this.ui.setMoney(S.money, true); this.ui.setStars(0); this.ui.setHealth(h.health, h.armor); this.ui.setWeapon(h.weapon, S.ammo[h.weapon] || 0);
-    if (first && S.mission === 0) this.ui.objective('Жёлтый круг у отеля «Солана» — первое дело');
+    if (at && at.car && CARS[at.car]) { // был в машине — та же машина, герой за рулём
+      const c = this.vehicles.spawn(at.car, at.paint != null ? at.paint : null, at.x, at.z, at.a || 0, at.tag ? { tag: at.tag } : {});
+      if (c) { c.mine = true; if (at.tag === 'hero' && this.applyGarage) this.applyGarage(c); h.place(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7, 0); this.enter(); if (h.car === c) this.board.clear(); }
+    }
+    if (first && S.mission === 0 && !at) this.ui.objective('Жёлтый круг у отеля «Солана» — первое дело');
+  }
+  // можно ли начать там, где сохранились: суша (пешком — не внутри квартала), в пределах города
+  posOk(p) {
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
+    const sf = surface(p.x, p.z); if (sf === 'water' || sf === 'block' || (p.car && !['road', 'walk', 'sand', 'yard', 'wood'].includes(sf))) return false;
+    const q = { x: p.x, z: p.z }; pushOut(q, 0.4); return Math.hypot(q.x - p.x, q.z - p.z) < 0.5;
+  }
+  // запомнить место героя для «Продолжить» (этап 11): пешком или в машине; в катере, в воде, в деле и в розыске — нет
+  savePos() {
+    const h = this.hero, S = this.S;
+    if (h.down || h.swim || h.mode === 'boat' || this.missions.cur || this.police.stars || this.places.rob) return;
+    if (h.mode === 'car' && h.car && !h.car.dead) { const c = h.car; S.pos = { x: +c.x.toFixed(2), z: +c.z.toFixed(2), a: +c.a.toFixed(3), car: c.kind, paint: c.paint != null ? c.paint : null, tag: c.tag === 'hero' || c.tag === 'hq' ? c.tag : null }; }
+    else if (h.mode === 'foot') S.pos = { x: +h.x.toFixed(2), z: +h.z.toFixed(2), a: +h.a.toFixed(3), car: null };
   }
   // новая игра или «продолжить»: мир возвращается к началу дня героя
   restart() {
@@ -315,7 +346,7 @@ export class Game {
     this.places.syncBiz(); this.achQ.length = 0; // своё кафе не грабят: круг налёта прячется; очередь наград — с чистого листа (этап 10.3)
     for (const it of [...this.pickups.list]) if (!it.respawn && it.kind !== 'flam') this.pickups.remove(it);
     for (const it of this.pickups.list) if (it.kind === 'flam' && this.S.flam[it.id]) this.pickups.remove(it);
-    this.myCar = null; this.mug = null; this.deadT = 0; this.route = null; this.stopT = 0; this.slowT = 0; this.shopGlass = {};
+    this.myCar = null; this.mug = null; this.deadT = 0; this.route = null; this.wp = null; this.stopT = 0; this.slowT = 0; this.shopGlass = {};
     if (this.knock) { this.knock.reset(); this.crates.reset(); } this.fx.chunks.clear();
     this.spawnHero(true);
   }
@@ -461,6 +492,19 @@ export class Game {
     const car = this.vehicles.adopt(c, this.traffic); car.hurt(1e5); this.missions.event('wrecked', { from: c, car }); return car;
   }
   // трюк засчитан: в первый раз — премия; все десять — большая премия; лучшая длина прыжка — в сохранении
+  // подсказка обучения: один раз за всё время (не за игру); true — показана
+  tip(id) {
+    if (this.noTips) return false; const T = this.S.set.tips || (this.S.set.tips = {}); if (T[id] || !TIPS[id]) return false;
+    T[id] = 1; this.ui.toast(TIPS[id](this.input.touch), 6, 'tip'); return true;
+  }
+  // метка на карте (этап 11): щелчок по карте паузы; щелчок рядом с меткой — убрать. Стрелки ведут к ней, когда нет цели дела
+  setWaypoint(x, z) {
+    if (this.wp && Math.hypot(this.wp.x - x, this.wp.z - z) < 14) this.wp = null; else this.wp = { x, z, name: 'Метка', wp: true };
+    this.target = this.goal(); this.routeT = 0; return this.wp;
+  }
+  // куда вести: цель дела; без дела — метка, если есть (жёлтый круг следующего дела стрелок не даёт)
+  goal() { const t = this.missions.target(); return t && !t.job ? t : this.wp || t;
+  }
   // итоги (этап 10.3): счётчики, «100 %» по разделам
   progress() {
     const c = counters(this.S, { flams: this.flams, robIds: PLACES.filter(p => p.kind === 'rob').map(p => p.id) }), P = percent(c); c.pct = P.total;
@@ -478,6 +522,9 @@ export class Game {
     const { c, P } = this.progress(), S = this.S;
     if (P.total >= 100 && !S.full) { S.full = Date.now(); this.pay(FULL_PRIZE); this.sound.play('mission'); this.ui.toast(`Неон-Бэй — ваш: 100 %! Премия +${fmt$(FULL_PRIZE)}`, 5, 'ach'); }
     if (this.ach.check(c)) { this.achQ.push(...this.ach.events); this.ach.events.length = 0; this.save(); }
+    this.wantT = this.police.stars ? (this.wantT || 0) + 1 : 0; // секунды погони: подсказка про укрытия — после «Вас ищет полиция!»
+    if (!this.achQ.length) { const h = this.hero, mc = this.missions.cur, ms = mc && mc.i >= 0 && mc.m.steps[mc.i];
+      this.tip(ms && (ms.type === 'car' || ms.type === 'steal') && h.mode === 'foot' ? 'steal' : '') || (this.wantT >= 6 && this.tip('wanted')) || this.tip(h.armed && h.weapon !== 'bat' ? 'gun' : '') || (S.mission >= 1 && this.tip('map')) || (S.mission >= 3 && this.tip('side')) || (S.money >= 8000 && !Object.keys(S.biz).length && this.tip('biz')); } // обучение (этап 11)
     if (this.achQ.length) { const a = this.achQ.shift(); this.ui.toast(`Новая награда — «${a.name}»`, 4, 'ach'); this.sound.play('mission'); } // по одной в секунду: разом открытые не вытесняют друг друга
   }
   stunt(id, dist) {
@@ -670,7 +717,7 @@ export class Game {
   rest(p) {
     if (this.police.stars > 0) { this.ui.toast('Сначала оторвитесь от полиции', 2.2, 'bad'); this.sound.play('deny'); return; }
     if (this.missions.cur) { this.ui.toast('Сначала закончите дело', 2.2, 'bad'); this.sound.play('deny'); return; }
-    const h = this.hero; h.health = 100; this.S.time = (this.S.time + 360) % 1440; this.places.bizTick(360); this.ui.setHealth(100, h.armor); this.fade(0.9); this.save(); this.sound.play('accept');
+    const h = this.hero; h.health = 100; this.S.time = (this.S.time + 360) % 1440; this.places.bizTick(360); this.ui.setHealth(100, h.armor); this.fade(0.9); this.savePos(); this.save(); this.sound.play('accept');
     this.ui.toast(`${p.kind === 'home' ? 'Отель «Солана»' : 'Гараж'}: вы отдохнули, игра сохранена`, 3, 'good');
   }
   // ---------- конец: погиб или задержан ----------
@@ -691,6 +738,7 @@ export class Game {
     if (bust) { S.guns = { fist: 1 }; for (const k in S.ammo) S.ammo[k] = 0; h.weapon = 'fist'; h.armor = 0; }
     h.mode = 'foot'; h.boat = null; h.stopSwim(); h.health = 100; h.p.fall = 0; h.p.sink = 0; h.p.act = null; h.p.gun = 0; this.board.clear();
     h.place(p.x + p.nx * 1.4 + p.nz * 2, p.z + p.nz * 1.4 - p.nx * 2, Math.atan2(p.nx, p.nz));
+    S.pos = { x: +h.x.toFixed(2), z: +h.z.toFixed(2), a: +h.a.toFixed(3), car: null }; // «Продолжить» — у дверей клиники или участка (этап 11)
     this.cam.x = h.x; this.cam.z = h.z; this.deadKind = ''; this.mug = null;
     if (fee) { S.money -= fee; this.ui.setMoney(S.money, true); }
     this.ui.setHealth(100, h.armor); this.ui.setWeapon(h.weapon, S.ammo[h.weapon] || 0); this.ui.setStars(0); this.ui.show('play'); this.fade(0.8);
@@ -823,10 +871,11 @@ export class Game {
     this.pickups.update(dt, h.x, h.z, h.mode === 'car' ? 2.3 : h.mode === 'boat' ? h.boat.len * 0.5 : 1.15, it => !h.down && this.take(it));
     // --- сирены, маршрут, сохранение
     { let lv = 0, px = 0; if (this.police.stars > 0) for (const c of T.cars) if (c.cop && c.hot) { const k = clamp(1.2 - Math.hypot(c.x - h.x, c.z - h.z) / 90, 0.15, 1); if (k > lv) { lv = k; px = this.pan(c.x, c.z); } } snd.siren(h.down ? 0 : lv, px); }
-    { const t = this.missions.target(); this.target = t;
-      if (t && h.mode === 'car' && !t.job) { if ((this.routeT -= dt) <= 0) { this.routeT = 0.5; const poi = this._poi && this._poi.tx === t.x && this._poi.tz === t.z ? this._poi : (this._poi = Object.assign(curbPoi(t.x, t.z), { tx: t.x, tz: t.z })); this.route = Math.hypot(t.x - h.x, t.z - h.z) > 26 ? routeTo(h.x, h.z, Math.sin(h.a), Math.cos(h.a), poi) : null; } }
+    { if (this.wp && Math.hypot(h.x - this.wp.x, h.z - this.wp.z) < 14) { this.wp = null; ui.toast('Метка: вы на месте', 2, 'good'); }
+      const t = this.goal(); this.target = t;
+      if (t && h.mode === 'car' && !t.job) { if ((this.routeT -= dt) <= 0) { this.routeT = 0.5; const poi = this._poi && this._poi.tx === t.x && this._poi.tz === t.z ? this._poi : (this._poi = Object.assign(curbPoi(t.x, t.z), { tx: t.x, tz: t.z })); this.route = Math.hypot(t.x - h.x, t.z - h.z) > 26 ? routeTo(h.x, h.z, Math.sin(h.a), Math.cos(h.a), poi) : null; if (this.route) this.tip('route'); } }
       else this.route = null; }
-    if ((this.saveT += dt) > 20) { this.saveT = 0; if (!this.police.stars && !this.missions.cur && !h.down) this.save(); }
+    if ((this.saveT += dt) > 20) { this.saveT = 0; if (!this.police.stars && !this.missions.cur && !h.down) { this.savePos(); this.save(); this.tip('save'); } } // автосохранение: и место героя (этап 11)
     this.board.update(dt); this.people.update(dt);
     // --- камера
     let tx = h.x, tz = h.z, zm = S.set.zoom * FOOT_ZOOM, zk = 2.4;
@@ -955,7 +1004,7 @@ export class Game {
   blips() {
     const L = this._bl || (this._bl = []); L.length = 0; const h = this.hero, S = this.S, P = this.police;
     for (const p of PLACES) { const k = p.kind; if (!BLIP[k] || !KIND_NAME[k]) continue; if (k === 'rob' && (this.places.cooling(p) || this.places.ownAt(p.id))) continue; if (k === 'race' && this.missions.cur) continue; L.push({ x: p.x, z: p.z, kind: k, r: k === 'job' ? 8 : 6.2, edge: k === 'job' || k === 'home' || (k === 'garage' && S.hq) }); }
-    const t = this.target; if (t && !t.job) L.push({ x: t.x, z: t.z, kind: 'target', r: 7.5, edge: true, letter: '' });
+    const t = this.target; if (t && !t.job) L.push({ x: t.x, z: t.z, kind: t.wp ? 'wp' : 'target', r: 7.5, edge: true, letter: '' });
     if (P.stars) { const fl = Math.sin(this.time * 10) > 0; for (const c of this.traffic.cars) if (c.cop && c.hot) L.push({ x: c.x, z: c.z, col: fl ? '#ff4f6a' : '#5f9fff', r: 4.6, sq: true, edge: true, letter: '' }); for (const c of this.fleet.cops) if (!c.dead) L.push({ x: c.x, z: c.z, col: fl ? '#5f9fff' : '#ff4f6a', r: 5, sq: true, edge: true, letter: '' }); for (const a of P.cops) if (a.st !== 'down') L.push({ x: a.p.x, z: a.p.z, col: '#6f9fff', r: 3.2, letter: '' }); }
     if (h.mode !== 'car' && this.myCar && !this.myCar.gone && !this.myCar.dead) L.push({ x: this.myCar.x, z: this.myCar.z, kind: 'car', r: 4.2, letter: '' });
     if (this.heli.on) { const fl = Math.sin(this.time * 10) > 0; L.push({ x: this.heli.sx, z: this.heli.sz, col: '#fff1b0', r: 4, edge: false, letter: '' }); const q = this.heli.seenAt(_hs); L.push({ x: q.x, z: q.z, col: fl ? '#ff4f6a' : '#5f9fff', r: 5.6, sq: true, edge: true, letter: '' }); } // вертолёт и его пятно (этап 9)

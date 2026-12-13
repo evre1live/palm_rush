@@ -14,7 +14,7 @@ const run = async (name, js) => {
       const ok = []; const eq = (c, t) => { ok.push([!!c, t]); };
       const tp = (x, z, a = 0) => { if (h.car) g.leaveCar(true); if (h.boat) g.leaveBoat(true); h.stopSwim(); h.place(x, z, a); g.cam.x = x; g.cam.z = z; };
       const place = id => d.PLACES.find(p => p.id === id);
-      const fresh = () => { d.start(true); if (d.G.state === 'help') d.H.helpok(); g.police.off = false; g.god = false; g.auto = null; d.sim(0.2); };
+      const fresh = () => { d.start(true); if (d.G.state === 'help') d.H.helpok(); g.police.off = false; g.god = false; g.auto = null; g.noTips = true; d.sim(0.2); }; // подсказки обучения (этап 11) в проверках не мешают
       const drive = (thr, steer = 0) => { g.auto = () => ({ thr, steer, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); };
       // прохожий на открытом месте: рядом с ним (в dx метрах к востоку) свободно, других людей поблизости нет
       const lone = (dx, skip = []) => g.peds.walkers.find(q => { if (q.cop || q.st !== 'walk' || q.path.beach || q.path.busy || skip.includes(q) || Math.hypot(q.p.x - h.x, q.p.z - h.z) < 30) return false; const x = q.p.x + dx, z = q.p.z, t = { x, z }; M.pushOut(t, 0.5);
@@ -738,8 +738,11 @@ await run('полиция и жители', `
     eq(!!bk && bk.B.id === 'bay' && bk.cars.length >= 3 && bk.cops.length === 3 && bk.strip && bk.strip.len > 12, 'три звезды, машина идёт к мосту — заслон: ' + (bk ? bk.cars.length + ' машины, ' + bk.cops.length + ' полицейских, шипы ' + bk.strip.len.toFixed(1) + ' м, у дальнего конца моста' : 'нет'));
     eq(bk && bk.cars.every(q => q.bar && q.kind === 'police') && bk.cops.every(a => a.st === 'post'), 'у машин заслона мигалки, полицейские на посту');
     for (const q of [...g.traffic.cars]) if (!q.cop && Math.abs(q.z - B.z) < B.half + 6 && q.x > Math.min(c.x, B.x0) - 12 && q.x < B.x1 + 30) g.traffic.removeCar(q); /* поток впереди и на мосту встал бы в очередь у заслона — для проверки дорога до заслона пустая */
-    const bp0 = bk ? bk.cars.map(q => [q.x, q.z]) : []; let t6 = 0; while (t6 < 30 && !(c.flat > 0)) { d.sim(0.2); t6 += 0.2; }
-    eq(c.flat >= 2 && pl('tire_pop') > 0, 'проехал по шипам: пробито колёс ' + c.flat + ', хлопок' + (c.flat > 0 ? '' : ' [машина x ' + c.x.toFixed(0) + ', шипы x ' + (bk && bk.strip ? bk.strip.x.toFixed(0) : '—') + ', v ' + (c.speed * 3.6).toFixed(0) + ' км/ч]'));
+    const bp0 = bk ? bk.cars.map(q => [q.x, q.z]) : []; let t6 = 0, hit6 = '';
+    const road6 = () => { for (const q of [...g.traffic.cars]) if (!q.cop && !(bk && bk.cars.includes(q)) && Math.abs(q.z - B.z) < B.half + 6 && q.x > c.x - 8 && q.x < B.x1 + 30) { if (Math.hypot(q.x - c.x, q.z - c.z) < 9 && !hit6) hit6 = ', рядом была машина потока ' + (q.kind || '') + ' x ' + q.x.toFixed(0) + ' z ' + q.z.toFixed(0); g.traffic.removeCar(q); } }; /* машины потока, въехавшие на мост позже, — тоже долой */
+    const trail6 = []; while (t6 < 30 && !(c.flat > 0)) { road6(); d.sim(0.2); t6 += 0.2; if (Math.round(t6 * 5) % 10 === 0) trail6.push(t6.toFixed(0) + 'с ' + c.x.toFixed(0) + ',' + c.z.toFixed(1) + ' ' + (c.speed * 3.6).toFixed(0)); }
+    const near6 = () => [...g.traffic.cars.map(q => ['поток' + (q.cop ? '-коп' : '') + (bk && bk.cars.includes(q) ? '-заслон' : ''), q]), ...g.vehicles.list.filter(q => q !== c).map(q => ['машина-' + (q.tag || q.kind), q]), ...g.peds.walkers.map(q => ['пешеход', q.p || q])].filter(([, q]) => Math.hypot(q.x - c.x, q.z - c.z) < 14).map(([n, q]) => n + ' ' + q.x.toFixed(0) + ',' + q.z.toFixed(0)).slice(0, 8).join('; ');
+    eq(c.flat >= 2 && pl('tire_pop') > 0, 'проехал по шипам: пробито колёс ' + c.flat + ', хлопок' + (c.flat > 0 ? '' : ' [машина x ' + c.x.toFixed(0) + ', шипы x ' + (bk && bk.strip ? bk.strip.x.toFixed(0) : '—') + ' z ' + (bk && bk.strip ? bk.strip.z.toFixed(1) : '—') + ', машина z ' + c.z.toFixed(1) + ' угол ' + c.a.toFixed(2) + ', мост z ' + B.z.toFixed(1) + ' ± ' + B.half + ', v ' + (c.speed * 3.6).toFixed(0) + ' км/ч' + hit6 + ', за рулём той же ' + (h.car === c) + ', путь ' + trail6.slice(-8).join(' / ') + ', рядом: ' + near6() + ', дождь ' + g.weather.rain.toFixed(2) + ']'));
     eq(c.P.vmax < vBase * 0.8, 'с пробитыми шинами медленнее: ' + (c.P.vmax * 3.6).toFixed(0) + ' км/ч вместо ' + (vBase * 3.6).toFixed(0));
     const moved = () => bk.cars.filter((q, k) => Math.hypot(q.x - bp0[k][0], q.z - bp0[k][1]) > 0.2).length; { let t9 = 0; while (t9 < 12 && !bk.passed && !moved()) { d.sim(0.25); t9 += 0.25; } }
     eq(moved() >= 1 || bk.passed, 'заслон: в машины врезался или проскочил (сдвинуто машин ' + moved() + (bk.passed ? ', проскочил' : '') + ')' + (bk.passed || g.blocks.stats.rammed ? '' : ' [герой x ' + h.x.toFixed(1) + ' z ' + h.z.toFixed(1) + ', заслон x ' + bk.x.toFixed(0) + ', v ' + (c.speed * 3.6).toFixed(0) + ', шин ' + c.flat + ', заслонов ' + g.blocks.blocks.length + ', машин потока рядом ' + g.traffic.cars.filter(q => Math.hypot(q.x - h.x, q.z - h.z) < 15).length + ']'));
@@ -811,7 +814,9 @@ await run('сюжет', `
 await run('занятия', `
   fresh(); g.god = true; const MS = g.missions, P = g.police, V = g.vehicles, T = g.traffic, SD = d.STORY && d.SIDE;
   const carTo = (p) => { const c = h.car; c.place(p.x, p.z, c.a); c.vx = c.vz = 0; h.x = c.x; h.z = c.z; d.sim(0.4); };
-  const mount = (kind, x, z, a = 0) => { if (h.car) { const o = h.car; g.leaveCar(true); V.remove(o); } const c = V.spawn(kind, null, x, z, a, {}); tp(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7); g.enter(); d.sim(0.2); return h.car === c ? c : null; };
+  const mount = (kind, x, z, a = 0) => { if (h.car) { const o = h.car; g.leaveCar(true); V.remove(o); } const c = V.spawn(kind, null, x, z, a, {});
+    for (const q of [...g.traffic.cars]) if (Math.hypot(q.x - c.x, q.z - c.z) < 7) g.traffic.removeCar(q); for (const q of [...V.list]) if (q !== c && !q.tag && !q.mine && Math.hypot(q.x - c.x, q.z - c.z) < 7) V.remove(q); /* чужая машина рядом — герой сел бы в неё */
+    tp(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7); g.enter(); d.sim(0.2); return h.car === c ? c : null; };
   const toasts = () => d.ui.el('toasts').textContent;
   // ---------- трамплины ----------
   eq(d.RAMPS.length === 10, 'трамплинов в городе: ' + d.RAMPS.length);
@@ -843,7 +848,7 @@ await run('занятия', `
     for (const q of R.pts) carTo(q);
     eq(d.G.state === 'pass' && d.ui.el('ps-top').textContent === 'Гонка выиграна' && S.money === m0 + 1500 && S.races.downtown > 0, 'гонка выиграна: +$1 500, время ' + S.races.downtown + ' с · ' + d.ui.el('ps-text').textContent); d.H.passok();
     carTo(p); g.hud(0.1); eq(d.ui.el('hint').textContent.includes('$400') && d.ui.el('hint').textContent.includes('лучшее время'), 'повторная гонка — приз меньше: ' + d.ui.el('hint').textContent);
-    g.use(); const R2 = MS.cur.race; d.sim(3.8); const r = R2.rivals[0], F = R2.pts[R2.pts.length - 1]; r.cp = R2.pts.length - 1; T.put(r.car, F.e, F.e.a, F.t * F.e.len); d.sim(0.3);
+    P.clear(true); g.use(); const R2 = MS.cur && MS.cur.race; if (!R2) throw new Error('повторная гонка не началась: звёзд ' + P.stars + ', ' + toasts()); d.sim(3.8); /* в полном прогоне первая гонка могла задеть кого-то — розыск не даёт начать */ const r = R2.rivals[0], F = R2.pts[R2.pts.length - 1]; r.cp = R2.pts.length - 1; T.put(r.car, F.e, F.e.a, F.t * F.e.len); d.sim(0.3);
     eq(!MS.cur && toasts().includes('Гонка проиграна'), 'соперник первым — гонка проиграна'); d.sim(0.5); eq(!!MS.job, 'жёлтый круг сюжета на месте'); }
   // ---------- такси ----------
   { P.clear(true); const hm = d.PLACES.find(p => p.id === 'home'), ne = M.nearestEdge(hm.x + 30, hm.z); const c = mount('taxi', ne.px, ne.pz, 0); g.hud(0.1);
@@ -857,7 +862,7 @@ await run('занятия', `
     g.use(); d.sim(0.2); g.leaveCar(true); d.sim(0.2); eq(!MS.cur && toasts().includes('вышли из машины'), 'вышел из такси — смена окончена'); }
   // ---------- скорая ----------
   { P.clear(true); const hp = d.PLACES.find(p => p.id === 'hospital'), ne = M.nearestEdge(hp.x + 40, hp.z); const c = mount('amb', ne.px, ne.pz, 0);
-    const m0 = S.money; g.use(); const f = MS.cur && MS.cur.fare; eq(!!f && f.kind === 'amb' && f.p.fall === 1, 'смена на скорой: больной лежит на тротуаре');
+    const m0 = S.money; g.use(); const f = MS.cur && MS.cur.fare; eq(!!f && f.kind === 'amb' && f.p.fall === 1, 'смена на скорой: больной лежит на тротуаре' + (f ? '' : ' [в скорую сел: ' + !!c + ', герой ' + (h.car ? h.car.kind : h.mode) + ', дело ' + (MS.cur ? MS.cur.m.id : '—') + ', подсказка «' + d.ui.el('hint').textContent + '»]')); if (!f) throw new Error('смена на скорой не началась');
     { const p = f.p; c.place(p.x + 3, p.z, c.a); c.vx = c.vz = 0; d.sim(0.3); } eq(f.st === 'ride' && f.to.name.includes('Санта-Роза'), 'больной в машине — в клинику');
     carTo(f.to); eq(S.jobs.amb === 1 && S.money > m0, 'больной в клинике: +$' + (S.money - m0)); g.use(); }
   // ---------- угон по списку ----------
@@ -952,6 +957,64 @@ await run('итоги', `
   { const was = localStorage.getItem('palmrush.v1'); localStorage.setItem('palmrush.v1', JSON.stringify({ v: 1, money: 999, mission: 3, story: 20, robbed: { store: 100, rio: 200 }, biz: { cafe: { cash: 50 } } })); d.start(false);
     eq(S.robOk.store === 1 && S.robOk.rio === 1 && S.biz.cafe.done === 0 && S.biz.cafe.cash === 50 && S.full === 0 && S.jobs.taxiBest === 0, 'старое сохранение: налёты засчитаны, у заведения есть касса и признак дела');
     if (was) localStorage.setItem('palmrush.v1', was); else localStorage.removeItem('palmrush.v1'); }
+`);
+
+// этап 11.1: место героя и автосохранение, перенос сохранения кодом, метка на карте, повтор дела, подсказки обучения
+await run('удобство', `
+  fresh(); g.god = true; const MS = g.missions, P = g.police, V = g.vehicles;
+  const toasts = () => d.ui.el('toasts').textContent;
+  const clearT = () => { for (const t of d.ui.toasts) t.el.remove(); d.ui.toasts.length = 0; };
+  const free = () => { if (h.car) { const o = h.car; g.leaveCar(true); V.remove(o); } P.clear(true); d.sim(0.1); };
+  const cont = () => { d.start(false); if (d.G.state === 'help') d.H.helpok(); g.noTips = true; d.sim(0.3); };
+  const autosave = () => { g.saveT = 19.95; d.sim(0.2); };
+  // ---------- место героя ----------
+  const b = place('biz_cafe'); tp(b.x, b.z + 0.6, 0.7); autosave();
+  eq(S.pos && Math.abs(S.pos.x - h.x) < 0.2 && Math.abs(S.pos.z - h.z) < 0.2 && !S.pos.car, 'автосохранение запомнило место героя: ' + (S.pos ? S.pos.x + ', ' + S.pos.z : '—'));
+  { const raw = JSON.parse(localStorage.getItem('palmrush.v1')); eq(raw.pos && raw.pos.x === S.pos.x, 'место — в сохранении'); }
+  { const p0 = { ...S.pos }; cont(); const hm = place('home'); eq(h.mode === 'foot' && Math.hypot(h.x - p0.x, h.z - p0.z) < 0.6 && Math.hypot(h.x - hm.x, h.z - hm.z) > 50, '«Продолжить» — на том же месте, а не у отеля'); }
+  { free(); const ne = M.nearestEdge(b.x + 45, b.z), c = V.spawn('sport', 0xff4f9a, ne.px, ne.pz, Math.atan2(ne.e.pts[1][0] - ne.e.pts[0][0], ne.e.pts[1][1] - ne.e.pts[0][1]), {}); tp(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7); g.enter(); d.sim(0.3);
+    autosave(); eq(S.pos && S.pos.car === 'sport' && S.pos.paint === 0xff4f9a, 'в машине — запомнены место и машина'); const cars0 = S.stats.cars, p0 = { ...S.pos };
+    cont(); eq(h.mode === 'car' && h.car.kind === 'sport' && h.car.paint === 0xff4f9a && Math.hypot(h.car.x - p0.x, h.car.z - p0.z) < 1 && S.stats.cars === cars0, '«Продолжить» — за рулём той же машины, угон не засчитан второй раз'); }
+  { const p0 = JSON.stringify(S.pos); P.atLeast(2); autosave(); eq(JSON.stringify(S.pos) === p0, 'в розыске место не запоминается'); P.clear(true); }
+  { S.pos = { x: 180, z: 120, a: 0, car: null }; d.save(); cont(); const hm = place('home'); eq(Math.hypot(h.x - hm.x, h.z - hm.z) < 6, 'место в воде — начало у отеля'); }
+  { free(); const hm = place('home'); tp(hm.x + hm.nx * 1.4, hm.z + hm.nz * 1.4); g.rest(hm); eq(S.pos && Math.hypot(S.pos.x - h.x, S.pos.z - h.z) < 0.2, 'отдых в отеле запоминает место'); }
+  { free(); g.god = false; g.hurtHero(999, h.x + 1, h.z); d.sim(7); g.god = true; const cl = place('hospital'); eq(S.pos && !S.pos.car && Math.hypot(S.pos.x - cl.x, S.pos.z - cl.z) < 6 && !h.down && g.posOk(S.pos), 'после «Потрачено» запомнено место у клиники: «Продолжить» начнётся там'); }
+  // ---------- метка на карте ----------
+  { free(); const tx = -150, tz = 76; d.H.pause(); const cv = d.ui.el('bigmap'), r = cv.getBoundingClientRect(), F = d.mini.full;
+    const click = (x, z) => cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.left + (F.ox + (x - F.cx0) * F.k) * r.width / cv.width, clientY: r.top + (F.oz + (z - F.cz0) * F.k) * r.height / cv.height }));
+    click(tx, tz); eq(g.wp && Math.hypot(g.wp.x - tx, g.wp.z - tz) < 2, 'щелчок по карте паузы — метка: ' + (g.wp ? g.wp.x.toFixed(0) + ', ' + g.wp.z.toFixed(0) : '—'));
+    eq(g.blips().some(q => q.kind === 'wp'), 'метка — на радаре и карте'); d.H.resume();
+    const ne = M.nearestEdge(h.x + 25, h.z), c = V.spawn('sedan', null, ne.px, ne.pz, 0, {}); tp(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7); g.enter(); d.sim(1.2);
+    eq(g.target === g.wp && !!g.route && g.route.pts.length > 1, 'в машине к метке ложатся стрелки (точек маршрута: ' + (g.route ? g.route.pts.length : 0) + ')');
+    clearT(); const q = M.nearestEdge(tx, tz); h.car.place(q.px, q.pz, h.car.a); h.car.vx = h.car.vz = 0; d.sim(0.4); eq(!g.wp && toasts().includes('вы на месте'), 'доехал — метка снята');
+    d.H.pause(); click(tx, tz); click(tx + 3, tz); eq(!g.wp, 'щелчок рядом с меткой — убрать'); d.H.resume(); }
+  // ---------- повтор сорванного дела ----------
+  { free(); S.mission = 1; S.seen.act1 = 1; MS.placeJob(); const j = MS.job; tp(j.x, j.z); g.hud(0.1); g.use(); d.H.storyok(); eq(!!MS.cur, 'дело 2 начато');
+    tp(j.x + 300, j.z); clearT(); MS.fail('Проверка'); eq(MS.canRetry() && toasts().includes('Можно начать заново сразу'), 'дело сорвано — можно начать заново: ' + (toasts().match(/Дело сорвано[^.]*\./) || ['—'])[0]);
+    P.atLeast(2); d.H.retry(); eq(!!MS.cur && MS.cur.m === MS.next && P.stars === 0 && Math.hypot(h.x - j.x, h.z - j.z) < 3 && !MS.canRetry(), 'T — дело заново: герой у жёлтого круга, погоня снята');
+    MS.fail('Проверка'); d.sim(26); eq(!MS.canRetry(), 'через 25 секунд — только у жёлтого круга'); }
+  { free(); const RP = d.PLACES.find(p => p.kind === 'race'); const ne = M.nearestEdge(RP.x, RP.z), c = V.spawn('sport', null, ne.px, ne.pz, 0, {}); tp(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7); g.enter(); d.sim(0.2); h.car.place(RP.x, RP.z, h.car.a); d.sim(0.2); g.hud(0.1); g.use();
+    eq(MS.cur && MS.cur.m.side === 'race', 'гонка началась'); MS.fail('Проверка'); eq(!MS.canRetry(), 'у гонки повтора нет: её начинают у круга'); }
+  // ---------- подсказки обучения ----------
+  { free(); S.mission = 0; S.seen.act1 = 1; MS.placeJob(); const j = MS.job; tp(j.x, j.z); g.hud(0.1); g.use(); d.H.storyok(); d.sim(0.2);
+    g.checkAch(); g.achQ.length = 0; /* награды, открытые к этому месту прогона, идут раньше подсказок — убрать их из очереди */ g.noTips = false; S.set.tips = {}; clearT(); g.checkAch();
+    const st = MS.cur && MS.cur.i >= 0 && MS.cur.m.steps[MS.cur.i];
+    eq(st && st.type === 'car' && S.set.tips.steal && toasts().includes('Угнать: подойдите к машине и нажмите F'), 'первое дело, шаг «угоните машину» — подсказка, как угнать: ' + (st ? st.type : '—'));
+    P.atLeast(1); P.spawnT = 999; clearT(); for (let i = 0; i < 5; i++) g.checkAch(); const early = !!S.set.tips.wanted; g.checkAch();
+    eq(!early && S.set.tips.wanted && toasts().includes('Звёзды гаснут быстрее в укрытии'), 'шестая секунда погони — подсказка про укрытия (не вместе с «Вас ищет полиция!»)');
+    clearT(); g.checkAch(); eq(!toasts().includes('Угнать') && !toasts().includes('Звёзды гаснут'), 'и они — по одному разу');
+    P.clear(true); MS.fail('Проверка'); d.sim(0.1); g.noTips = true; }
+  { free(); g.noTips = false; S.set.tips = {}; g.achQ.length = 0; S.mission = 1; clearT(); g.checkAch(); eq(S.set.tips.map && toasts().includes('M — карта'), 'после первого дела — подсказка про карту и метку');
+    clearT(); g.checkAch(); eq(!toasts().includes('карта'), 'подсказка — один раз'); S.mission = 3; g.checkAch(); eq(S.set.tips.side && toasts().includes('уличные гонки'), 'после третьего — про занятия');
+    eq(Object.keys(S.set.tips).length === 2, 'показано подсказок: ' + Object.keys(S.set.tips).join(', ')); g.noTips = true; }
+  // ---------- перенос сохранения кодом ----------
+  { free(); S.money = 7777; S.mission = 5; S.biz = { cafe: { cash: 12, done: 1 } }; d.H.settings(); await d.H.xcode(); const code = d.ui.el('xf-text').value;
+    eq(/^PR[01]:[A-Za-z0-9_-]+$/.test(code) && code.length < 4000, 'код сохранения: ' + code.length + ' знаков (' + code.slice(0, 4) + '…)');
+    S.money = 1; S.mission = 0; S.biz = {}; d.H.xenter(); d.ui.el('xf-text').value = 'мусор'; await d.H.xload(); eq(d.ui.el('xf-msg').textContent.includes('не код') && S.money === 1, 'чужой текст — «это не код»');
+    d.ui.el('xf-text').value = code.slice(0, -6) + 'AAAAAA'; await d.H.xload(); eq(d.ui.el('xf-msg').className.includes('bad'), 'испорченный код — ошибка: ' + d.ui.el('xf-msg').textContent);
+    d.ui.el('xf-text').value = code; await d.H.xload(); eq(d.ui.el('xf-msg').textContent.includes('ещё раз') && d.ui.el('xf-msg').textContent.includes('$7 777') && S.money === 1, 'первый раз — показывает, что в коде, и переспрашивает');
+    await d.H.xload(); await new Promise(r => setTimeout(r, 500)); if (d.G.state === 'help') d.H.helpok();
+    eq(S.money === 7777 && S.mission === 5 && S.biz.cafe && S.biz.cafe.done === 1 && d.G.state === 'play', 'второй раз — загружено: $7 777, дело 6 из 20, кафе своё'); g.noTips = true; }
 `);
 
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);

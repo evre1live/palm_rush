@@ -275,3 +275,13 @@ canvas{display:block}
 .sx-a.done{opacity:1;border-color:rgba(255,216,74,.7);background:linear-gradient(135deg,rgba(255,216,74,.16),rgba(255,79,154,.08))}.sx-a.done i{color:var(--gold)}.sx-a.done em{color:var(--gold)}
 .port .sx-cols{flex-direction:column;flex:0 0 auto;overflow:visible}.port .sx-ach{max-height:none;overflow:visible}
 .toast.ach{border-color:rgba(255,216,74,.85);color:#fff3c4;background:linear-gradient(90deg,rgba(70,44,8,.92),rgba(20,8,28,.88))}
+.toast.tip{border-color:rgba(98,240,224,.75);color:#dffcff;background:linear-gradient(90deg,rgba(8,46,52,.92),rgba(20,8,28,.88));max-width:34em}
+/* этап 11: метка на карте, перенос сохранения */
+.map-tip{font-size:clamp(11px,1.6vmin,13px);opacity:.7;font-weight:600}
+.p-map canvas{cursor:crosshair}
+.xfer{display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line);padding-top:10px}
+.xfer>span{font-weight:700;opacity:.85}
+.xf-btns{display:flex;gap:10px}.xf-btns .btn{font-size:clamp(13px,2vmin,16px);padding:.6em .8em}
+#xf-text{width:100%;min-height:5.2em;resize:vertical;border-radius:10px;border:2px solid var(--line);background:rgba(0,0,0,.35);color:var(--cream);font:600 12px/1.35 ui-monospace,Menlo,monospace;padding:.6em;word-break:break-all}
+#xf-text.hide,#xf-load.hide{display:none}
+.xf-msg{font-size:clamp(12px,1.8vmin,14px);font-weight:700;color:var(--mint);min-height:1.2em}.xf-msg.bad{color:#ff8fa8}

@@ -20,10 +20,11 @@ const fresh = () => ({
   biz: {},               // свои заведения: id → { cash — сколько в кассе, done — сделано своё дело } (этап 10.3)
   ach: {},               // достижения: id → когда открыто (этап 10.3)
   full: 0,               // премия за «100 %» выдана (этап 10.3)
+  pos: null,             // где герой был при последнем автосохранении: { x, z, a, car, paint, tag } (этап 11)
   time: 17.6 * 60,       // время суток игры, минуты (начинаем перед закатом)
   playT: 0,              // сколько секунд сыграно (для остывания касс)
   stats: { kills: 0, cops: 0, cars: 0, robs: 0, loot: 0, busted: 0, wasted: 0, best: 0, dist: 0, exported: 0, helis: 0, races: 0, stunts: 0, gangs: 0, earned: 0 },
-  set: { quality: 'auto', zoom: 1, music: 0.45, sfx: 0.8, touch: 'stick', rain: true, seenHelp: false, fps: false, aim: 'auto' },
+  set: { quality: 'auto', zoom: 1, music: 0.45, sfx: 0.8, touch: 'stick', rain: true, seenHelp: false, fps: false, aim: 'auto', tips: {} }, // tips — показанные подсказки обучения (этап 11)
 });
 export const S = fresh();
 let ok = true;
@@ -32,7 +33,7 @@ export function load() {
     const raw = localStorage.getItem(KEY); if (!raw) return false;
     const d = JSON.parse(raw); if (!d || d.v !== 1) return false;
     const f = fresh();
-    Object.assign(S, f, d); S.set = { ...f.set, ...(d.set || {}) };
+    Object.assign(S, f, d); S.set = { ...f.set, ...(d.set || {}) }; S.set.tips = { ...((d.set && d.set.tips) || {}) };
     // прежние сохранения: новые поля — со значениями по умолчанию (до этапа 10 строка ниже стояла в комментарии и не работала)
     S.stats = { ...f.stats, ...(d.stats || {}) }; S.ammo = { ...f.ammo, ...(d.ammo || {}) }; S.guns = { fist: 1, ...(d.guns || {}) };
     S.jobs = { ...f.jobs, ...(d.jobs || {}) }; S.garage = { ...f.garage, ...(d.garage || {}), up: { ...f.garage.up, ...((d.garage && d.garage.up) || {}) } };
@@ -49,3 +50,26 @@ export function save() { if (!ok) return; try { localStorage.setItem(KEY, JSON.s
 // новая игра: прогресс заново, настройки остаются
 export function reset() { const set = S.set; Object.assign(S, fresh()); S.set = set; save(); }
 export const hasSave = () => { try { const raw = localStorage.getItem(KEY); return !!raw && JSON.parse(raw).v === 1; } catch (e) { return false; } };
+
+// ---------- перенос сохранения кодом (этап 11) ----------
+// Код — сохранение в одну строку: «PR1:» и сжатый JSON в base64url (если браузер не умеет сжимать — «PR0:» без сжатия).
+// Настройки устройства (графика, звук, кнопки) в код не идут и при загрузке остаются свои.
+const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64 = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const pipe = async (u8, T) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(T)).arrayBuffer());
+export async function exportCode() {
+  const d = { ...S }; delete d.set; const raw = new TextEncoder().encode(JSON.stringify(d));
+  if (typeof CompressionStream === 'function') { try { return 'PR1:' + b64(await pipe(raw, new CompressionStream('deflate-raw'))); } catch (e) { /* без сжатия */ } }
+  return 'PR0:' + b64(raw);
+}
+// разобрать код: ответ — данные сохранения; ошибка — Error с понятным текстом
+export async function importCode(code) {
+  const m = /^\s*PR([01]):([A-Za-z0-9_-]+)\s*$/.exec(code || ''); if (!m) throw new Error('Это не код сохранения PALM RUSH');
+  let u; try { u = unb64(m[2]); } catch (e) { throw new Error('Код повреждён'); }
+  if (m[1] === '1') { if (typeof DecompressionStream !== 'function') throw new Error('Этот браузер не умеет читать сжатый код'); try { u = await pipe(u, new DecompressionStream('deflate-raw')); } catch (e) { throw new Error('Код повреждён'); } }
+  let d; try { d = JSON.parse(new TextDecoder().decode(u), (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v)); } catch (e) { throw new Error('Код повреждён'); }
+  if (!d || d.v !== 1 || typeof d.money !== 'number' || typeof d.mission !== 'number') throw new Error('Код повреждён');
+  return d;
+}
+// принять сохранение из кода: настройки этого устройства остаются
+export function adopt(d) { const set = S.set; try { localStorage.setItem(KEY, JSON.stringify({ ...d, set })); ok = true; } catch (e) { return false; } return load(); }
