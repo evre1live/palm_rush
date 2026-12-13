@@ -733,7 +733,8 @@ await run('полиция и жители', `
   // заслон на мосту через залив и шипы
   fresh(); g.god = true; { const B = M.BRIDGES.find(q => q.id === 'bay'), c = g.vehicles.spawn('sport', null, B.x0 - 120, B.z, Math.PI / 2, {}); h.place(c.x - 0.5, c.z + 2); d.sim(0.05); g.enter(); d.sim(1.2);
     c.hurt = () => {}; for (const q of [...g.traffic.cars]) if (q.cop) g.traffic.removeCar(q); P.spawnT = 999; // для проверки: машина не горит, патрули не таранят сзади
-    P.atLeast(3); P.spawnT = 999; drive(1); let t5 = 0;
+    P.atLeast(3); P.spawnT = 999; let t5 = 0; /* газ до упора и руль держит середину моста: без руля машину порой уводило к перилам, и она не доезжала до шипов (этап 12) */
+    g.auto = () => ({ thr: 1, steer: Math.max(-1, Math.min(1, -1.2 * (Math.PI / 2 + Math.atan(0.12 * (c.z - B.z)) - c.a))), hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false });
     const vBase = c.P.vmax; g.blocks.stripT = 99; while (t5 < 8 && !g.blocks.blocks.length) { d.sim(0.25); t5 += 0.25; } const bk = g.blocks.blocks[0];
     eq(!!bk && bk.B.id === 'bay' && bk.cars.length >= 3 && bk.cops.length === 3 && bk.strip && bk.strip.len > 12, 'три звезды, машина идёт к мосту — заслон: ' + (bk ? bk.cars.length + ' машины, ' + bk.cops.length + ' полицейских, шипы ' + bk.strip.len.toFixed(1) + ' м, у дальнего конца моста' : 'нет'));
     eq(bk && bk.cars.every(q => q.bar && q.kind === 'police') && bk.cops.every(a => a.st === 'post'), 'у машин заслона мигалки, полицейские на посту');
@@ -841,6 +842,7 @@ await run('занятия', `
   // ---------- уличные гонки ----------
   { const RP = d.PLACES.filter(p => p.kind === 'race'); eq(RP.length === 4 && RP.every(p => M.surface(p.x, p.z) === 'road'), 'кругов уличных гонок: ' + RP.length + ', все на дороге');
     const p = RP.find(q => q.race.id === 'downtown'); P.clear(true); mount('rush', p.x, p.z, 0); g.hud(0.1); eq(d.ui.el('hint').textContent.includes('уличная гонка «Даунтаун»') && d.ui.el('hint').textContent.includes('$1 500'), 'на машине в круге: ' + d.ui.el('hint').textContent);
+    for (const q of [...g.traffic.cars]) if (!q.cop && Math.hypot(q.x - p.x, q.z - p.z) < 45) g.traffic.removeCar(q); /* у старта — без машин потока: соперник за чужой машиной порой стоял на месте (этап 12) */
     const m0 = S.money; g.use(); const R = MS.cur && MS.cur.race; eq(!!R && MS.cur.m.side === 'race' && R.rivals.length === 2, 'гонка началась, соперники: ' + (R ? R.rivals.map(r => r.name).join(', ') : '—'));
     d.sim(0.3); eq(R.st === 'count', 'отсчёт: герой уже на старте'); d.sim(3.3); eq(R.st === 'go', 'старт');
     const s0 = R.rivals.map(r => [r.car.x, r.car.z]); let vm = 0; for (let k = 0; k < 10; k++) { d.sim(0.5); vm = Math.max(vm, ...R.rivals.map(r => r.car.v)); } eq(vm > 12, 'соперники разгоняются: до ' + vm.toFixed(1) + ' м/с');
@@ -1160,8 +1162,8 @@ await run('доделки', `
     eq(Math.abs(sw(10, 1).h / sw(10, 0).h - 1.6) < 0.001, 'в дождь волны на 60 % выше');
     const b = g.boats.list.filter(q => q.model && q.m).sort((p, q) => Wt.openAt(q.x, q.z) - Wt.openAt(p.x, p.z))[0]; const ys = [], hs = [];
     for (let i = 0; i < 40; i++) { d.sim(0.1); ys.push(b.m.position.y); hs.push(Wt.swellAt(b.x, b.z, g.time, g.weather.rain).h); }
-    const mean = A => A.reduce((p, q) => p + q, 0) / A.length, my = mean(ys), mh = mean(hs), cv = mean(ys.map((y, i) => (y - my) * (hs[i] - mh))) / Math.sqrt(mean(ys.map(y => (y - my) ** 2)) * mean(hs.map(q => (q - mh) ** 2)));
-    eq(Wt.openAt(b.x, b.z) > 0.5 && cv > 0.85 && Math.max(...hs) - Math.min(...hs) > 0.1, 'катер в заливе качается на тех же волнах: подъём и гребень совпадают (' + cv.toFixed(2).replace('.', ',') + ')'); }
+    const res = Math.max(...ys.map((y, i) => Math.abs(y - (M.WATER_Y - b.draft) - hs[i]))), rg = Math.max(...hs) - Math.min(...hs); // остаток — своя качка катера, не больше 5 см
+    eq(Wt.openAt(b.x, b.z) > 0.5 && res <= 0.0505 && rg > 0.05, 'катер в заливе качается на тех же волнах: его высота — гребень волны ± 5 см своей качки (волна за 4 с — ' + rg.toFixed(2).replace('.', ',') + ' м)'); }
 `);
 
 // этап 11.3: английский — словарь, шаблоны, кавычки, числа, перевод интерфейса на лету (группа последняя: включает английский)

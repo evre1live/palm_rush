@@ -26,9 +26,9 @@ export const EVADE = { coverSee: 0.45, coverK: 2.2, descSee: 0.6, descK: 1.5, sw
 // пешая погоня (этап 12): след героя — точки через step метров, не больше max; потеряв героя из виду, полицейские бегут по следу:
 // до места, где видели, и ещё hear секунд пути дальше (видели, куда свернул, слышали шаги); дальше — ищут вокруг.
 // Машина, которая не может подъехать к пешему герою (рынок, проходы между домами, пляж), высаживает полицейских издалека:
-// стоит не дальше far метров, медленнее slow м/с дольше wait секунд, не дальше near от ближней к герою точки дороги (застряла в потоке дольше stuck секунд —
-// не дальше nearStuck), а герой — дальше off от края дороги
-export const TRAIL = { step: 1.2, max: 160, hear: 3, look: 0.25, ahead: 12, far: 70, slow: 1.3, wait: 1.0, off: 8, near: 16, stuck: 3, nearStuck: 32 };
+// стоит не дальше far метров, медленнее slow м/с дольше wait секунд, не дальше near от ближней к герою точки дороги (или застряла в потоке дольше stuck секунд),
+// а герой — дальше off от края дороги. Застрявшая дольше stuck секунд ближе jam метров к пешему герою (фургон спецназа — jamSwat) высаживает всегда
+export const TRAIL = { step: 1.2, max: 160, hear: 3, look: 0.25, ahead: 12, far: 70, slow: 1.3, wait: 1.0, off: 8, near: 16, stuck: 3, jam: 30, jamSwat: 55 };
 
 export class Police {
   constructor({ traffic, people, peds, hooks }) {
@@ -156,9 +156,10 @@ export class Police {
         if (!c.hot || c.out > 0 || (c.deployed || 0) > this.time) continue;
         const d = Math.hypot(c.x - hero.x, c.z - hero.z);
         c.slowT = c.v < TRAIL.slow ? (c.slowT || 0) + dt : 0; // встала и не подъедет ближе: герой там, куда машине нельзя (этап 12)
-        const far = hero.foot && ne.d - (ne.e.hw || 4) > TRAIL.off && d < TRAIL.far && c.slowT > TRAIL.wait && Math.hypot(c.x - ne.px, c.z - ne.pz) < (c.slowT > TRAIL.stuck ? TRAIL.nearStuck : TRAIL.near); // застряла в потоке неподалёку — тоже выходят
-        if ((d < (c.swat ? 42 : 17) || far) && c.v < 2.5 && (hero.foot || hero.speed < 2.5)) { // спецназ выскакивает и подальше: фургон не подъедет к пляжу или во двор
-          if (far && d >= (c.swat ? 42 : 17)) this.stats12.far++;
+        const far = hero.foot && ne.d - (ne.e.hw || 4) > TRAIL.off && d < TRAIL.far && c.slowT > TRAIL.wait && (Math.hypot(c.x - ne.px, c.z - ne.pz) < TRAIL.near || c.slowT > TRAIL.stuck);
+        const jam = hero.foot && c.slowT > TRAIL.stuck && d < (c.swat ? TRAIL.jamSwat : TRAIL.jam); // застряла в потоке недалеко от пешего героя — тоже выходят
+        if ((d < (c.swat ? 42 : 17) || far || jam) && c.v < 2.5 && (hero.foot || hero.speed < 2.5)) { // спецназ выскакивает и подальше: фургон не подъедет к пляжу или во двор
+          if ((far || jam) && d >= (c.swat ? 42 : 17)) this.stats12.far++;
           c.halt = true; c.deployed = this.time + 14; c.out = 0;
           const fx = Math.sin(c.a), fz = Math.cos(c.a);
           if (c.swat) { for (let i = 0; i < SWAT.n; i++) { const s = i % 2 ? 1 : -1, b = i < 2 ? -0.6 : -1.9, x = c.x + fz * s * (c.wid / 2 + 0.7) + fx * b, z = c.z - fx * s * (c.wid / 2 + 0.7) + fz * b; if (surface(x, z) === 'water') continue; const ag = this.addCop(x, z, c.a, { car: c, swat: true }); if (ag) c.out++; } if (c.out && this.hooks.swatOut) this.hooks.swatOut(c); }
