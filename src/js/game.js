@@ -15,6 +15,9 @@ import { CarFx } from './carfx.js';
 import { NIGHT_LIGHT } from './car.js';
 import { WallBeams } from './wallbeam.js';
 import { swellTick } from './water.js';
+import { LAMP_REC } from './street.js';
+import { ShopGlass, SHOPGLASS, SHOP_WINS } from './shopglass.js';
+import { poolLight } from './lightmap.js';
 import { Police, WANTED, CRIMES } from './police.js';
 import { Foes } from './foes.js';
 import { Gangs } from './gangs.js';
@@ -98,6 +101,7 @@ export class Game {
     this.hero = new Player(this.people);
     this.board = new Boarding(scene, this.people); // посадка через дверь — картинка (этап 2)
     this.wallBeams = new WallBeams(scene); // свет фар на стенах (этап 12)
+    this.shopGlass = new ShopGlass(scene); // стёкла витрин (этап 12)
     this.carfx = new CarFx(this); // разбитые фары и бамперы, грязь, занос со счётом (этап 4)
     { const p = placeById('hq'); if (p) { const x = p.x - 5.6, z = p.z + 2.4; this.mech = this.people.add({ look: { ...HERO_LOOK, cast: 'mech', top: 0x26242c, bottom: 0xff8a3c, h: 1, glasses: false }, x, z, y: groundY(x, z), a: -Math.PI / 2, static: true, seed: 777 }); this.mech.acts = ['fold', 'talk', 'look', 'relax']; } } // механик у ворот гаража (этап 4)
     { const sp = this.makeSpots(); this.dressPruned = pruneDress(sp); this.vehicles = new Vehicles(scene, sp); } // машины выезжают со своих мест: вазоны и мотороллеры на пути убраны (этап 6)
@@ -125,7 +129,7 @@ export class Game {
     // улица ломается: любая настоящая машина сбивает гидранты, урны, скамейки и крушит ящики (car.js зовёт onKnock)
     Car.prototype.onKnock = (c, car) => this.carKnock(c, car);
     this.say = (name, x, z, k = 1) => { const v = this.vol(x, z, 45); if (v > 0.03) this.sound.play(name, k * v, this.pan(x, z)); };
-    this.stopT = 0; this.slowT = 0; this.slowK = 1; this.warpK = 1; this.shopGlass = {};
+    this.stopT = 0; this.slowT = 0; this.slowK = 1; this.warpK = 1; this.alarmAt = {}; // alarmAt — когда у магазина последний раз звенела сигнализация (по id места)
     this.camK = { x: 0, z: 0 }; // отдача: камеру толкает назад от выстрела и прочь от взрыва, потом она возвращается
     // «окно» к герою: дом между камерой и героем в круге вокруг него не рисуется (gfx.js, seePatch); seeK — насколько окно открыто
     this.seeK = 0; U.uSeeD.value.set(CF.x, CF.z, Math.tan(CAM.pitch), 0); U.uSeeC.value = Math.cos(CAM.pitch);
@@ -185,6 +189,7 @@ export class Game {
     for (const it of this.pickups.list) avoid.push([it.x, it.z, 2.5]);
     for (const v of VENDORS) avoid.push([v.x, v.z, 0.9]); // ящики не встают на место продавца (этап 12)
     this.knock = new Knock(scene, sprops); this.crates = new Crates(scene); this.crates.build(avoid);
+    this.knock.onBack = (tag, o) => { if (tag === 'lamp') this.lampUp(o.x, o.z); }; // фонарь снова стоит — горит (этап 12)
     this.citizens.init(sprops); // телефонные будки и туристы с фотоаппаратами (этап 9)
   }
   // ---------- ход времени: остановка кадра и замедление ----------
@@ -206,15 +211,24 @@ export class Game {
     if (kn.crate) { if (v < 1.5 || !this.crates.smash(kn.crate, car.vx, car.vz, this.fx)) return false; this.smashed(kn.crate, mine); return true; }
     if (!this.knock) return false;
     const tag = this.knock.hit(c, car.vx, car.vz); if (!tag) return false;
-    this.knocked(tag, c.x, c.z, v, mine); return true;
+    this.knocked(tag, c.x, c.z, v, mine); if (tag === 'lamp') car.knockK = 0.7; return true; // столб тормозит сильнее урны
   }
   knocked(tag, x, z, v, mine) {
     this.say(KNOCK[tag].snd, x, z, clamp(0.4 + v / 14, 0.4, 1)); if (tag === 'booth') this.fx.glass(x, 1.3, z, 0, 0, 14); if (tag === 'hyd') this.say('gush', x, z, 1);
+    if (tag === 'lamp') this.lampDown(x, z, v); // фонарь: искры у основания, лампа бьётся и гаснет (этап 12)
     if (tag === 'pot') this.potBurst(this.knock.lastSmash, x, z); // вазон: черепки, земля, листья и цветы (этап 12)
     if (tag === 'scooter' && v > 6) { const K = this.knock.fly[this.knock.fly.length - 1]; this.fx.crateBurst(x, CURB, z, (K ? K.vx : 0), (K ? K.vz : 0), { bits: [7, 0x2a2a30] }); this.say('glass', x, z, 0.4); } // на скорости — осколки фары и пластик
     this.fx.dust(x, z, 0.8); if (mine) this.shake = Math.max(this.shake, clamp(v / 40, 0.08, 0.3));
     this.peds.scare(x, z, 9, 1); this.S.stats.knocks = (this.S.stats.knocks || 0) + 1;
   }
+  // сбитый фонарь гаснет: ореол над ним и пятно света на земле (street.js, LAMP_REC; world.js, lampLight; lightmap.js, poolLight)
+  lampAt(x, z) { for (const r of LAMP_REC) if (Math.abs(r.x - x) < 0.6 && Math.abs(r.z - z) < 0.6) return r; return null; }
+  lampDown(x, z, v) {
+    const f = this.knock.fly[this.knock.fly.length - 1], k = clamp(v / 14, 0.4, 1);
+    this.dfx.sparks(x, z, f ? -f.vx : 0, f ? -f.vz : 0, k, 0); this.fx.glass(x, 0.6, z, 0, 0, 6); this.say('glass', x, z, 0.5);
+    const r = this.lampAt(x, z); if (r && !r.dark) { r.dark = true; this.world.lampLight(r, false); poolLight(r.pool, false); }
+  }
+  lampUp(x, z) { const r = this.lampAt(x, z); if (r && r.dark) { r.dark = false; this.world.lampLight(r, true); poolLight(r.pool, true); } }
   potBurst(L, x, z) {
     const vx = L ? L.vx : 0, vz = L ? L.vz : 0, col = L ? L.col : POT_BITS.flower, B = POT_BITS;
     this.fx.crateBurst(x, CURB, z, vx, vz, { planks: [B.shards[0], B.shards[1]], bits: B.soil });
@@ -244,12 +258,26 @@ export class Game {
   }
   // пуля попала в стену: пыль, крошка, след; у дверей магазина первым делом бьётся витрина
   wallShot(x, y, z, dx, dz) {
+    { const W = this.shopGlass.find(x, y, z); if (W) { this.glassOut(W, dx, dz, 1); return; } } // витрина (этап 12): стекло вдребезги
     this.fx.wallHit(x, y, z, -dx, -dz);
     for (const p of PLACES) {
-      if (p.kind !== 'rob' || Math.abs(p.x - x) > 5.5 || Math.abs(p.z - z) > 5.5 || this.time - (this.shopGlass[p.id] || -1e9) < 70) continue;
-      this.shopGlass[p.id] = this.time; this.fx.glass(x - dx * 0.2, y, z - dz * 0.2, -dx, -dz, 16); this.say('glass', x, z, 1); this.say('shop_alarm', x, z, 0.8); break;
+      if (p.kind !== 'rob' || Math.abs(p.x - x) > 5.5 || Math.abs(p.z - z) > 5.5 || this.time - (this.alarmAt[p.id] || -1e9) < 70) continue;
+      this.alarmAt[p.id] = this.time; this.fx.glass(x - dx * 0.2, y, z - dz * 0.2, -dx, -dz, 16); this.say('glass', x, z, 1); this.say('shop_alarm', x, z, 0.8); break;
     }
   }
+  // витрина вдребезги (этап 12): осколки летят внутрь лавки и на тротуар, звон; у магазина, который грабят, — звонок сигнализации.
+  // (dx, dz) — куда летела пуля или ехала машина; k — сила
+  glassOut(W, dx, dz, k = 1) {
+    if (!this.shopGlass.smash(W)) return false;
+    // осколки — по всей ширине проёма: облако наружу, на тротуар, и россыпь у стены
+    const n = Math.round(6 + 6 * k), tx = -W.nz, tz = W.nx, ox = W.nx * 0.9 + dx * 0.3, oz = W.nz * 0.9 + dz * 0.3;
+    for (const s of [-1 / 3, 0, 1 / 3]) { const x = W.x + tx * s * W.w + W.nx * 0.25, z = W.z + tz * s * W.w + W.nz * 0.25; this.fx.glass(x, W.y + W.h * 0.15, z, ox, oz, n); this.fx.glass(x, W.y - W.h * 0.3, z, W.nx * 0.3, W.nz * 0.3, Math.round(n / 2)); }
+    this.say('glass', W.x, W.z, 1); this.peds.scare(W.x, W.z, 10, 1);
+    for (const p of PLACES) if (p.kind === 'rob' && Math.hypot(p.x - W.x, p.z - W.z) < 9 && this.time - (this.alarmAt[p.id] || -1e9) > 70) { this.alarmAt[p.id] = this.time; this.say('shop_alarm', W.x, W.z, 0.8); break; }
+    return true;
+  }
+  // витрины рядом: удар машины у стены — разбиваются те, что у места удара; взрыв — в радиусе r
+  glassNear(x, z, r, k = 1) { let n = 0; for (const W of SHOP_WINS) { if (W.broken) continue; const d = Math.hypot(W.x - x, W.z - z); if (d < r + W.w / 2 && this.glassOut(W, (W.x - x) / (d || 1), (W.z - z) / (d || 1), k)) n++; } return n; }
   // стёкла машины бьются от пули, сильного удара и взрыва: летят осколки, в окнах остаются тёмные проёмы (models.js: uSig.w).
   // c — настоящая машина или машина потока; k — насколько (0,5 — трещины и часть стёкол, 1 — все)
   breakGlass(c, x, z, dx, dz, k = 0.5) {
@@ -362,8 +390,8 @@ export class Game {
     this.places.syncBiz(); this.achQ.length = 0; // своё кафе не грабят: круг налёта прячется; очередь наград — с чистого листа (этап 10.3)
     for (const it of [...this.pickups.list]) if (!it.respawn && it.kind !== 'flam') this.pickups.remove(it);
     for (const it of this.pickups.list) if (it.kind === 'flam' && this.S.flam[it.id]) this.pickups.remove(it);
-    this.myCar = null; this.mug = null; this.deadT = 0; this.route = null; this.wp = null; this.stopT = 0; this.slowT = 0; this.shopGlass = {};
-    if (this.knock) { this.knock.reset(); this.crates.reset(); } this.fx.chunks.clear(); this.peds.resetVendors(); // продавцы — у своих прилавков (этап 12)
+    this.myCar = null; this.mug = null; this.deadT = 0; this.route = null; this.wp = null; this.stopT = 0; this.slowT = 0; this.alarmAt = {};
+    if (this.knock) { this.knock.reset(); this.crates.reset(); } this.fx.chunks.clear(); this.peds.resetVendors(); this.shopGlass.reset(); // продавцы — у своих прилавков, витрины целы (этап 12)
     this.spawnHero(true);
   }
   // ---------- розыск ----------
@@ -579,6 +607,7 @@ export class Game {
     }
     for (const o of this.vehicles.list) if (o !== c && Math.hypot(o.x - c.x, o.z - c.z) < R + 3) this.breakGlass(o, o.x, o.z, (o.x - c.x) / R, (o.z - c.z) / R, 1);
     for (const o of this.traffic.cars) if (Math.hypot(o.x - c.x, o.z - c.z) < R + 3) this.breakGlass(o, o.x, o.z, (o.x - c.x) / R, (o.z - c.z) / R, 1); this.sound.play('explode', 0.35 + 0.65 * this.vol(c.x, c.z, 120), this.pan(c.x, c.z)); if (this.birds) this.birds.scare(c.x, c.z, 45); this.shake = Math.max(this.shake, 1.2 * this.vol(c.x, c.z, 45));
+    this.glassNear(c.x, c.z, R + 2); // взрыв бьёт витрины рядом (этап 12)
     this.peds.scare(c.x, c.z, 42, 2); this.police.crime('boom', c.x, c.z);
     for (const w of this.peds.walkers) { if (w.st === 'down' || w.held) continue; const d = Math.hypot(w.p.x - c.x, w.p.z - c.z); if (d < R) this.peds.hurt(w, 120 * (1 - d / R), c.x, c.z, 'boom'); }
     for (const ag of [...this.police.cops]) { const d = Math.hypot(ag.p.x - c.x, ag.p.z - c.z); if (d < R && this.police.hurt(ag, 110 * (1 - d / R), c.x, c.z)) this.copDown(ag); }
@@ -813,6 +842,7 @@ export class Game {
           const k = clamp(car.impact / 9, 0.15, 1); snd.play('crash', k); this.shake = Math.max(this.shake, k * 0.5); if (car.hit) this.dfx.sparks(car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, k, 0);
           if (car.impact > 7) { this.hitStop(STOP.crash); if (car.hit) this.breakGlass(car, car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, car.impact > 11 ? 1 : 0.5); }
           if (car.impact > 5) { car.hurt((car.impact - 5) * 3.2); if (car.impact > 12) this.hurtHero((car.impact - 12) * 2.2, car.x, car.z); }
+          if (car.impactTag === 'b' && car.impact > SHOPGLASS.v && car.hit) { const W = this.shopGlass.find(car.hit.x, null, car.hit.z, 1.2, 0.6); if (W) this.glassOut(W, -car.hit.nx, -car.hit.nz, clamp(car.impact / 10, 0.5, 1)); } // в витрину — стекло вдребезги (этап 12)
           this.carfx.impact(car);
         }
         this.carfx.update(dt, car, this.weather.wet);
@@ -911,6 +941,7 @@ export class Game {
       for (const c of this.traffic.cars) if (c.beam) L.push({ o: c, x: c.mesh.position.x, z: c.mesh.position.z, a: c.mesh.rotation.y, front: c.L1, beam: c.beam, off: c.L1 - 0.25, len0: NIGHT_LIGHT.beamLen - 1.3, on: c.mesh.visible !== false });
       for (const v of this.vehicles.list) if (v.beam && v.beamL1 != null) L.push({ o: v, x: v.x, z: v.z, a: v.a, front: v.beamL1, beam: v.beam, off: v.beamL1 - 0.3, len0: NIGHT_LIGHT.beamLen, on: v.beam.visible });
       this.wallBeams.update(dt, L, this.cam.x, this.cam.z, this.night); }
+    this.shopGlass.update(dt, h.x, h.z, this.night); // витрины вставляют снова (этап 12)
     // --- камера
     let tx = h.x, tz = h.z, zm = S.set.zoom * FOOT_ZOOM, zk = 2.4;
     if (h.mode !== 'car' && h.mode !== 'boat') { // пешком: чем спокойнее, тем ближе

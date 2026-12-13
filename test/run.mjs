@@ -219,7 +219,7 @@ await run('улица ломается', `
   const tcar = g.traffic.cars.find(c => c.sig && !c.cop); const sw = tcar.sig.w; g.breakGlass(tcar, tcar.x, tcar.z, 1, 0, 1); eq(sw === 0 && tcar.sig.w === 1, 'у машин потока стёкла тоже бьются');
   // следы пуль и витрина
   const m0 = g.fx.marks || 0, rob = d.PLACES.find(q => q.kind === 'rob'); g.wallShot(rob.x, 1.2, rob.z, 0, 1); g.wallShot(rob.x, 1.2, rob.z, 0, 1);
-  eq(g.fx.marks === m0 + 2 && g.shopGlass[rob.id] === g.time, 'выстрел в стену оставляет след; у дверей магазина бьётся витрина (один раз за 70 с)');
+  eq(g.fx.marks === m0 + 2 && g.alarmAt[rob.id] === g.time, 'выстрел в стену оставляет след; у дверей магазина бьётся витрина (один раз за 70 с)');
   // обломки живут и тают без ошибок
   for (let i = 0; i < 400; i++) g.fx.chunks.add(i % 2, { x: h.x, y: 1, z: h.z, vx: 3, vy: 4, vz: -2, life: 1 }); for (let i = 0; i < 420; i++) g.fx.update(1 / 30, d.engine, 0);
   eq(g.fx.chunks.live === 0, 'обломки отлетали и исчезли (запас — 460 кусков)');
@@ -1164,6 +1164,48 @@ await run('доделки', `
     for (let i = 0; i < 40; i++) { d.sim(0.1); ys.push(b.m.position.y); hs.push(Wt.swellAt(b.x, b.z, g.time, g.weather.rain).h); }
     const res = Math.max(...ys.map((y, i) => Math.abs(y - (M.WATER_Y - b.draft) - hs[i]))), rg = Math.max(...hs) - Math.min(...hs); // остаток — своя качка катера, не больше 5 см
     eq(Wt.openAt(b.x, b.z) > 0.5 && res <= 0.0505 && rg > 0.05, 'катер в заливе качается на тех же волнах: его высота — гребень волны ± 5 см своей качки (волна за 4 с — ' + rg.toFixed(2).replace('.', ',') + ' м)'); }
+  // этап 12.4: фонарь падает от удара машины и гаснет, встаёт — горит; витрины бьются от пули, машины и взрыва и потом их вставляют
+  { const Ls = M.colliders.circles.filter(o => o.tag === 'lamp' && o.kn); eq(Ls.length > 200 && Ls.every(o => g.lampAt(o.x, o.z)), 'фонарей, которые можно сбить: ' + Ls.length + ' — у каждого запомнены ореол и световое пятно'); }
+  { // подъезд к фонарю: по дороге вдоль бордюра, в 3 м от линии фонарей, под углом к столбу
+    const runway = o => { const ne = M.nearestEdge(o.x, o.z), nl = Math.hypot(o.x - ne.px, o.z - ne.pz) || 1, nx = (o.x - ne.px) / nl, nz = (o.z - ne.pz) / nl;
+      for (const sg of [1, -1]) { const sx = o.x - ne.e.dx * sg * 12 - nx * 3, sz = o.z - ne.e.dz * sg * 12 - nz * 3, L = Math.hypot(o.x - sx, o.z - sz), ax = (o.x - sx) / L, az = (o.z - sz) / L; let ok = M.surface(sx, sz) === 'road';
+        for (let s = 1.5; ok && s < L - 1.2; s += 1) { const x = sx + ax * s, z = sz + az * s, q = { x, z }; M.pushOut(q, 1.0); if (Math.hypot(q.x - x, q.z - z) > 0.01) ok = false; }
+        if (ok) return [ax, az, L]; } return null; };
+    g.forceNight = 1; tp(-60, -20); d.sim(0.3);
+    const o = M.colliders.circles.filter(q => q.tag === 'lamp' && q.kn && !q.dead && runway(q)).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+    const r = g.lampAt(o.x, o.z), HA = g.world.haloMesh[r.k].geometry.attributes.color.array, sum = () => { let s = 0; for (let i = r.i0 * 3; i < r.i1 * 3; i++) s += HA[i]; return s; }, s0 = sum(), [ax, az, Ln] = runway(o);
+    for (const q of [...g.traffic.cars]) if (Math.hypot(q.x - o.x, q.z - o.z) < 30) g.traffic.removeCar(q);
+    const c = V.spawn('sedan', null, o.x - ax * Ln, o.z - az * Ln, Math.atan2(ax, az), {}); tp(c.x + az * 1.6, c.z - ax * 1.6); d.sim(0.05); g.enter(); drive(1);
+    let t = 0; while (!o.dead && t < 4) { d.sim(0.02); t += 0.02; } d.sim(0.3); const v1 = c.speed; drive(0);
+    eq(o.dead && h.car === c && v1 > 4, 'машина сбивает фонарь на ходу и едет дальше (' + (v1 * 3.6).toFixed(0) + ' км/ч после удара)');
+    drive(-1); d.sim(1.2); drive(0); d.sim(1.3); const f = K.fly.find(q => q.o === o);
+    const me = f && f.mesh.matrix.elements; eq(!!f && f.rest > 0 && Math.abs(f.tilt - Math.PI / 2) < 0.1 && !f.mesh.matrixAutoUpdate && Math.hypot(me[12] - o.x, me[14] - o.z) < 1 && s0 > 0 && r.dark && sum() === 0 && r.pool.off, 'фонарь падает и лежит у своего основания, ореол и световое пятно на земле гаснут');
+    g.leaveCar(true); V.remove(c); const gn = K.gone.find(q => q.o === o); gn.t = 60; tp(o.x + 80, o.z + 80); d.sim(0.2);
+    eq(!r.dark && sum() === s0 && !r.pool.off && M.colliders.circles.some(q => q.tag === 'lamp' && q.kn && !q.dead && q.x === o.x && q.z === o.z), 'фонарь снова стоит — и снова горит');
+    g.forceNight = null; d.sim(0.1); }
+  { const SW = d.SHOP.SHOP_WINS, SG = g.shopGlass, G = d.SHOP.SHOPGLASS, b0 = SG.stats.broken;
+    const atWall = W => { const o = { x: W.x + W.nx * 0.6, z: W.z + W.nz * 0.6 }, q = { ...o }; M.pushOut(q, 0.3); const i = { x: W.x - W.nx * 0.6, z: W.z - W.nz * 0.6 }, j = { ...i }; M.pushOut(j, 0.3); return Math.hypot(q.x - o.x, q.z - o.z) < 0.01 && Math.hypot(j.x - i.x, j.z - i.z) > 0.01; };
+    const front = (W, r) => { for (let s = r + 0.2; s < 14; s += 0.8) { const x = W.x + W.nx * s, z = W.z + W.nz * s, q = { x, z }; M.pushOut(q, r); if (Math.hypot(q.x - x, q.z - z) > 0.01) return s; } return 14; };
+    const near = (L, x, z) => L.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    eq(SW.length > 150 && SW.filter(atWall).length >= SW.length * 0.95 && SG.brokenCount === 0, 'витрин на первых этажах: ' + SW.length + ' — стёкла на фасадах, все целые');
+    const A = near(SW.filter(W => atWall(W) && front(W, 0.5) > 6), -178, -44); tp(A.x + A.nx * 5, A.z + A.nz * 5); d.sim(0.1); S.guns.pistol = 1; S.ammo.pistol = 30; h.cycle(S, 1, 'pistol'); d.sim(0.2);
+    const m0 = g.fx.marks || 0; g.shoot(h.x, 1.15, h.z, -A.nx, -A.nz, h.gun, null); const hole = A.broken && A.broken.m;
+    eq(!!hole && hole.visible && Math.hypot(hole.position.x - A.x - A.nx * G.gap, hole.position.z - A.z - A.nz * G.gap) < 0.01 && hole.scale.x === A.w && hole.scale.y === A.h && (g.fx.marks || 0) === m0 && SG.brokenCount === 1,
+      'пуля бьёт витрину: в проёме пробоина с осколками по краям, следа от пули нет');
+    g.shoot(h.x, 1.15, h.z, -A.nx, -A.nz, h.gun, null); eq(SG.brokenCount === 1 && SG.stats.broken === b0 + 1, 'выстрел в пробоину ничего не бьёт второй раз');
+    g.forceNight = 1; d.sim(0.3); const cn = SG.mat.color.r; g.forceNight = 0; d.sim(0.3); const cd = SG.mat.color.r; g.forceNight = null;
+    eq(cn < 0.5 && cd > 0.95, 'ночью пробоина темнее: в лавке не горит свет (' + cn.toFixed(2).replace('.', ',') + ' против ' + cd.toFixed(2).replace('.', ',') + ' днём)');
+    const B = near(SW.filter(W => W !== A && atWall(W) && front(W, 1.2) >= 12), h.x, h.z);
+    for (const q of [...g.traffic.cars]) if (Math.hypot(q.x - B.x, q.z - B.z) < 30) g.traffic.removeCar(q); for (const q of [...V.list]) if (!q.tag && !q.mine && Math.hypot(q.x - B.x, q.z - B.z) < 14) V.remove(q);
+    const c = V.spawn('sedan', null, B.x + B.nx * 11, B.z + B.nz * 11, Math.atan2(-B.nx, -B.nz), {}); tp(c.x - B.nz * 1.6, c.z + B.nx * 1.6); d.sim(0.05); g.enter(); drive(1);
+    let t = 0, v = 0; while (!B.broken && t < 5) { v = c.speed; d.sim(0.02); t += 0.02; } drive(0); d.sim(0.2);
+    eq(!!B.broken && h.car === c && c.hp > 50, 'машина въезжает в витрину на ' + (v * 3.6).toFixed(0) + ' км/ч — стекло вдребезги, машина цела (' + c.hp.toFixed(0) + ')');
+    g.leaveCar(true); V.remove(c); const C = near(SW.filter(W => !W.broken && atWall(W) && front(W, 1.2) > 5), h.x, h.z);
+    const e = V.spawn('sedan', null, C.x + C.nx * 3.2, C.z + C.nz * 3.2, Math.atan2(-C.nz, C.nx), {}); tp(C.x + C.nx * 14, C.z + C.nz * 14); d.sim(0.1); V.explode(e); d.sim(0.2);
+    eq(!!C.broken, 'взрыв машины выбивает витрину рядом'); V.remove(e);
+    const hb = B.broken.m; tp(B.x + B.nx * 8, B.z + B.nz * 8); B.broken.t = G.back + 1; d.sim(0.2); const stay = !!B.broken; tp(B.x + 90, B.z + 90); d.sim(0.2);
+    eq(stay && !B.broken && !hb.visible && !!A.broken, 'через ' + G.back + ' с витрину вставляют, но не на глазах у героя');
+    fresh(); eq(SG.brokenCount === 0 && SG.pool.every(m => !m.visible), 'новая игра — все витрины целые'); }
 `);
 
 // этап 11.3: английский — словарь, шаблоны, кавычки, числа, перевод интерфейса на лету (группа последняя: включает английский)

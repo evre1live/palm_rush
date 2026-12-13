@@ -4,9 +4,11 @@ import { C, CAM, CF, CR } from './config.js';
 import { rng, shade, WET } from './geom.js';
 import * as THREE from 'three';
 import { TEX, addKeepA } from './gfx.js';
-import { PROTO, halo, pool, GL } from './props.js';
+import { PROTO, halo, pool, GL, POOLS } from './props.js';
 
 export const lamps = []; // позиции ламп (для мини-эффектов)
+// фонари, которые можно сбить (этап 12): где стоит столб, в каком куске города его ореол (вершины i0…i1 слоя halo) и пятно света на земле
+export const LAMP_REC = [];
 
 // лунка с пальмой
 export function palmPit(world, x, z, R, o = {}) {
@@ -24,9 +26,11 @@ export function lampAt(world, x, z, vx, vz, o = {}) {
   const ry = Math.atan2(-vz, vx);
   b.stamp(L.b, x, o.y !== undefined ? o.y : CURB, z, ry);
   const gx = x + vx * L.lx, gz = z + vz * L.lx, gy = (o.y !== undefined ? o.y : CURB) + L.ly;
+  const i0 = ch.halo.pos.length / 3;
   halo(ch.halo, gx, gy, gz, 2.6, 0xffd9a0);
+  const i1 = ch.halo.pos.length / 3;
   pool(ch.halo, gx + vx * 0.3, gz + vz * 0.3, 10.5, 0x8a6030);
-  if (o.collide !== false) addCircle(x, z, 0.24, 'lamp');
+  if (o.collide !== false) { addCircle(x, z, 0.24, 'lamp'); LAMP_REC.push({ x, z, k: ch.k, i0, i1, pool: POOLS[POOLS.length - 1], dark: false }); }
   lamps.push({ x: gx, y: gy, z: gz });
 }
 

@@ -18,14 +18,16 @@ function hue(c, white) {
 // настройки пятен: размер и сила фонарей, подсветки входов, отсветов неона
 export const LMP = { lampR: 0.62, lampH: 3.6, lampK: 1.45, lampCol: 0xffc690, lampWhite: 0.24, poolR: 0.6, poolH: 0.3, poolK: 1, poolWhite: 0.16, wetK: 0.35 };
 // список огней: { x, z, R — радиус пятна, h — высота огня (чем ниже, тем пятно резче), c — цвет с силой, lamp — уличный фонарь }
+// огонь пятна на земле (POOLS); с этапа 12 у сбитого фонаря off — его в карте нет
+function poolEntry(p) {
+  const P = LMP, m = Math.max(p.col >> 16 & 255, p.col >> 8 & 255, p.col & 255), k = Math.min(1.25, m / 138);
+  const lamp = p.size > 10 && p.size < 11; // уличный фонарь: высокий, пятно широкое и ровное, свет тёплый белый
+  return lamp ? { x: p.x, z: p.z, R: p.size * P.lampR, h: P.lampH, c: hue(P.lampCol, P.lampWhite).map(v => v * P.lampK), lamp: true }
+    : { x: p.x, z: p.z, R: p.size * P.poolR, h: Math.max(2.2, Math.min(4.5, p.size * P.poolH)), c: hue(p.col, P.poolWhite).map(v => v * k * P.poolK) };
+}
 export function lightList() {
   const L = [], P = LMP;
-  for (const p of POOLS) {
-    const m = Math.max(p.col >> 16 & 255, p.col >> 8 & 255, p.col & 255), k = Math.min(1.25, m / 138);
-    const lamp = p.size > 10 && p.size < 11; // уличный фонарь: высокий, пятно широкое и ровное, свет тёплый белый
-    L.push(lamp ? { x: p.x, z: p.z, R: p.size * P.lampR, h: P.lampH, c: hue(P.lampCol, P.lampWhite).map(v => v * P.lampK), lamp: true }
-      : { x: p.x, z: p.z, R: p.size * P.poolR, h: Math.max(2.2, Math.min(4.5, p.size * P.poolH)), c: hue(p.col, P.poolWhite).map(v => v * k * P.poolK) });
-  }
+  for (const p of POOLS) if (!p.off) L.push(poolEntry(p));
   // неон, вывески, огни на моделях зданий: цветной отсвет на тротуаре и стене под ними
   for (const w of WET) {
     if (w.col === LAMP || !(w.y > 0.3)) continue;
@@ -54,17 +56,7 @@ export function bakeLights(renderer, group, float = true) {
   const cap = Math.min(2048, renderer.capabilities.maxTextureSize || 2048), texel = Math.max(0.7, Math.max(W, D) / cap);
   const tw = Math.ceil(W / texel), th = Math.ceil(D / texel);
   const L = lightList(), n = L.length;
-  const pos = new Float32Array(n * 12), cen = new Float32Array(n * 16), col = new Float32Array(n * 12), idx = new Uint32Array(n * 6);
-  L.forEach((l, i) => {
-    const R = l.R;
-    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], j) => {
-      const v = i * 4 + j; pos.set([l.x + a * R, 0, l.z + b * R], v * 3); cen.set([l.x, l.z, R, l.h], v * 4); col.set(l.c, v * 3);
-    });
-    idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2], i * 6);
-  });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aC', new THREE.BufferAttribute(cen, 4)); geo.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  const geo = quads(L);
   const scale = float ? 1 : 0.5;
   const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uScale: { value: scale } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
@@ -79,5 +71,38 @@ export function bakeLights(renderer, group, float = true) {
   r.setRenderTarget(keep.rt); r.autoClear = keep.ac; r.shadowMap.autoUpdate = keep.sm; r.setClearColor(keep.col, keep.al); r.setScissorTest(keep.sc);
   geo.dispose(); mat.dispose();
   U.uLm.value = rt.texture; U.uLmB.value.set(x0, z1, 1 / W, -1 / D); U.uLmS.value = 1 / scale;
+  BAKE = { renderer, rt, cam, scale };
   return { rt, w: tw, h: th, texel, n };
+}
+// квадраты пятен для запекания: на огонь — четыре вершины и два треугольника
+function quads(L) {
+  const n = L.length, pos = new Float32Array(n * 12), cen = new Float32Array(n * 16), col = new Float32Array(n * 12), idx = new Uint32Array(n * 6);
+  L.forEach((l, i) => {
+    const R = l.R;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], j) => {
+      const v = i * 4 + j; pos.set([l.x + a * R, 0, l.z + b * R], v * 3); cen.set([l.x, l.z, R, l.h], v * 4); col.set(l.c, v * 3);
+    });
+    idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2], i * 6);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aC', new THREE.BufferAttribute(cen, 4)); geo.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  return geo;
+}
+let BAKE = null; // последняя запечённая карта: куда и с какой камерой дорисовывать
+// Пятно света на земле гаснет или загорается снова (этап 12, сбитый фонарь): пятно этого огня вычитается из карты света
+// (или прибавляется обратно) — карта складывает пятна, так что остальные огни не меняются. off помнится: при новом запекании
+// погасшего огня в карте нет. Возвращает true, если карта изменилась.
+export function poolLight(p, on) {
+  if (!p || !!p.off === !on) return false;
+  p.off = !on; if (!BAKE) return false;
+  const { renderer: r, rt, cam, scale } = BAKE, geo = quads([poolEntry(p)]);
+  const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uScale: { value: scale } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendEquation: on ? THREE.AddEquation : THREE.ReverseSubtractEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; const scene = new THREE.Scene(); scene.add(mesh);
+  const keep = { rt: r.getRenderTarget(), ac: r.autoClear, sm: r.shadowMap.autoUpdate, sc: r.getScissorTest() };
+  r.shadowMap.autoUpdate = false; r.autoClear = false; r.setScissorTest(false);
+  r.setRenderTarget(rt); r.render(scene, cam);
+  r.setRenderTarget(keep.rt); r.autoClear = keep.ac; r.shadowMap.autoUpdate = keep.sm; r.setScissorTest(keep.sc);
+  geo.dispose(); mat.dispose(); return true;
 }

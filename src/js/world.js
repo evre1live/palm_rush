@@ -75,12 +75,20 @@ export class World {
         if (f.order) mesh.renderOrder = f.order;
         mesh.matrixAutoUpdate = false; mesh.name = name + ':' + c.k;
         into.add(mesh); { const bs = mesh.geometry.boundingSphere; this.lod.push({ m: mesh, x: bs.center.x, z: bs.center.z, r: bs.radius, k: name }); }
+        if (name === 'halo') (this.haloMesh || (this.haloMesh = {}))[c.k] = mesh; // ореолы фонарей гаснут поштучно (этап 12, lampLight)
         this.stats.tris += b.tris; this.stats.meshes++;
         c[name] = null;
       }
     }
     this.chunks.clear();
     for (const S of this.sites) if (!S.mesh && !S.ph) { if (S.cap && S.cap.group) { S.ph = S.cap.group; continue; } S.ph = placeholder(S, M.main, M.depth); this.group.add(S.ph); this.stats.meshes++; }
+  }
+  // сбитый фонарь гаснет (этап 12): его ореол — вершины rec.i0…rec.i1 слоя halo своего куска; цвет в ноль (слой складывает свет), потом — обратно
+  lampLight(rec, on) {
+    const m = this.haloMesh && this.haloMesh[rec.k]; if (!m || rec.i1 <= rec.i0) return false;
+    const A = m.geometry.attributes.color, a = A.array, i0 = rec.i0 * 3, i1 = rec.i1 * 3;
+    if (!on) { if (!rec.col) rec.col = a.slice(i0, i1); a.fill(0, i0, i1); } else if (rec.col) a.set(rec.col, i0);
+    A.needsUpdate = true; return true;
   }
   // Виды с перспективой (этап 11.1) видят город далеко: куски слоёв прячутся по расстоянию от камеры — мелочи (вывески, наклейки, неон)
   // раньше, земля и дома — у дымки. Ореолы днём не видны — их и не рисуем. cam = null — классический вид: всё как было.

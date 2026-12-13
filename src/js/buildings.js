@@ -1,5 +1,6 @@
 // Дома в стиле ар-деко: фасады с витринами, маркизами, балконами, крыши с черепицей и техникой.
 import * as THREE from 'three';
+import { recordShopWin } from './shopglass.js';
 import { mixc, shade, rng, roundRect } from './geom.js';
 import { C } from './config.js';
 import { CURB, addRect } from './map.js';
@@ -63,6 +64,7 @@ export function shopWin(b, u, w, vTop, o = {}) {
   b.box(u, 0, 0.06, w + 0.24, v0, 0.12, o.base || shade(o.wall || C.cream, 0.82), { f: FF });
   const warm = o.warm || C.glassWarm, gl = GN(0.34);
   b.qn([u - w / 2, v0, 0.02], [u + w / 2, v0, 0.02], [u + w / 2, vTop, 0.02], [u - w / 2, vTop, 0.02], 0, 0, 1, warm, gl);
+  recordShopWin(b.m, u, w, v0, vTop); // стекло можно разбить (этап 12, shopglass.js)
   // интерьер: прилавок, полки, лампы
   if (R) {
     const kind = R.int(0, 2);

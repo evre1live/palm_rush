@@ -91,11 +91,24 @@ export const KNOCK = {
   // этап 12: вазоны с бугенвиллеей и мотороллеры (dress.js). Вазон не летит целым — бьётся (smash): черепки, земля, листья и цветы
   pot: { k: 'planter', light: false, hw: 0.4, v0: 2.4, snd: 'pot', smash: true },
   scooter: { k: 'scooter', light: false, hw: 0.36, v0: 2.0, snd: 'clang' },
+  // этап 12: фонарь — не летит, а валится вокруг основания (lamp): толчок по ходу машины kv, подскок vy, начальный разгон наклона tv,
+  // сдвиг основания push; гаснет (game.knocked), загорается, когда снова встаёт (onBack)
+  lamp: { k: 'lamp', light: false, hw: 0.14, v0: 6, snd: 'clang', lamp: true, kv: 0.12, vy: 0, tv: 1.1, push: 0.3 },
 };
+// падение фонаря: наклон разгоняется, как у столба на петле (g · sin наклона), удар о землю — подскок на долю скорости
+export const LAMP_FALL = { g: 3.2, bounce: 0.16, min: 1.4 };
 // что летит из разбитого вазона: черепки и земля, листья и цветы (цвет цветов — перекраска вазона)
 export const POT_BITS = { shards: [11, 0xc4693e], soil: [9, 0x5c3b26], leaves: [12, 0x3f8f3c], flower: 0xff4f9a, petals: 16 };
 // сколько секунд бьёт фонтан из сбитого гидранта; через сколько предмет возвращается на место (если герой дальше BACK_R)
 export const JET_T = 16, BACK_T = 55, BACK_R = 60;
+// погасший фонарь (этап 12): тот же материал модели, но огни по маске в альфе текстуры (propMat, models.js) не горят ни днём, ни ночью
+const OFF = new WeakMap(), GK = 'float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0);';
+export function offMat(m) {
+  let o = OFF.get(m); if (o) return o;
+  o = m.clone(); const ob = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
+  o.onBeforeCompile = (sh, r) => { if (ob) ob.call(o, sh, r); sh.fragmentShader = sh.fragmentShader.replace(GK, 'float gk = 0.0;'); };
+  o.customProgramCacheKey = () => key + ':off'; OFF.set(m, o); return o;
+}
 
 export class Knock {
   // sprops — мелочи улиц (streetprops.js); с этапа 12 к ним добавляется второй набор — вазоны и мотороллеры (addProps)
@@ -130,11 +143,11 @@ export class Knock {
       this.lastSmash = { x: o.x, z: o.z, vx, vz, col: S.col != null ? S.col : POT_BITS.flower }; this.gone.push({ o, K, t: 0, f: null }); this.count++;
       return K.tag;
     }
-    const mesh = new THREE.Mesh(S.mesh.geometry, S.mesh.material); mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false;
+    const mesh = new THREE.Mesh(S.mesh.geometry, T.lamp ? offMat(S.mesh.material) : S.mesh.material); mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; // упавший фонарь не горит (этап 12)
     const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3(); _m.fromArray(S.mats, i * 16).decompose(p0, q0, s0);
-    const nx = v > 0.1 ? vx / v : 1, nz = v > 0.1 ? vz / v : 0, k = Math.min(1, v / 14), kv = T.light ? 0.85 : 0.45;
-    const f = { o, K, T, mesh, p0, q0, s0, x: p0.x, y: 0, z: p0.z, vx: vx * kv + nx * 1.2, vy: T.light ? 2.6 + 3.4 * k + Math.random() : 0.8 + 1.2 * k, vz: vz * kv + nz * 1.2,
-      ax: nz, az: -nx, tilt: 0, tv: T.light ? 5 + 7 * k : 3.2 + 2 * k, spin: 0, sv: T.light ? rnd(4) : rnd(0.8), t: 0, rest: 0, out: 0, kick: 0.3 };
+    const nx = v > 0.1 ? vx / v : 1, nz = v > 0.1 ? vz / v : 0, k = Math.min(1, v / 14), kv = T.kv != null ? T.kv : T.light ? 0.85 : 0.45, pu = T.push != null ? T.push : 1.2;
+    const f = { o, K, T, mesh, p0, q0, s0, x: p0.x, y: 0, z: p0.z, vx: vx * kv + nx * pu, vy: T.vy != null ? T.vy : T.light ? 2.6 + 3.4 * k + Math.random() : 0.8 + 1.2 * k, vz: vz * kv + nz * pu,
+      ax: nz, az: -nx, tilt: 0, tv: T.tv != null ? T.tv * (1 + k) : T.light ? 5 + 7 * k : 3.2 + 2 * k, spin: 0, sv: T.lamp ? 0 : T.light ? rnd(4) : rnd(0.8), t: 0, rest: 0, out: 0, kick: 0.3 };
     this.scene.add(mesh); this.fly.push(f); this.gone.push({ o, K, t: 0, f }); this.count++;
     if (K.tag === 'hyd') this.jets.push({ x: o.x, z: o.z, t: 0, acc: 0, snd: 0 });
     this.place(f);
@@ -153,7 +166,7 @@ export class Knock {
     for (let i = this.fly.length - 1; i >= 0; i--) {
       const f = this.fly[i]; f.t += dt;
       // сбитое не лежит под колёсами: машина, наехав, отбрасывает его дальше
-      if ((f.kick -= dt) <= 0 && cars && f.y < 0.8) for (const c of cars) {
+      if ((f.kick -= dt) <= 0 && cars && f.y < 0.8 && !f.T.lamp) for (const c of cars) {
         if (Math.abs(c.x - f.x) > 6 || Math.abs(c.z - f.z) > 6) continue; const v = Math.hypot(c.vx, c.vz); if (v < 1.2) continue;
         const sx = Math.sin(c.a), sz = Math.cos(c.a), dx = f.x - c.x, dz = f.z - c.z, fw = dx * sx + dz * sz, lt = dx * sz - dz * sx;
         if (Math.abs(fw) > c.len / 2 + 0.35 || Math.abs(lt) > c.wid / 2 + 0.3) continue;
@@ -163,6 +176,16 @@ export class Knock {
       }
       if (f.out > 0) { f.out += dt; if (f.out >= 0.4) this.drop(f); else this.place(f); continue; }
       if (f.rest > 0) { f.rest += dt; if (f.rest > 45) f.out = 1e-6; else if (Math.hypot(f.x - hx, f.z - hz) > BACK_R + 8) this.drop(f); continue; }
+      if (f.T.lamp) { // фонарь валится вокруг основания: наклон разгоняется, о землю — подскок, потом лежит
+        const e = Math.exp(-dt * 4); f.x += f.vx * dt; f.z += f.vz * dt; f.vx *= e; f.vz *= e;
+        f.tv += LAMP_FALL.g * Math.sin(Math.max(0.12, f.tilt)) * dt; f.tilt += f.tv * dt;
+        if (f.tilt >= Math.PI / 2) {
+          f.tilt = Math.PI / 2;
+          if (!f.bounced && f.tv > LAMP_FALL.min) { f.bounced = true; f.tv = -f.tv * LAMP_FALL.bounce; if (say) say('thud', f.x, f.z, 0.8); if (fx) fx.dust(f.x + f.az * -2.5, f.z + f.ax * 2.5, 0.8); }
+          else { f.tv = 0; f.rest = 1e-6; }
+        }
+        this.place(f); continue;
+      }
       const ox = f.x, oz = f.z;
       f.vy -= 18 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.tilt += f.tv * dt; f.spin += f.sv * dt;
       if (rayHit(ox, oz, f.x, f.z, true) < 1) { f.x = ox; f.z = oz; f.vx *= -0.3; f.vz *= -0.3; } // в стену — отскок
@@ -195,12 +218,13 @@ export class Knock {
       if (g.t < BACK_T || Math.hypot(g.o.x - hx, g.o.z - hz) < BACK_R) continue;
       if (g.f && !g.f.done) this.drop(g.f);
       g.K.S.gone[g.K.i] = 0; g.K.sp.last = null; addCircle(g.o.x, g.o.z, g.o.r, g.o.tag, g.o.y0, g.o.y1).kn = g.K; this.gone.splice(i, 1);
+      if (this.onBack) this.onBack(g.K.tag, g.o); // снова на месте: фонарь загорается (этап 12)
     }
   }
   // всё на места (новая игра)
   reset() {
     for (const f of [...this.fly]) this.drop(f);
-    for (const g of this.gone) { g.K.S.gone[g.K.i] = 0; g.K.sp.last = null; addCircle(g.o.x, g.o.z, g.o.r, g.o.tag, g.o.y0, g.o.y1).kn = g.K; }
+    for (const g of this.gone) { g.K.S.gone[g.K.i] = 0; g.K.sp.last = null; addCircle(g.o.x, g.o.z, g.o.r, g.o.tag, g.o.y0, g.o.y1).kn = g.K; if (this.onBack) this.onBack(g.K.tag, g.o); }
     this.gone.length = 0; this.jets.length = 0;
   }
 }

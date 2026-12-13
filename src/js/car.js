@@ -381,7 +381,7 @@ export class PlayerCar {
           const dx = cx - c.x, dz = cz - c.z, rr = R + c.r, d2 = dx * dx + dz * dz;
           if (d2 < rr * rr && d2 > 1e-8) {
             // сбиваемое (гидрант, урна, скамейка, ящик — wreck.js): на скорости летит прочь, машина только чуть теряет ход
-            if (c.kn && this.onKnock && this.onKnock(c, this)) { this.vx *= 0.94; this.vz *= 0.94; continue; }
+            if (c.kn && this.onKnock && this.onKnock(c, this)) { const k = this.knockK || 0.94; this.knockK = 0; this.vx *= k; this.vz *= k; continue; } // столб фонаря тормозит сильнее (этап 12: knockK)
             const d = Math.sqrt(d2); hit(dx / d, dz / d, rr - d, c.tag);
           }
         }
