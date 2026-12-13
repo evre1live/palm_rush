@@ -298,7 +298,7 @@ export class Game {
     for (const c of [...V.list]) V.remove(c); for (const s of V.spots) { s.car = null; s.cool = 0; }
     this.police.clear(true); if (this.places.rob) this.places.endRob(false); this.halls.close(); this.places.bagT = 0; this.hero.p.look.bag = HERO_BAG;
     this.blocks.clear(); this.heli.off(); this.heli.cool = 0; this.citizens.reset(); this.shopAlarm = null; for (const G of this.gangs.list) { G.hostile = false; for (const a of G.members) { a.hostile = false; if (a.st === 'down') this.foes.revive(a); } }
-    if (this.missions.cur) { this.missions.cur = null; this.ui.timer(null); } this.ui.objective(null); this.missions.placeJob();
+    this.missions.reset(); // дело и всё, что оно расставило (враги, машины-цели, люди), — убрать сразу
     for (const it of [...this.pickups.list]) if (!it.respawn && it.kind !== 'flam') this.pickups.remove(it);
     for (const it of this.pickups.list) if (it.kind === 'flam' && this.S.flam[it.id]) this.pickups.remove(it);
     this.myCar = null; this.mug = null; this.deadT = 0; this.route = null; this.stopT = 0; this.slowT = 0; this.shopGlass = {};
@@ -444,7 +444,7 @@ export class Game {
   // машина потока разбита: становится настоящей и загорается
   wreck(c) {
     this.eject(c, c.cop);
-    const car = this.vehicles.adopt(c, this.traffic); car.hurt(1e5); return car;
+    const car = this.vehicles.adopt(c, this.traffic); car.hurt(1e5); this.missions.event('wrecked', { from: c, car }); return car;
   }
   exploded(c) {
     const h = this.hero, R = 7.5; this.fx.boom(c.x, c.z, 1); if (this.vol(c.x, c.z, 60) > 0) this.hitStop(STOP.boom);
@@ -739,7 +739,7 @@ export class Game {
     if ((this.refillT -= dt) <= 0) {
       this.refillT = 1.5;
       // затор за кадром не должен стоять вечно: кто простоял дольше сорока секунд вдали от героя — уезжает из города, на его место приедет другой
-      for (const c of [...T.cars]) if ((c.idle || 0) > 40 && !c.hot && !(c.out > 0) && Math.hypot(c.x - h.x, c.z - h.z) > 62) T.removeCar(c);
+      for (const c of [...T.cars]) if ((c.idle || 0) > 40 && !c.hot && !c.job && !(c.out > 0) && Math.hypot(c.x - h.x, c.z - h.z) > 62) T.removeCar(c);
       if (T.cars.filter(c => !c.extra).length < T.want) T.refill(h.x, h.z, 105, T.cars.filter(c => c.cop && !c.extra).length < this.police.base);
     }
     V.update(dt, h.x, h.z, h.car, T.dyn);

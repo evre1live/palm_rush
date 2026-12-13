@@ -110,6 +110,10 @@ export class Sound {
     }).catch(e => console.warn('Голос ' + id + ' не сыгран.', e && e.message));
     return true;
   }
+  // раскодировать реплику заранее (герой подходит к заказчику, дело идёт к концу): потом она зазвучит сразу (этап 10)
+  prep(id) { if (!(this.vbank && this.ctx && MAN.voice && MAN.voice.lines[id])) return false; this.clip(id).catch(() => {}); return true; }
+  // замолчать: заказчик не договорил, а дело отложили (этап 10)
+  hush() { this.vtok++; if (this.vsrc && this.ctx) { try { this.vsrc.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); this.vsrc.s.stop(this.ctx.currentTime + 0.15); } catch (e) { /* уже доиграла */ } this.vsrc = null; } }
   // фон: город днём и ночью, море рядом, гараж. night 0…1, sea 0…1, place: 'city' | 'garage' | 'shop'
   // Z — насколько близко районы со своим шумом (zones.js): { beach, port, market, club } по 0…1
   ambient(night, sea, place, rain = 0, Z = null) {

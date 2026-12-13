@@ -20,7 +20,8 @@ const run = async (name, js) => {
       const lone = (dx, skip = []) => g.peds.walkers.find(q => { if (q.cop || q.st !== 'walk' || q.path.beach || q.path.busy || skip.includes(q) || Math.hypot(q.p.x - h.x, q.p.z - h.z) < 30) return false; const x = q.p.x + dx, z = q.p.z, t = { x, z }; M.pushOut(t, 0.5);
         return Math.hypot(t.x - x, t.z - z) < 0.01 && M.surface(x, z) !== 'water' && M.rayHit(x, z, q.p.x, q.p.z, true) >= 1 && !g.peds.walkers.some(o => o !== q && Math.hypot(o.p.x - q.p.x, o.p.z - q.p.z) < 7) && !g.traffic.cars.some(c => Math.hypot(c.x - x, c.z - z) < 12) && !g.vehicles.list.some(c => Math.hypot(c.x - x, c.z - z) < 8); });
       const walk = (mx, mz, run = false, fire = false) => { g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx, mz, mag: (mx || mz) ? 1 : 0, fire, run }); };
-      ${js}
+      try { ${js}
+      } catch (e) { ok.push([false, 'ошибка: ' + e.message + ' (' + String(e.stack || '').split('\\n').slice(1, 3).join(' ').trim() + ')']); } // проверки до ошибки остаются в отчёте
       g.auto = null; return ok; })()`);
     for (const [c, t] of r) { if (!c) bad++; console.log((c ? '  ok  ' : '  НЕТ ') + name + ': ' + t); }
   } catch (e) { bad++; console.log('  ОШИБКА ' + name + ': ' + e.message.split('\n').slice(0, 3).join(' | ')); }
@@ -303,50 +304,132 @@ await run('машины и гараж', `
 `);
 
 await run('задания', `
-  fresh(); const MS = g.missions, P = g.police, V = g.vehicles; g.god = true;
-  const job = () => { const j = MS.job; tp(j.x, j.z); g.hud(0.1); return d.ui.el('hint').textContent; };
-  const begin = () => { g.use(); if (d.G.state !== 'story') return false; d.H.storyok(); return d.G.state === 'play' && !!MS.cur; };
-  const done = (n) => { const okk = d.G.state === 'pass' && S.mission === n; if (d.G.state === 'pass') d.H.passok(); return okk; };
+  // этап 10: сюжет из двадцати дел в трёх актах; новые шаги — банда, отряд, главный враг, гонка, слежка, разбить машину, спасти человека, сценка
+  fresh(); const MS = g.missions, P = g.police, V = g.vehicles, T = g.traffic; g.god = true; let last = '';
+  const skip = () => { let n = 0; while (d.G.state === 'comic' && n < 12) { d.H.comicnext(); n++; } return n; }; // сценка-комикс: пролистать все кадры
+  let crimes = []; { const cr0 = P.crime.bind(P); P.crime = (k, x, z, f) => { crimes.push(k); if (crimes.length > 6) crimes.shift(); return cr0(k, x, z, f); }; } // что последним подняло розыск — для отчёта
+  // перед следующим делом: выйти из машины, убрать горящие и разбитые машины прошлых дел (их взрыв поднял бы розыск), сбросить погоню
+  const free = () => { if (h.car) g.leaveCar(true); if (h.boat) g.leaveBoat(true); for (const c of [...V.list]) if (c.burn > 0 || c.dead) V.remove(c); P.clear(true); d.sim(0.1); P.clear(true); };
+  const job = () => { free(); const j = MS.job; tp(j.x, j.z); g.hud(0.1); return d.ui.el('hint').textContent; };
+  let why = ''; const begin = () => { why = 'перед «E»: экран ' + d.G.state + ', звёзд ' + P.stars + ' (последние нарушения: ' + crimes.join(', ') + '), рядом ' + (g.places.near ? g.places.near.id : '—') + ', подсказка «' + d.ui.el('hint').textContent + '»'; g.use(); skip(); if (d.G.state !== 'story') return false; d.H.storyok(); return d.G.state === 'play' && !!MS.cur; };
+  const done = (n) => { skip(); const okk = d.G.state === 'pass' && S.mission === n; last = d.ui.el('ps-text').textContent; if (d.G.state === 'pass') d.H.passok(); return okk; };
   const carTo = (id, r = 0) => { const c = h.car, p = id.x !== undefined ? id : place(id); c.place(p.x + r, p.z, c.a); c.vx = c.vz = 0; h.x = c.x; h.z = c.z; d.sim(0.4); };
+  // своя машина на ближайшей к точке дороге
+  const myCar = (x, z) => { if (h.car) g.leaveCar(true); const ne = M.nearestEdge(x, z), c = V.spawn('sedan', null, ne.px, ne.pz, Math.atan2(ne.e.pts[1][0] - ne.e.pts[0][0], ne.e.pts[1][1] - ne.e.pts[0][1]), {}); tp(c.x + Math.cos(c.a) * 1.7, c.z - Math.sin(c.a) * 1.7); g.enter(); d.sim(0.2); return h.car === c ? c : null; };
+  const killAll = (L) => { for (const a of L) g.foes.hurt(a, 999, h.x, h.z, 'shot'); d.sim(0.3); };
+  const evade = () => { if (MS.cur && MS.step().type === 'evade') { P.clear(); d.sim(0.2); } };
   // налёт в зале (этап 7): взять добычу по списку видов и выйти за дверь
   const robHall = (kinds) => { const Hs = g.halls, H = Hs.cur; if (!H) return false;
     const spot = (o) => { for (const r of [0.95, 1.15]) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = { x: o.x + Math.cos(a) * r, z: o.z + Math.sin(a) * r }; if (!Hs.inside(t.x, t.z, H, -0.3)) continue; const q = { x: t.x, z: t.z }; if (!M.pushOut(q, 0.36)) return t; } return null; };
     for (const k of kinds) { const o = H.loot.find(q => q.kind === k && q.st !== 'empty' && !(q.locked && q.locked.st !== 'empty')); const t = o && spot(o); if (!t) continue; tp(t.x, t.z); d.sim(0.05); g.hud(0.05); g.use(); d.sim(k === 'vault' ? 6.8 : k === 'safe' ? 5.6 : 1.0); }
     const w = H.W(0, 1.0); tp(w[0], w[1]); g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx: H.n.x, mz: H.n.z, mag: 1, fire: false, run: false }); d.sim(1.6); g.auto = null; return true; };
-  // 1
-  const pr = job(); eq(pr.includes('С приездом'), 'жёлтый круг у отеля: ' + pr); eq(begin(), 'дело 1 начато: ' + d.ui.el('h-obj').textContent);
-  const c1 = V.spawn('sedan', null, h.x + 3, h.z + 8, 0, {}); h.x = c1.x + 1.6; h.z = c1.z; g.enter(); d.sim(0.2); eq(MS.cur && MS.cur.i === 1, 'сел в машину — следующий шаг: ' + d.ui.el('h-obj').textContent);
-  eq(!!g.target && g.target.name.includes('Гараж'), 'цель — гараж; маяк и маршрут'); d.sim(1); eq(!!g.route && g.route.pts.length > 3, 'маршрут по дорогам: ' + (g.route ? Math.round(g.route.len) + ' м' : 'нет'));
+  const rob = (id, kinds) => { const pl = place(id); tp(pl.x, pl.z); S.guns.pistol = 1; S.ammo.pistol = Math.max(S.ammo.pistol || 0, 30); g.cycle(1, 'pistol'); g.hud(0.1); g.use(); const ok = !!g.places.rob && !!g.places.rob.hall; d.sim(2); robHall(kinds); return ok; };
+  // ---------- Акт I ----------
+  // 1 — перед первым делом сценка первого акта
+  const pr = job(); eq(pr.includes('С приездом'), 'жёлтый круг у отеля: ' + pr);
+  g.use(); eq(d.G.state === 'comic' && S.seen.act1 && d.ui.el('cm-title').textContent.includes('Акт I'), 'перед первым делом — сценка «' + d.ui.el('cm-title').textContent + '»');
+  const pages = skip(); eq(pages === 4 && d.G.state === 'story' && d.ui.el('st-who').textContent === 'Дядя Мигель' && d.ui.el('st-sub').textContent.includes('Дело 1 из 20'), 'четыре кадра, потом говорит ' + d.ui.el('st-who').textContent + ' (' + d.ui.el('st-sub').textContent + ')');
+  d.H.storyok(); eq(!!MS.cur && d.ui.el('toasts').textContent.includes('Рико:'), 'дело 1 начато, Рико отвечает: ' + d.ui.el('h-obj').textContent);
+  const c1 = V.spawn('sedan', null, h.x + 3, h.z + 8, 0, {}); tp(c1.x + 1.6, c1.z); g.enter(); d.sim(0.2); eq(MS.cur && MS.cur.i === 1 && !!g.target && g.target.name.includes('Гараж'), 'сел в машину — цель: гараж');
   carTo('hq'); eq(done(1) && S.money === 310 && S.guns.pistol === 1 && S.ammo.pistol === 34, 'дело 1 сделано: $310, пистолет с 34 патронами');
-  // 2
-  g.leaveCar(true); eq(job().includes('Погоня на рынке') && begin(), 'дело 2 начато'); const lane = place('lane'); tp(lane.x - 8, lane.z); d.sim(0.3); eq(MS.cur.i === 1 && !!MS.cur.item, 'на рынке появился кейс');
-  tp(MS.cur.item.x, MS.cur.item.z); d.sim(0.6); eq(MS.cur.i === 2 && P.stars >= 2, 'кейс взят — розыск ' + P.stars + ' зв.'); P.clear(); d.sim(0.2); eq(done(2) && S.money === 910, 'ушёл от погони — дело 2 сделано: $' + S.money);
-  // 3
+  // 2 — слова в конце говорит тётя Роза
+  eq(job().includes('Погоня на рынке') && begin(), 'дело 2 начато'); const lane = place('lane'); tp(lane.x - 8, lane.z); d.sim(0.3); eq(MS.cur.i === 1 && !!MS.cur.item, 'на рынке появился кейс');
+  tp(MS.cur.item.x, MS.cur.item.z); d.sim(0.6); eq(MS.cur.i === 2 && P.stars >= 2, 'кейс взят — розыск ' + P.stars + ' зв.'); P.clear(); d.sim(0.2); eq(done(2) && S.money === 910 && last.startsWith('Тётя Роза:'), 'дело 2 сделано: $' + S.money + '; ' + last.slice(0, 40) + '…');
+  // 3 — сценка после дела
   eq(job().includes('Розовая молния') && begin(), 'дело 3 начато'); const jc = MS.cur.car, dl = place('dealer3'); eq(!!jc && jc.kind === 'rush' && Math.hypot(jc.x - dl.x, jc.z - dl.z) < 16, 'розовое купе стоит у автосалона «Оушен»');
   tp(jc.x + Math.cos(jc.a) * 1.7, jc.z - Math.sin(jc.a) * 1.7); g.enter(); d.sim(0.2); eq(h.car === jc && MS.cur.i === 1 && P.stars >= 2, 'угнал купе — сигнализация, розыск ' + P.stars); P.clear(true);
-  carTo('hq'); eq(done(3) && S.hero === true, 'дело 3 сделано: купе теперь своё');
-  // 4
-  g.leaveCar(true); eq(job().includes('Блеск') && begin(), 'дело 4 начато'); const jw = place('jewel'); tp(jw.x, jw.z); g.cycle(1, 'pistol'); g.hud(0.1); g.use(); eq(!!g.places.rob && !!g.places.rob.hall, 'налёт на ювелирный начат: дом раскрылся в зал'); d.sim(2); robHall(['case', 'case', 'case', 'case']);
-  eq(!g.places.rob && MS.cur && MS.cur.i === 1 && P.stars >= 3, 'ювелирный взят: розыск ' + P.stars + ', $' + S.money); P.clear(); d.sim(0.2); eq(done(4), 'дело 4 сделано');
-  // 5
-  eq(job().includes('Ночной дрифт') && begin(), 'дело 5 начато'); d.sim(0.1); eq(d.game.night > 0.8, 'наступила ночь (' + S.time.toFixed(0) + ' мин)'); const van = MS.cur.car; eq(!!van && van.kind === 'van', 'фургон у клуба');
+  carTo('hq'); eq(d.G.state === 'comic' && d.ui.el('cm-title').textContent === 'Розовая молния', 'купе в гараже — сценка «' + d.ui.el('cm-title').textContent + '»'); eq(done(3) && S.hero === true, 'дело 3 сделано: купе теперь своё');
+  // 4 — банда: кучка «Кобр» у рынка
+  eq(job().includes('Змеиное гнездо') && begin(), 'дело 4 начато (даёт ' + d.ui.el('st-who').textContent + ')'); const c4 = MS.cur, cob = g.gangs.of('cobra');
+  eq(c4.groups.length === 1 && c4.gang === cob && cob.hold && c4.groups[0].members.every(a => a.st !== 'down'), 'цель — кучка «Кобр» ближе всех к рынку: ' + c4.groups[0].x.toFixed(0) + ', ' + c4.groups[0].z.toFixed(0));
+  { const t = MS.target(); eq(t && t.name === '«Кобры»' && c4.groups[0].members.some(a => a.p.x === t.x && a.p.z === t.z), 'маяк — над громилой'); }
+  killAll(c4.groups[0].members); eq(!MS.cur || MS.step().type === 'evade', 'кучка разогнана — дальше уйти от погони'); evade(); eq(done(4) && !cob.hold, 'дело 4 сделано, банда снова живёт своей жизнью');
+  // 5 — патрульная у участка — на склад «Карго»
+  eq(job().includes('Чёрно-белая') && begin(), 'дело 5 начато'); const pc = MS.cur.car; eq(!!pc && pc.kind === 'police' && Math.hypot(pc.x - place('police').x, pc.z - place('police').z) < 16, 'патрульная машина у участка');
+  tp(pc.x + Math.cos(pc.a) * 1.7, pc.z - Math.sin(pc.a) * 1.7); g.enter(); d.sim(0.2); eq(h.car === pc && P.stars >= 2, 'угнал патрульную: розыск ' + P.stars); P.clear(true); carTo('export'); evade(); eq(done(5), 'патрульная на складе — дело 5 сделано');
+  // 6 — ювелирный
+  eq(job().includes('Блеск') && begin(), 'дело 6 начато'); eq(rob('jewel', ['case', 'case', 'case', 'case']), 'налёт на ювелирный начат: дом раскрылся в зал');
+  eq(!g.places.rob && MS.cur && MS.step().type === 'evade' && P.stars >= 3, 'ювелирный взят: розыск ' + P.stars); evade(); eq(done(6), 'дело 6 сделано');
+  // 7 — к казино пешком, сценка, отряд «Акул»
+  eq(job().includes('Долг') && begin(), 'дело 7 начато'); { const cs = place('casino'); myCar(cs.x, cs.z); carTo('casino'); d.sim(0.3); eq(MS.cur && MS.cur.i === 0, 'на машине у казино — шаг не засчитан (нужно пешком)'); g.leaveCar(true); tp(cs.x, cs.z); d.sim(0.3); }
+  eq(d.G.state === 'comic' && d.ui.el('cm-title').textContent.includes('Фортуна'), 'пешком у входа — сценка «' + d.ui.el('cm-title').textContent + '»'); skip();
+  { const F = MS.cur.foes; eq(F.length === 5 && F.every(f => f.hostile && f.p.vis && f.o.team === 'shark'), '«Акулы» вокруг казино: ' + F.length + ', с оружием: ' + F.map(f => f.gun).join(', ')); d.sim(2); eq(F.some(f => Math.hypot(f.p.x - h.x, f.p.z - h.z) < 22), 'идут на героя'); killAll(F); }
+  evade(); eq(done(7) && last.startsWith('Виктор Соль:'), 'дело 7 сделано; ' + last.slice(0, 30) + '…');
+  // ---------- Акт II ----------
+  eq(job().includes('Ночной дрифт') && begin() && S.seen.act2, 'дело 8 начато после сценки второго акта'); d.sim(0.1); eq(d.game.night > 0.8, 'наступила ночь (' + S.time.toFixed(0) + ' мин)'); const van = MS.cur.car; eq(!!van && van.kind === 'van', 'фургон у клуба');
   tp(van.x + Math.cos(van.a) * 1.8, van.z - Math.sin(van.a) * 1.8); g.enter(); d.sim(0.3); eq(MS.cur.i === 1 && d.ui.el('h-timer').classList.contains('on'), 'сел в фургон — пошёл отсчёт: ' + d.ui.el('h-timer').textContent); P.clear(true);
-  carTo('export'); eq(done(5), 'фургон в порту — дело 5 сделано');
-  // 6
-  g.leaveCar(true); P.clear(true); eq(job().includes('Прыжок в порту') && begin(), 'дело 6 начато'); eq(P.stars >= 3, 'копы в порту: ' + P.stars + ' зв.');
-  MS.event('jump', { id: 'port', ok: true }); P.clear(); d.sim(0.2); eq(done(6), 'прыжок засчитан — дело 6 сделано');
-  // 7 (этап 8): катер в лагуне
-  eq(job().includes('Катер в лагуне') && begin(), 'дело 7 начато'); const t7 = MS.target(), bt = t7 && g.fleet.list.find(o => Math.hypot(o.x - t7.x, o.z - t7.z) < 1);
+  carTo('export'); eq(done(8), 'фургон в порту — дело 8 сделано');
+  // 9 — гонка до маяка
+  eq(job().includes('Гонка до маяка') && begin(), 'дело 9 начато'); const RC = MS.cur.race;
+  eq(RC && RC.rivals.length === 2 && RC.rivals.every(r => r.car.halt && r.car.racer > 0 && (!r.car.seats || r.car.riders)) && RC.pts.length === 4, 'два соперника за рулём ждут у старта, точек ' + RC.pts.length);
+  eq(MS.target().name === 'Старт гонки', 'цель — старт гонки'); myCar(RC.start.x, RC.start.z); d.sim(0.3); eq(RC.st === 'count', 'встал на старте — отсчёт');
+  d.sim(3.3); eq(RC.st === 'go' && RC.rivals.every(r => !r.car.halt), 'старт дан');
+  { const r = RC.rivals[0], L0 = T.goalLeft(r.car); let vm = 0; for (let k = 0; k < 16 && r.cp === 0; k++) { d.sim(0.5); vm = Math.max(vm, r.car.v); }
+    eq((r.cp > 0 || T.goalLeft(r.car) < L0 - 60) && vm > 12, 'соперник рвёт к первой точке: по дорогам ' + L0.toFixed(0) + ' → ' + (r.cp > 0 ? 'взял точку' : T.goalLeft(r.car).toFixed(0) + ' м') + ', до ' + vm.toFixed(1) + ' м/с');
+    eq(d.ui.el('h-goal').textContent.startsWith('Гонка:') && d.ui.el('h-goal').classList.contains('on'), 'строка гонки на экране: ' + d.ui.el('h-goal').textContent); }
+  for (const p of RC.pts) carTo(p);
+  eq(done(9) && !RC.rivals.some(r => r.car.racer || r.car.job), 'пришёл первым — дело 9 сделано, соперники снова обычные машины');
+  // 10 — прыжок в порту
+  eq(job().includes('Прыжок в порту') && begin(), 'дело 10 начато'); eq(P.stars >= 3, 'копы в порту: ' + P.stars + ' зв.');
+  MS.event('jump', { id: 'port', ok: true }); evade(); eq(done(10), 'прыжок засчитан — дело 10 сделано');
+  // 11 — слежка за фургоном «Акул», потом сжечь его
+  eq(job().includes('Хвост') && begin() && d.ui.el('st-who').textContent === 'Капитан Бёрк', 'дело 11 начато: даёт капитан Бёрк' + (MS.cur ? '' : ' [' + why + ']')); const tv = MS.cur.tail;
+  eq(!!tv && tv.halt && tv.kind === 'van', 'фургон «Акул» грузится в Доках');
+  const near = (dist, sec, v = tv) => { if (h.car) g.leaveCar(true); for (let k = 0; k < sec * 2 && MS.cur && MS.step().type === 'tail'; k++) { tp(v.x - v.fx * dist, v.z - v.fz * dist); d.sim(0.5); } }; // пешком: расстояние до фургона — то же
+  myCar(tv.x - tv.fx * 60, tv.z - tv.fz * 60); d.sim(0.4); eq(MS.cur.go && !tv.halt, 'подъехал ближе 90 м — фургон тронулся');
+  { const x0 = tv.x, z0 = tv.z; near(40, 8); eq(MS.cur && MS.step().type === 'tail' && Math.hypot(tv.x - x0, tv.z - z0) > 20, 'едем следом в 40 м — не заметили, фургон проехал ' + Math.hypot(tv.x - x0, tv.z - z0).toFixed(0) + ' м'); }
+  { const G0 = tv.goal; T.put(tv, G0.e, G0.e.a, Math.max(1, G0.t * G0.e.len - 25)); near(40, 20); }
+  eq(MS.cur && MS.step().type === 'wreck' && tv.halt, 'фургон приехал на склад «Акул» — разбить его');
+  tv.hp = 0; g.wreck(tv); d.sim(0.3); evade(); eq(done(11), 'фургон сожжён — дело 11 сделано');
+  // 12 — катер в лагуне (этап 8)
+  eq(job().includes('Катер в лагуне') && begin(), 'дело 12 начато'); const t12 = MS.target(), bt = t12 && g.fleet.list.find(o => Math.hypot(o.x - t12.x, o.z - t12.z) < 1);
   eq(!!bt && bt.kind === 'speed' && bt.home.place === 'marina', 'цель — розовый катер у марины');
   tp(bt.x + Math.cos(bt.a) * (bt.wid / 2 + 0.6), bt.z - Math.sin(bt.a) * (bt.wid / 2 + 0.6)); g.enter(); d.sim(0.2); eq(h.boat === bt && MS.cur.i === 1 && !!MS.cur.item && M.seaAt(MS.cur.item.x, MS.cur.item.z), 'сел в катер — груз плавает в заливе');
   { const it = MS.cur.item; bt.x = it.x; bt.z = it.z + 1; bt.vx = bt.vz = 0; bt.sync(); d.sim(0.5); } eq(MS.cur.i === 2 && P.stars >= 3, 'груз выловлен — розыск ' + P.stars + ' зв.');
-  { const pd = MS.pos(MS.step().at); g.hud(0.1); bt.x = pd.x; bt.z = pd.z; bt.sync(); d.sim(0.5); } eq(MS.cur && MS.cur.i === 3, 'груз у сухогруза в порту'); P.clear(); d.sim(0.2); eq(done(7), 'дело 7 сделано: $' + S.money);
-  // 8
-  eq(job().includes('Мост через залив') && begin(), 'дело 8 начато'); const bank = place('bank'); tp(bank.x, bank.z); g.hud(0.1); g.use(); d.sim(2); robHall(['vault', 'cash', 'cash', 'cash']); eq(MS.cur && MS.cur.i === 1 && P.stars >= 4, 'банк взят: розыск ' + P.stars);
-  const hm = place('home'); tp(hm.x + 3, hm.z); d.sim(0.3); eq(MS.cur && MS.cur.i === 2, 'добрался до отеля'); P.clear(); d.sim(0.2); eq(d.G.state === 'pass' && S.mission === 8 && d.ui.el('ps-top').textContent === 'Сюжет пройден', 'сюжет пройден: $' + S.money); d.H.passok();
+  { const pd = MS.pos(MS.step().at); g.hud(0.1); bt.x = pd.x; bt.z = pd.z; bt.sync(); d.sim(0.5); } eq(MS.cur && MS.cur.i === 3, 'груз у сухогруза в порту'); evade(); eq(done(12), 'дело 12 сделано: $' + S.money);
+  // 13 — машина детектива: разбить, забрать папку
+  eq(job().includes('Улики') && begin(), 'дело 13 начато'); const dc = MS.cur.target;
+  eq(!!dc && dc.job && dc.hp === 260 && (!dc.seats || dc.riders) && dc.name === 'Машина детектива', 'детектив за рулём, прочность ' + (dc && dc.hp));
+  { const L0 = T.goalLeft(dc); d.sim(8); eq(T.goalLeft(dc) < L0 - 5, 'детектив едет к казино: до цели ' + L0.toFixed(0) + ' → ' + T.goalLeft(dc).toFixed(0) + ' м'); }
+  { dc.hp = 0; const wc = g.wreck(dc); d.sim(0.2); const it = MS.cur && MS.cur.item; eq(MS.step().type === 'take' && !!it && Math.hypot(it.x - wc.x, it.z - wc.z) > 7.5 && M.surface(it.x, it.z) !== 'water', 'машина разбита — папка отлетела за круг взрыва: ' + (it ? Math.hypot(it.x - wc.x, it.z - wc.z).toFixed(1) : '—') + ' м');
+    tp(it.x, it.z); d.sim(0.6); eq(MS.cur && MS.step().type === 'evade' && P.stars >= 2, 'папка взята — розыск ' + P.stars); }
+  evade(); eq(done(13), 'дело 13 сделано');
+  // 14 — шестеро «Акул» идут к клубу
+  eq(job().includes('Война за клуб') && begin(), 'дело 14 начато'); { const F = MS.cur.foes, cl = place('club'); eq(F.length === 6 && F.every(f => f.hostile), '«Акул» у клуба: ' + F.length); const d0 = Math.min(...F.map(f => Math.hypot(f.p.x - h.x, f.p.z - h.z))); d.sim(3); eq(Math.min(...F.map(f => Math.hypot(f.p.x - h.x, f.p.z - h.z))) < d0 - 5, 'идут к герою: ближний ' + d0.toFixed(0) + ' → ' + Math.min(...F.map(f => Math.hypot(f.p.x - h.x, f.p.z - h.z))).toFixed(0) + ' м'); killAll(F); }
+  evade(); eq(done(14), 'дело 14 сделано');
+  // ---------- Акт III ----------
+  eq(job().includes('Предательство') && begin() && S.seen.act3, 'дело 15 начато после сценки третьего акта'); const c15 = MS.cur, sha = g.gangs.of('shark');
+  eq(c15.groups.length === 1 && c15.gang === sha, 'кучка «Акул» у склада: ' + c15.groups[0].x.toFixed(0) + ', ' + c15.groups[0].z.toFixed(0));
+  killAll(c15.groups[0].members); const vp = c15.vip; eq(MS.step().type === 'rescue' && !!vp && vp.vis && vp.wave > 0, 'кучка разогнана — Мигель машет рукой');
+  tp(vp.x + 1.4, vp.z); d.sim(0.5); eq(MS.step().type === 'rescue', 'пешком Мигеля не увести');
+  { const c = V.spawn('sedan', null, vp.x + 3.2, vp.z, 0, {}); tp(c.x + 1.6, c.z + 1); g.enter(); d.sim(0.3); eq(MS.step().type === 'goto' && !vp.vis && c15.aboard === h.car, 'подъехал на машине — Мигель сел'); }
+  carTo('hospital'); eq(vp.vis && Math.hypot(vp.x - h.x, vp.z - h.z) < 5, 'у клиники Мигель вышел из машины'); evade(); eq(done(15) && last.startsWith('Дядя Мигель:'), 'дело 15 сделано; ' + last.slice(0, 30) + '…');
+  // 16 — касса казино
+  eq(job().includes('Фортуна') && begin(), 'дело 16 начато'); eq(rob('casino', ['safe', 'drawer', 'chips', 'chips']), 'налёт на казино начат'); eq(MS.cur && MS.step().type === 'evade', 'касса взята: розыск ' + P.stars); evade(); eq(done(16), 'дело 16 сделано');
+  // 17 — броневик
+  eq(job().includes('Броневик') && begin(), 'дело 17 начато'); const ar = MS.cur.target; eq(!!ar && ar.armored && ar.hp === 600 && ar.name === 'Броневик', 'броневик Соля едет в банк, прочность ' + (ar && ar.hp));
+  { ar.hp = 0; const wc = g.wreck(ar); d.sim(0.2); const it = MS.cur && MS.cur.item; eq(!!it && Math.hypot(it.x - wc.x, it.z - wc.z) > 7.5, 'броневик разбит — деньги вылетели'); tp(it.x, it.z); d.sim(0.6); eq(MS.cur && MS.step().type === 'evade' && P.stars >= 3, 'деньги взяты: розыск ' + P.stars); }
+  evade(); eq(done(17), 'дело 17 сделано');
+  // 18 — банк и мост через залив (этап 8)
+  eq(job().includes('Мост через залив') && begin(), 'дело 18 начато'); rob('bank', ['vault', 'cash', 'cash', 'cash']); eq(MS.cur && MS.cur.i === 1 && P.stars >= 4, 'банк взят: розыск ' + P.stars);
+  const hm = place('home'); tp(hm.x + 3, hm.z); d.sim(0.3); eq(MS.cur && MS.cur.i === 2, 'добрался до отеля'); evade(); eq(done(18), 'дело 18 сделано');
+  // 19 — все три стаи «Акул»
+  eq(job().includes('Акулы на дне') && begin(), 'дело 19 начато'); { const c = MS.cur; eq(c.groups.length === 3 && c.groups.every(q => q.members.every(a => a.st !== 'down')), 'все три стаи на местах: ' + c.groups.reduce((n, q) => n + q.members.length, 0) + ' человек');
+    killAll(c.groups[0].members); killAll(c.groups[1].members); eq(MS.cur && MS.step().type === 'gang' && d.ui.el('h-goal').textContent.includes('осталось 3'), 'две стаи разогнаны: ' + d.ui.el('h-goal').textContent); killAll(c.groups[2].members); }
+  evade(); eq(done(19), 'дело 19 сделано');
+  // 20 — маяк: охрана и Виктор Соль
+  eq(job().includes('Маяк') && begin(), 'дело 20 начато'); { const lh = place('light'); tp(lh.x, lh.z); d.sim(0.3); }
+  { const c = MS.cur, B = c && c.boss; eq(!!B && B.name === 'Виктор Соль' && B.hp === 320 && c.foes.length === 5 && MS.target().name === 'Виктор Соль', 'на маяке Соль и четверо охраны, маяк — над Солем');
+    killAll(c.foes.filter(f => !f.boss)); eq(MS.cur && MS.step().type === 'boss' && d.ui.el('h-goal').textContent.startsWith('Виктор Соль'), 'охрана повержена, Соль ещё стоит: ' + d.ui.el('h-goal').textContent); killAll([B]); }
+  eq(d.G.state === 'comic' && d.ui.el('cm-title').textContent === 'Финал', 'Соль повержен — сценка «' + d.ui.el('cm-title').textContent + '»'); skip();
+  eq(d.G.state === 'pass' && d.ui.el('ps-top').textContent === 'Сюжет пройден' && S.mission === 20, 'сюжет пройден: $' + S.money); d.H.passok();
   eq(!MS.job && !MS.next, 'заданий больше нет');
-  // срыв задания
-  fresh(); job(); begin(); const c9 = V.spawn('sedan', null, h.x + 3, h.z + 8, 0, {}); h.x = c9.x + 1.6; h.z = c9.z; g.enter(); d.sim(0.2); g.god = false; h.health = 1; g.leaveCar(true); g.hurtHero(30, 0, 0); d.sim(0.2);
+  // срывы: слежка слишком близко, соперник первым на финише, гибель
+  fresh(); g.god = true; S.mission = 10; MS.placeJob(); job(); begin(); { const tv2 = MS.cur.tail; tp(tv2.x - tv2.fx * 60, tv2.z - tv2.fz * 60); d.sim(0.4); near(7, 6, tv2); }
+  eq(!MS.cur && d.ui.el('toasts').textContent.includes('заметил хвост'), 'держался в 7 м за фургоном — водитель заметил, дело сорвано'); d.sim(0.5); eq(!!MS.job, 'жёлтый круг снова на месте');
+  S.mission = 8; MS.placeJob(); job(); begin(); { const R2 = MS.cur.race; myCar(R2.start.x, R2.start.z); d.sim(3.8); const r = R2.rivals[0], F = R2.pts[R2.pts.length - 1]; r.cp = R2.pts.length - 1; r.car.halt = true; T.put(r.car, F.e, F.e.a, F.t * F.e.len); d.sim(0.3); }
+  eq(!MS.cur && d.ui.el('toasts').textContent.includes('пришёл первым'), 'соперник первым на финише — гонка проиграна');
+  fresh(); job(); begin(); const c9 = V.spawn('sedan', null, h.x + 3, h.z + 8, 0, {}); tp(c9.x + 1.6, c9.z); g.enter(); d.sim(0.2); g.god = false; h.health = 1; g.leaveCar(true); g.hurtHero(30, 0, 0); d.sim(0.2);
   eq(!MS.cur && S.mission === 0, 'погиб — дело сорвано'); d.sim(5); eq(!!MS.job, 'жёлтый круг снова на месте');
 `);
 
@@ -609,8 +692,8 @@ await run('вода', `
   { fresh(); g.god = true; g.police.off = false; h.startSwim(150, 40, 0); g.police.atLeast(2); walk(0, 0); let t = 0; while (d.G.state !== 'dead' && t < 60) { d.sim(0.5); t += 0.5; } eq(d.G.state === 'dead' && g.deadKind === 'busted', 'пловца на двух звёздах вытащили из воды за ' + t + ' с'); d.sim(5); }
   // новая игра — лодки у причалов, полиции на воде нет; старое сохранение «сюжет пройден» остаётся пройденным
   fresh(); eq(F.cops.length === 0 && F.list.every(b => !b.driver && !b.dead && Math.hypot(b.x - b.home.x, b.z - b.home.z) < 0.5), 'новая игра: все лодки у причалов');
-  { const raw = JSON.parse(localStorage.getItem('palmrush.v1')); const old = { ...raw, mission: 7 }; delete old.story; localStorage.setItem('palmrush.v1', JSON.stringify(old)); d.start(false); const m8 = S.mission; S.mission = 0; S.story = 8; d.save();
-    eq(m8 === 8, 'сохранение до этапа 8 с пройденным сюжетом (7 дел) — теперь 8 из 8'); }
+  { const raw = JSON.parse(localStorage.getItem('palmrush.v1')); const old = { ...raw, mission: 7 }; delete old.story; localStorage.setItem('palmrush.v1', JSON.stringify(old)); d.start(false); const m8 = S.mission; S.mission = 0; S.story = 20; d.save();
+    eq(m8 === 18, 'сохранение до этапа 8 с пройденным сюжетом (7 дел) — теперь ' + m8 + ' из 20: прежние дела пройдены, новые 19-е и 20-е впереди'); } // этап 10: сюжет из двадцати дел
   g.police.off = false; g.auto = null;
 `);
 
@@ -654,9 +737,9 @@ await run('полиция и жители', `
     const vBase = c.P.vmax; g.blocks.stripT = 99; while (t5 < 8 && !g.blocks.blocks.length) { d.sim(0.25); t5 += 0.25; } const bk = g.blocks.blocks[0];
     eq(!!bk && bk.B.id === 'bay' && bk.cars.length >= 3 && bk.cops.length === 3 && bk.strip && bk.strip.len > 12, 'три звезды, машина идёт к мосту — заслон: ' + (bk ? bk.cars.length + ' машины, ' + bk.cops.length + ' полицейских, шипы ' + bk.strip.len.toFixed(1) + ' м, у дальнего конца моста' : 'нет'));
     eq(bk && bk.cars.every(q => q.bar && q.kind === 'police') && bk.cops.every(a => a.st === 'post'), 'у машин заслона мигалки, полицейские на посту');
-    for (const q of [...g.traffic.cars]) if (Math.abs(q.z - B.z) < B.half + 4 && q.x > B.x0 - 30 && q.x < B.x1 + 30) g.traffic.removeCar(q); // поток на мосту встал бы в очередь у заслона — для проверки мост пустой
-    const bp0 = bk ? bk.cars.map(q => [q.x, q.z]) : []; let t6 = 0; while (t6 < 25 && !(c.flat > 0)) { d.sim(0.2); t6 += 0.2; }
-    eq(c.flat >= 2 && pl('tire_pop') > 0, 'проехал по шипам: пробито колёс ' + c.flat + ', хлопок');
+    for (const q of [...g.traffic.cars]) if (!q.cop && Math.abs(q.z - B.z) < B.half + 6 && q.x > Math.min(c.x, B.x0) - 12 && q.x < B.x1 + 30) g.traffic.removeCar(q); /* поток впереди и на мосту встал бы в очередь у заслона — для проверки дорога до заслона пустая */
+    const bp0 = bk ? bk.cars.map(q => [q.x, q.z]) : []; let t6 = 0; while (t6 < 30 && !(c.flat > 0)) { d.sim(0.2); t6 += 0.2; }
+    eq(c.flat >= 2 && pl('tire_pop') > 0, 'проехал по шипам: пробито колёс ' + c.flat + ', хлопок' + (c.flat > 0 ? '' : ' [машина x ' + c.x.toFixed(0) + ', шипы x ' + (bk && bk.strip ? bk.strip.x.toFixed(0) : '—') + ', v ' + (c.speed * 3.6).toFixed(0) + ' км/ч]'));
     eq(c.P.vmax < vBase * 0.8, 'с пробитыми шинами медленнее: ' + (c.P.vmax * 3.6).toFixed(0) + ' км/ч вместо ' + (vBase * 3.6).toFixed(0));
     const moved = () => bk.cars.filter((q, k) => Math.hypot(q.x - bp0[k][0], q.z - bp0[k][1]) > 0.2).length; { let t9 = 0; while (t9 < 12 && !bk.passed && !moved()) { d.sim(0.25); t9 += 0.25; } }
     eq(moved() >= 1 || bk.passed, 'заслон: в машины врезался или проскочил (сдвинуто машин ' + moved() + (bk.passed ? ', проскочил' : '') + ')' + (bk.passed || g.blocks.stats.rammed ? '' : ' [герой x ' + h.x.toFixed(1) + ' z ' + h.z.toFixed(1) + ', заслон x ' + bk.x.toFixed(0) + ', v ' + (c.speed * 3.6).toFixed(0) + ', шин ' + c.flat + ', заслонов ' + g.blocks.blocks.length + ', машин потока рядом ' + g.traffic.cars.filter(q => Math.hypot(q.x - h.x, q.z - h.z) < 15).length + ']'));
@@ -691,6 +774,37 @@ await run('полиция и жители', `
   { const A = d.MODELS; eq(!!A['bt-police'] && g.fleet.list.length > 0, 'модель полицейского катера загружается вместе с катерами'); }
   { const man = window.__man || null; void man; const need = ['dive', 'stroke', 'tire_pop', 'shutter', 'radio_block', 'radio_heli', 'radio_swat', 'radio_lost', 'heli_mega', 'swat_shout', 'gang1_a', 'gang1_b', 'gang2_a', 'gang2_b', 'booth_call'];
     const M2 = snd.manifest ? snd.manifest() : null; eq(!M2 || need.every(k => M2.sfx[k]) && ['heli', 'siren_amb', 'alarm_shop', 'boat_idle', 'boat_run', 'amb_downtown'].every(k => M2.loops[k]) && ['radio_rush_1', 'radio_rush_2', 'radio_rush_3', 'radio_rush_4'].every(k => M2.music[k]), 'записи этапа 9 собраны: 15 звуков, 6 петель, 4 темы радио'); }
+`);
+
+// этап 10.1: сюжет — три акта, двадцать дел, голоса реплик, сценки-комиксы, перенос старых сохранений
+await run('сюжет', `
+  const ST = d.STORY, MI = ST.MISSIONS, snd = d.sound, wait = ms => new Promise(r => setTimeout(r, ms));
+  const KNOWN = ['car', 'goto', 'take', 'evade', 'rob', 'steal', 'bring', 'jump', 'boat', 'gang', 'foes', 'boss', 'race', 'tail', 'wreck', 'rescue', 'comic'];
+  eq(MI.length === 20 && ST.ACTS.map(a => a.from).join() === '0,7,14', 'дел ' + MI.length + ', акты с дел 1, 8, 15');
+  const badM = MI.filter(m => !ST.CAST[m.who] || !m.intro || !m.rico || !m.outro || !(m.reward > 0) || !m.steps.length || m.steps.some(q => !KNOWN.includes(q.type)) || (m.outWho && !ST.CAST[m.outWho]) || (m.comic && !ST.COMICS[m.comic]));
+  eq(!badM.length, 'у каждого дела заказчик, слова, ответ Рико, шаги известных видов, награда' + (badM.length ? ': не так — ' + badM.map(m => m.id).join(', ') : ''));
+  eq(new Set(MI.map(m => m.who)).size === 4 && MI.some(m => m.outWho === 'victor'), 'дела дают четверо (Мигель, Роза, Лола, Бёрк), Виктор Соль говорит в конце «Долга»');
+  eq(MI.reduce((n, m) => n + m.reward, 0) === 73550, 'награды за сюжет: $' + MI.reduce((n, m) => n + m.reward, 0).toLocaleString('ru-RU'));
+  // голоса: 60 реплик в дорожке, у каждой своё место; реплика играет и обрывает прежнюю
+  fresh(); for (let i = 0; i < 200 && !snd.vbank; i++) await wait(100);
+  const MV = snd.manifest().voice, ids = MI.flatMap(m => ['_in', '_re', '_out'].map(k => m.id + k));
+  eq(!!snd.vbank && !!MV && ids.every(k => MV.lines[k] && MV.lines[k][1] > 0.5), 'голоса: дорожка загружена, реплик ' + (MV ? Object.keys(MV.lines).length : 0) + ' из ' + ids.length);
+  { const dur = ids.map(k => MV.lines[k][1]), tot = dur.reduce((a, b) => a + b, 0); eq(tot > 380 && tot < 520 && Math.max(...dur) < 21, 'реплики: всего ' + tot.toFixed(0) + ' с, самая длинная ' + Math.max(...dur).toFixed(1) + ' с'); }
+  { const p0 = snd.vplayed || 0; eq(snd.voice('m1_in') === true, 'реплика «m1_in» запущена'); for (let i = 0; i < 40 && (snd.vplayed || 0) === p0; i++) await wait(100); eq((snd.vplayed || 0) > p0 && !!snd.vlast && snd.vlast.id === 'm1_in' && snd.vlast.len > 3, 'реплика звучит: ' + JSON.stringify(snd.vlast || null));
+    snd.voice('m1_re'); for (let i = 0; i < 40 && !(snd.vlast && snd.vlast.id === 'm1_re'); i++) await wait(100); eq(!!snd.vlast && snd.vlast.id === 'm1_re', 'новая реплика обрывает прежнюю'); snd.hush(); eq(!snd.vsrc, 'тишина: реплика остановлена'); }
+  // разговор у жёлтого круга: голос заказчика, «Отложить» — замолкает
+  { fresh(); g.god = true; const MS = g.missions, j = MS.job; tp(j.x, j.z); g.hud(0.1); g.use(); eq(d.G.state === 'comic', 'первое дело открывает сценка');
+    d.ui.comicSkip(); eq(d.G.state === 'story' && snd.lastVoice === 'm1_in', 'Esc пролистал сценку; дядя Мигель говорит (голос ' + snd.lastVoice + ')'); d.H.storyno(); eq(d.G.state === 'play' && !MS.cur && !snd.vsrc, '«Отложить» — разговор окончен, голос стих');
+    g.hud(0.1); g.use(); eq(d.G.state === 'story', 'второй раз сценки нет — сразу разговор'); d.H.storyok(); eq(!!MS.cur && snd.lastVoice === 'm1_re', 'дело взято — отвечает Рико (' + snd.lastVoice + ')'); }
+  // сценки: все картинки на месте
+  { const imgs = [...new Set(Object.values(ST.COMICS).flatMap(c => c.panels.map(q => q.img)))]; let okN = 0, kb = 0; for (const im of imgs) { const r = await fetch('comics/' + im + '.webp'); if (r.ok && (r.headers.get('content-type') || '').includes('webp')) { okN++; kb += (await r.arrayBuffer()).byteLength / 1024; } }
+    eq(okN === imgs.length && imgs.length === 17, 'картинки сценок: ' + okN + ' из ' + imgs.length + ', ' + kb.toFixed(0) + ' КБ'); }
+  { d.ui.comic({ title: 'Проба', panels: [{ img: 'нет-такой', cap: 'Подпись' }] }, null); for (let i = 0; i < 30 && !d.ui.el('cm-frame').classList.contains('noimg'); i++) await wait(100); eq(d.ui.el('cm-frame').classList.contains('noimg') && d.ui.el('cm-cap').textContent === 'Подпись', 'картинка не пришла — подпись на цветном фоне'); d.H.comicnext(); eq(d.G.state === 'play', 'сценка закрылась'); }
+  // перенос сохранений: прежний сюжет из восьми дел — пройденное остаётся пройденным
+  { const was = localStorage.getItem('palmrush.v1'), put = o => localStorage.setItem('palmrush.v1', JSON.stringify({ v: 1, money: 999, set: S.set, ...o }));
+    put({ mission: 4, story: 8 }); d.start(false); const a = S.mission; put({ mission: 8, story: 8 }); d.start(false); const b2 = S.mission; put({ mission: 7 }); d.start(false); const c2 = S.mission; put({ mission: 3, story: 20 }); d.start(false); const d2 = S.mission;
+    eq(a === 6 && b2 === 18 && c2 === 18 && d2 === 3 && S.story === 20 && S.money === 999, 'старые сохранения: 4 из 8 → ' + a + ' из 20, весь старый сюжет → ' + b2 + ', до этапа 8 → ' + c2 + ', новое → ' + d2);
+    if (was) localStorage.setItem('palmrush.v1', was); else localStorage.removeItem('palmrush.v1'); }
 `);
 
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);

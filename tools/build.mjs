@@ -60,6 +60,9 @@ if (existsSync(md)) { mkdirSync(join(out, 'models'), { recursive: true }); for (
 // звук: дорожка коротких звуков, петли и музыка
 const ad = join(root, 'assets/audio');
 if (existsSync(ad)) { mkdirSync(join(out, 'audio'), { recursive: true }); for (const f of readdirSync(ad)) if (/\.mp3$/.test(f)) copyFileSync(join(ad, f), join(out, 'audio', f)); }
+// сценки-комиксы сюжета (этап 10): кадры WebP 960×720 (tools/comics.py)
+const cd = join(root, 'assets/comics');
+if (existsSync(cd)) { mkdirSync(join(out, 'comics'), { recursive: true }); for (const f of readdirSync(cd)) if (/\.webp$/.test(f)) copyFileSync(join(cd, f), join(out, 'comics', f)); }
 // статические файлы (значки)
 const st = join(root, 'src/static');
 if (existsSync(st)) for (const f of readdirSync(st)) copyFileSync(join(st, f), join(out, f));

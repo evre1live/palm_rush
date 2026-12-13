@@ -290,11 +290,12 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.panic > 0) c.panic -= dt;
       const e = c.e, T = nodes[c.to], hot = c.hot && this.aim && this.aimD, em = !!c.em && !!c.goal && !hot, panic = c.panic > 0 && !hot && !c.halt, fast = hot || em || panic; // em — скорая с сиреной едет к вызову: как патруль, но по своей цели
+      const rc = !fast && c.racer > 0 && !c.halt ? c.racer : 0, quick = fast || rc > 0; // соперник в гонке (этап 10): свой предел скорости, разгон и повороты как у патруля, перекрёстки — без светофора
       if (c.bumped > 0) { c.bumped -= dt; c.v = 0; }
       // сдвиг от своей полосы: патруль в погоне идёт по осевой, остальные рядом с сиреной прижимаются вправо
       if (!c.pass) { const base = this.off(e, c.lane), want = c.park != null ? c.park : fast ? 0.2 - base : (sirens.length && !c.cop && !c.em && sirenAt(c.x, c.z, 42) ? 0.5 : 0); c.shift += (want - c.shift) * Math.min(1, dt * 2.6); } // park — встала у тротуара (заказ «За той машиной!»)
       const fwy = e.type === 'fwy';
-      let vT = fast ? (fwy ? Math.max(c.vHot, 22) : Math.min(c.vHot, e.type === 'ave' ? 16 : 15)) : (fwy ? 18.5 : e.type === 'ave' ? 10.5 : 8.6) * c.k, turnSide = 0; // turnSide: 1 — готовится повернуть влево, −1 — вправо
+      let vT = fast ? (fwy ? Math.max(c.vHot, 22) : Math.min(c.vHot, e.type === 'ave' ? 16 : 15)) : rc ? (fwy ? 30 : e.type === 'ave' ? 24 : 20) * rc : (fwy ? 18.5 : e.type === 'ave' ? 10.5 : 8.6) * c.k, turnSide = 0; // turnSide: 1 — готовится повернуть влево, −1 — вправо
       const sStop = e.len - armOffsets(T, e).stop - c.len / 2 - 0.5, sOut = e.len - edgeBack(T, e) - SW * 0.5;
       if (c.st === 'edge') {
         if (hot) {
@@ -309,7 +310,7 @@ export class Traffic {
           else c.hold = T; // перекрёсток берёт без очереди и без оглядки на светофор
           // цель близко: пешего героя не давим — встаём рядом; машину на малом розыске ведём, на большом — тараним
           { const tg = this.aimP; if (tg) { const d = Math.hypot(tg.x - c.x, tg.z - c.z); if (tg.foot) { if (d < 13) vT = 0; else if (d < 30) vT = Math.min(vT, 7); } else if (!this.ram) { if (d < 9) vT = Math.min(vT, Math.max(0, tg.speed - 0.5)); else if (d < 22) vT = Math.min(vT, tg.speed + 5); } else if (d < 16) vT = Math.min(vT, tg.speed + 7); } }
-        } else if (em || panic) c.hold = T; // скорая (и водитель в панике) перекрёсток берёт без очереди и без оглядки на светофор
+        } else if (em || panic || rc) c.hold = T; // скорая, водитель в панике и гонщик перекрёсток берут без очереди и без оглядки на светофор
         // выбрать следующее ребро заранее
         if (!c.next && c.goal && !hot) { c.next = this.goalNext(c, T, e); c.nextLane = c.next.lanes === 2 ? 1 : 0; } // к цели (соперник-таксист) — по правой полосе
         if (!c.next) { const opts = T.out.filter(i => i !== e.id); c.next = opts.length ? edges[opts[R.int(0, opts.length - 1)]] : e; const nl = c.next.lanes === 2 ? (R() < 0.5 ? 0 : 1) : 0; c.nextLane = nl; }
@@ -347,10 +348,10 @@ export class Traffic {
           }
         }
         // занял перекрёсток, а сигнал сменился раньше, чем доехал до стоп-линии, — отпускаем и встаём
-        if (!fast && c.hold === T && this.signals && T.sig) { const sg = this.signals.state(T, e.kind); if (sg === 'r' ? c.s < sStop - 0.4 : sg === 'y' && !yGo()) { c.hold = null; if (T.lock === c) T.lock = null; } }
+        if (!fast && !rc && c.hold === T && this.signals && T.sig) { const sg = this.signals.state(T, e.kind); if (sg === 'r' ? c.s < sStop - 0.4 : sg === 'y' && !yGo()) { c.hold = null; if (T.lock === c) T.lock = null; } }
         if (c.hold !== T) { const d = sStop - c.s; vT = Math.min(vT, d > 0 ? Math.sqrt(2 * 3.6 * d) : 0); }
-        if (!straight) { const d = sOut - c.s, vt = fast ? 7 : 4.6; vT = Math.min(vT, Math.sqrt(vt * vt + 2 * (fast ? 5 : 3) * Math.max(0, d))); if (d < 26) turnSide = Math.sign(nx[0] * iz - nx[1] * ix) || 0; c.turnSide = turnSide; }
-      } else { vT = Math.min(vT, c.turn.straight ? (fast ? 13 : 8) : (fast ? 7 : 4.6)); if (!c.turn.straight) turnSide = c.turnSide || 0; }
+        if (!straight) { const d = sOut - c.s, vt = rc ? 9 : fast ? 7 : 4.6; vT = Math.min(vT, Math.sqrt(vt * vt + 2 * (quick ? 5 : 3) * Math.max(0, d))); if (d < 26) turnSide = Math.sign(nx[0] * iz - nx[1] * ix) || 0; c.turnSide = turnSide; }
+      } else { vT = Math.min(vT, c.turn.straight ? (rc ? 20 * rc : fast ? 13 : 8) : (rc ? 9 : fast ? 7 : 4.6)); if (!c.turn.straight) turnSide = c.turnSide || 0; }
       // цель с остановкой (автобус у остановки): плавно встать в точке цели
       { const g = c.goal; if (g && g.brake && c.st === 'edge' && c.e === g.e && (g.from == null || c.from === g.from)) { const left = (c.from === g.e.a ? g.t : 1 - g.t) * g.e.len - c.s; if (left > -2) vT = Math.min(vT, left > 0.25 ? Math.sqrt(2 * 2.2 * left) : 0); } }
       // объезд стоящего такси (passPlan): сдать назад, уйти вбок, проехать мимо, вернуться в полосу
@@ -392,11 +393,11 @@ export class Traffic {
       if (sees) { const g0 = gap; if (pk) chk(pl.x, pl.z, pk.hl * 2, pk.hw * 2, 0); else chk(pl.x, pl.z, pl.len, pl.wid, 0); if (gap < g0 && gap < 6) blockedByPlayer = true; }
       if (!(this.ghost && !c.cop)) for (const o of this.obst) if (o !== pl) chk(o.x, o.z, o.len, o.wid, 0); // остальные помехи — просто тормозим
       if (peds && c.v > 0.2 && peds.crossingNear(c.x + c.fx * (c.len / 2 + 3), c.z + c.fz * (c.len / 2 + 3), 3.4)) gap = Math.min(gap, 0.5);
-      if (gap < (fwy ? 45 : 30)) vT = Math.min(vT, gap > mg ? Math.sqrt(2 * (fast ? 6 : 3.4) * (gap - mg)) : 0);
+      if (gap < (fwy ? 45 : 30)) vT = Math.min(vT, gap > mg ? Math.sqrt(2 * (quick ? 6 : 3.4) * (gap - mg)) : 0);
       if (c.bumped > 0 || c.halt) vT = 0; // halt — тормозит и стоит (патруль высаживает полицейских; водитель под прицелом)
       if (panic) vT = Math.max(vT, gap > 3 ? 13 : vT);
       const v0 = c.v;
-      c.v += Math.max((fast ? -10 : -7) * dt, Math.min((fast ? 5.5 : 2.6) * dt, vT - c.v)); if (c.v < 0) c.v = 0;
+      c.v += Math.max((quick ? -10 : -7) * dt, Math.min((quick ? 5.5 : 2.6) * dt, vT - c.v)); if (c.v < 0) c.v = 0;
       if (em) c.blockT = blockedByPlayer && c.v < 3 ? (c.blockT || 0) + dt : Math.max(0, (c.blockT || 0) - dt * 0.5); // скорая уткнулась в такси — сколько стоит
       if (c.sig) { const br = c.v < v0 - 0.35 * dt || c.v < 0.25 ? 1 : 0; c.sig.x += (br - c.sig.x) * Math.min(1, dt * 14); c.sig.y = turnSide > 0 ? 1 : 0; c.sig.z = turnSide < 0 ? 1 : 0; }
       // сигналит, если игрок долго мешает

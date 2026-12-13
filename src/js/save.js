@@ -1,19 +1,26 @@
 // Сохранение: деньги, оружие, прогресс заданий, настройки — в хранилище браузера.
+import { MISSIONS, OLD8 } from './story.js';
 const KEY = 'palmrush.v1';
 const fresh = () => ({
   v: 1, money: 60, health: 100, armor: 0,
   guns: { fist: 1 }, ammo: { pistol: 0, smg: 0, shotgun: 0, rifle: 0 }, cur: 'fist',
   mission: 0,            // сколько заданий сюжета пройдено
-  story: 8,              // сколько дел было в сюжете, когда игру сохранили (этап 8: перед банком появился «Катер в лагуне»)
+  story: MISSIONS.length, // сколько дел было в сюжете, когда игру сохранили (этап 8: восемь; этап 10: двадцать)
   hq: false,             // куплен ли гараж «Палм Раш»
   hero: false,           // своё розовое купе (после задания «Розовая молния»)
   garage: { paint: 'stock', rim: 'stock', up: { engine: 0, brakes: 0, tires: 0, susp: 0 } }, // своё купе в гараже (этап 4)
   robbed: {},            // место → время игры, когда его обчистили
   jumps: {},             // сделанные трюковые прыжки
   flam: {},              // найденные фламинго
+  seen: {},              // показанные сценки-комиксы (этап 10)
+  races: {},             // гонки: трасса → лучшее время, с (этап 10)
+  jobs: { taxi: 0, amb: 0 }, // подработки: сколько пассажиров и больных довезено (этап 10)
+  list: {},              // угон по списку: какие машины уже сданы на склад «Карго» (этап 10)
+  biz: {},               // свои заведения: куплено, касса (этап 10)
+  ach: {},               // достижения: id → когда открыто (этап 10)
   time: 17.6 * 60,       // время суток игры, минуты (начинаем перед закатом)
   playT: 0,              // сколько секунд сыграно (для остывания касс)
-  stats: { kills: 0, cops: 0, cars: 0, robs: 0, loot: 0, busted: 0, wasted: 0, best: 0, dist: 0, exported: 0 },
+  stats: { kills: 0, cops: 0, cars: 0, robs: 0, loot: 0, busted: 0, wasted: 0, best: 0, dist: 0, exported: 0, helis: 0, races: 0, stunts: 0, fares: 0, patients: 0, gangs: 0, earned: 0 },
   set: { quality: 'auto', zoom: 1, music: 0.45, sfx: 0.8, touch: 'stick', rain: true, seenHelp: false, fps: false, aim: 'auto' },
 });
 export const S = fresh();
@@ -24,7 +31,13 @@ export function load() {
     const d = JSON.parse(raw); if (!d || d.v !== 1) return false;
     const f = fresh();
     Object.assign(S, f, d); S.set = { ...f.set, ...(d.set || {}) };
-    if (!d.story) { S.story = 8; if (d.mission >= 7) S.mission = 8; } // сохранение до этапа 8: пройденный сюжет из семи дел остаётся пройденным S.stats = { ...f.stats, ...(d.stats || {}) }; S.ammo = { ...f.ammo, ...(d.ammo || {}) }; S.guns = { fist: 1, ...(d.guns || {}) };
+    // прежние сохранения: новые поля — со значениями по умолчанию (до этапа 10 строка ниже стояла в комментарии и не работала)
+    S.stats = { ...f.stats, ...(d.stats || {}) }; S.ammo = { ...f.ammo, ...(d.ammo || {}) }; S.guns = { fist: 1, ...(d.guns || {}) };
+    S.jobs = { ...f.jobs, ...(d.jobs || {}) }; S.garage = { ...f.garage, ...(d.garage || {}), up: { ...f.garage.up, ...((d.garage && d.garage.up) || {}) } };
+    for (const k of ['robbed', 'jumps', 'flam', 'seen', 'races', 'list', 'biz', 'ach']) S[k] = { ...(d[k] || {}) };
+    if (!d.story) { S.story = 8; if (d.mission >= 7) S.mission = 8; } // сохранение до этапа 8: пройденный сюжет из семи дел остаётся пройденным
+    if (S.story === 8) { S.mission = OLD8[Math.max(0, Math.min(8, S.mission | 0))]; S.story = MISSIONS.length; } // до этапа 10: пройденные дела остаются пройденными в новом сюжете
+    S.mission = Math.max(0, Math.min(MISSIONS.length, S.mission | 0));
     return true;
   } catch (e) { ok = false; return false; }
 }

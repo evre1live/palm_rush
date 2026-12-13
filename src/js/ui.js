@@ -23,7 +23,7 @@ export class UI {
           <div class="barrow"><svg class="ic" viewBox="0 0 24 24"><path d="M12 21C1 13 4 4 12 9c8-5 11 4 0 12z"/></svg><div class="segs" id="h-hp"><i></i></div></div>
           <div class="barrow ar" id="h-arrow"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg><div class="segs" id="h-ar"><i></i></div></div>
           <div class="wp" id="h-wp"><canvas id="h-wpi" width="64" height="64"></canvas><b id="h-wpn">Кулаки</b><span id="h-ammo"></span></div></div>
-        <div class="h-obj" id="h-obj"></div><div class="h-timer" id="h-timer"></div>
+        <div class="h-obj" id="h-obj"><span id="h-objt"></span><span class="h-goal" id="h-goal"></span></div><div class="h-timer" id="h-timer"></div><div class="h-count" id="h-count"></div>
         <div class="toasts" id="toasts"></div>
         <div class="h-zone" id="h-zone"></div>
         <div class="h-radar"><canvas id="minimap"></canvas><div class="h-clock" id="h-clock">19:00</div></div>
@@ -44,6 +44,7 @@ export class UI {
       $(`<div id="s-garage" class="scr"><div class="gpanel" id="garage-body"></div></div>`),
       $(`<div id="s-story" class="scr"><div class="story"><div class="st-sub" id="st-sub"></div><div class="st-who" id="st-who"></div><div class="st-text" id="st-text"></div><div class="st-btns"><button class="btn" data-a="storyno">Позже</button><button class="btn pri" data-a="storyok">За дело</button></div></div></div>`),
       $(`<div id="s-pass" class="scr"><div class="pass"><div class="ps-top" id="ps-top">Дело сделано</div><div class="ps-title" id="ps-title"></div><div class="ps-sum" id="ps-sum"></div><div class="ps-text" id="ps-text"></div><button class="btn pri" data-a="passok">Дальше</button></div></div>`),
+      $(`<div id="s-comic" class="scr" data-a="comicnext"><div class="cm"><div class="cm-title" id="cm-title"></div><div class="cm-frame" id="cm-frame"><img id="cm-img" alt="" draggable="false"><div class="cm-cap" id="cm-cap"></div></div><div class="cm-hint" id="cm-hint">Коснитесь — дальше</div></div></div>`),
       $(`<div id="s-dead" class="scr"><div class="dead" id="dead-box"><b id="dead-title">ПОТРАЧЕНО</b><span id="dead-sub"></span></div></div>`),
       $(`<div id="fade"></div>`),
     );
@@ -57,7 +58,7 @@ export class UI {
   show(name) {
     this.state = name; if (this.H.onShow) this.H.onShow(name);
     for (const s of this.root.querySelectorAll('.scr')) s.classList.toggle('on', s.id === 's-' + name);
-    this.el('hud').classList.toggle('off', !(name === 'play' || name === 'pause' || name === 'story' || name === 'pass' || name === 'dead' || name === 'shop'));
+    this.el('hud').classList.toggle('off', !(name === 'play' || name === 'pause' || name === 'story' || name === 'pass' || name === 'dead' || name === 'shop' || name === 'comic'));
     this.el('hud').classList.toggle('quiet', name !== 'play');
   }
   loading(k, text) { this.el('ld-bar').style.width = Math.round(k * 100) + '%'; if (text) this.el('ld-text').textContent = text; }
@@ -77,7 +78,9 @@ export class UI {
   place(text) { const e = this.el('h-place'); if (this._pl !== text) { this._pl = text; e.textContent = text || ''; } }
   prompt(text) { const e = this.el('hint'); if (this._pr !== text) { this._pr = text; e.textContent = text || ''; e.classList.toggle('on', !!text); } }
   progress(label, k) { const e = this.el('h-prog'); e.classList.toggle('on', label != null); if (label != null) { this.el('h-progt').textContent = label; this.el('h-progb').style.width = Math.round(Math.max(0, Math.min(1, k)) * 100) + '%'; } }
-  objective(text, flash) { const e = this.el('h-obj'); e.textContent = text || ''; e.classList.toggle('on', !!text); if (flash && text) { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } }
+  objective(text, flash) { const e = this.el('h-obj'); this.el('h-objt').textContent = text || ''; e.classList.toggle('on', !!text); if (flash && text) { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } }
+  // строка хода дела второй строкой задания (этап 10): место в гонке, сколько врагов осталось, расстояние до фургона; null — убрать
+  goal(text) { const e = this.el('h-goal'); if (this._goal !== text) { this._goal = text; e.textContent = text || ''; e.classList.toggle('on', !!text); } }
   timer(sec) { const e = this.el('h-timer'); e.classList.toggle('on', sec != null); if (sec != null) { const s = Math.ceil(sec); e.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); e.classList.toggle('low', sec < 20); } }
   toast(text, sec = 2.6, kind = '') {
     if (this.toasts.some(t => t.text === text)) return;
@@ -94,8 +97,28 @@ export class UI {
   hurtFlash() { const h = this.el('hud'); h.classList.remove('hurt'); void h.offsetWidth; h.classList.add('hurt'); }
   fade(on) { this.el('fade').classList.toggle('on', !!on); }
   // ---- экраны ----
-  story(who, text, sub, ok, no) { this.el('st-who').textContent = who; this.el('st-text').textContent = '«' + text + '»'; this.el('st-sub').textContent = sub || ''; this._ok = ok; this._no = no; this.show('story'); }
-  passed(title, sum, text, final) { this.el('ps-top').textContent = final ? 'Сюжет пройден' : 'Дело сделано'; this.el('ps-title').textContent = '«' + title + '»'; this.el('ps-sum').textContent = '+' + fmt$(sum); this.el('ps-text').textContent = text ? '— ' + text : ''; this.show('pass'); }
+  story(who, text, sub, ok, no, col) { const w = this.el('st-who'); w.textContent = who; w.style.color = col || ''; this.el('st-text').textContent = '«' + text + '»'; this.el('st-sub').textContent = sub || ''; this._ok = ok; this._no = no; this.show('story'); }
+  passed(title, sum, text, final, who) { this.el('ps-top').textContent = final ? 'Сюжет пройден' : 'Дело сделано'; this.el('ps-title').textContent = '«' + title + '»'; this.el('ps-sum').textContent = '+' + fmt$(sum); this.el('ps-text').textContent = text ? (who ? who + ': «' + text + '»' : '— ' + text) : ''; this.show('pass'); }
+  // сценка-комикс (этап 10): кадры по одному; касание или «Ввод» — следующий, после последнего — done. Картинка не пришла — подпись на цветном фоне
+  comic(sc, done) {
+    if (!sc || !sc.panels || !sc.panels.length) { if (done) done(); return; }
+    this._cm = { sc, i: -1, done, ret: this.state === 'comic' ? (this._cm && this._cm.ret) || 'play' : this.state }; this.el('cm-title').textContent = sc.title || '';
+    this.show('comic'); this.comicNext();
+  }
+  comicNext() {
+    const C = this._cm; if (!C) return;
+    C.i++; const p = C.sc.panels[C.i];
+    if (!p) { this._cm = null; const f = C.done; this.show(C.ret === 'story' || C.ret === 'pass' || C.ret === 'comic' ? 'play' : (C.ret || 'play')); if (f) f(); return; }
+    const img = this.el('cm-img'), fr = this.el('cm-frame'); fr.classList.remove('noimg', 'in'); void fr.offsetWidth; fr.classList.add('in');
+    img.onerror = () => fr.classList.add('noimg'); img.src = 'comics/' + p.img + '.webp';
+    const more = C.i < C.sc.panels.length - 1; this.el('cm-cap').textContent = p.cap || '';
+    this.el('cm-hint').textContent = this.touch ? (more ? 'Коснитесь — дальше' : 'Коснитесь — продолжить') : (more ? 'Щелчок или Enter — дальше · Esc — пропустить' : 'Щелчок или Enter — продолжить');
+    for (const q of C.sc.panels.slice(C.i + 1, C.i + 2)) { const im = new Image(); im.src = 'comics/' + q.img + '.webp'; } // следующий кадр — заранее
+  }
+  // пропустить сценку целиком (Esc)
+  comicSkip() { const C = this._cm; if (!C) return; C.i = C.sc.panels.length - 1; this.comicNext(); }
+  // крупная надпись посреди экрана: отсчёт перед гонкой (этап 10); null — убрать
+  count(text) { const e = this.el('h-count'); clearTimeout(this._cnt); if (!text) { e.classList.remove('on'); return; } e.textContent = text; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); this._cnt = setTimeout(() => e.classList.remove('on'), 900); }
   dead(kind, sub) { const b = this.el('dead-box'); b.className = 'dead ' + kind; this.el('dead-title').textContent = kind === 'busted' ? 'ЗАДЕРЖАН' : 'ПОТРАЧЕНО'; this.el('dead-sub').textContent = sub || ''; this.show('dead'); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
   pause(S, legend, stars) {
     const st = S.stats, m = Math.min(S.mission, MISSIONS.length);

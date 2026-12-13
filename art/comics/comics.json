@@ -1,0 +1,118 @@
+{
+ "note": "Комиксы сюжета (этап 10) нарисованы в GPT Image через ElevenLabs. Владелец выбрал стиль В — «кадр 3D-мультфильма» (13.12.2026). Подписи — отдельным слоем HTML (story.js), в картинках текста нет, кроме неоновых вывесок SOLANA, PALM RUSH, FORTUNA, FLAMINGO.",
+ "model": "gpt-image-2.6-sunburst",
+ "quality": "high",
+ "flow": "iEIRyOPQ2vO2UdgHIBrd",
+ "refs": {
+  "rico": "art/ref/rico-02.png (вырезка из концепта 02)",
+  "coupe": "art/ref/c07-small.jpg (концепт 07)"
+ },
+ "trials": {
+  "A": {
+   "node": "GnkPt3r9wGn3vMHIAvdt",
+   "gen": "Avmd9KNfQYeEmhigPLkh",
+   "style": "рисованный комикс 80-х"
+  },
+  "B": {
+   "node": "e0VuGF0O82tZQPM1Tgzl",
+   "gen": "1zY07R2129SYP5HCTotf",
+   "style": "живописная иллюстрация"
+  },
+  "C": {
+   "node": "GDlwEN0ci0JPcQRtAPbJ",
+   "gen": "TyRPMQt5V1CF4d6bGEDz",
+   "style": "кадр 3D-мультфильма — выбран"
+  }
+ },
+ "trial": {
+  "panel": "coupe",
+  "file": "coupe",
+  "size": [
+   1024,
+   768
+  ],
+  "note": "проба стиля В — она же готовый кадр после дела «Розовая молния»"
+ },
+ "heroes": {
+  "file": "heroes",
+  "node": "zBeu1FyGHRPpLDlC9KU2",
+  "gen": "mbtjOvI6Oj0RfIPyswGH",
+  "size": [
+   2048,
+   1536
+  ],
+  "note": "лист героев: Рико, Мигель, Роза, Лола, Бёрк, Виктор — образец для всех листов"
+ },
+ "sheets": {
+  "S1": {
+   "node": "jFYydtS5Op28zSVayJpB",
+   "gen": "MGfgfTO3hVIBLGdBne3R",
+   "refs": [
+    "heroes",
+    "trial"
+   ],
+   "panels": [
+    "act1-1",
+    "act1-2",
+    "act1-3",
+    "act1-4"
+   ]
+  },
+  "S2": {
+   "node": "xGk9xsuua7ejuMFxqVow",
+   "gen": "6kdTwJ92nXS4xZh73nVe",
+   "refs": [
+    "heroes",
+    "trial"
+   ],
+   "panels": [
+    "debt-1",
+    "debt-2",
+    "act2-1",
+    "act2-2"
+   ]
+  },
+  "S3": {
+   "node": "C1ECuTC2QWq2Z68hGrL6",
+   "gen": "tOSeetw0GHXmXYALeCK2",
+   "refs": [
+    "heroes",
+    "trial"
+   ],
+   "panels": [
+    "act3-1",
+    "act3-2",
+    "act3-3",
+    "act3-4"
+   ]
+  },
+  "S4": {
+   "node": "xpUVPvDROR709wjLhOrI",
+   "gen": "tn4WIBlO1NPt8apv6H7x",
+   "refs": [
+    "heroes",
+    "trial"
+   ],
+   "panels": [
+    "fin-1",
+    "fin-2",
+    "fin-3",
+    "fin-4"
+   ]
+  }
+ },
+ "prompts": {
+  "S1": "A comic-book page with exactly four panels in a 2x2 grid, for the story cutscenes of an original crime video game set in Neon Bay, a fictional Miami-like beach city in 1986 (palm trees, pastel art-deco hotels in pink, mint and coral, neon at night, the bay with bridges, the ocean).\n\nLayout: all four panels are the same size, each a horizontal 4:3 rectangle with a thin dark border. They are separated by one straight vertical white gutter in the exact centre of the page and one straight horizontal white gutter in the exact centre, with a narrow white margin around the page. Nothing crosses the gutters; no inset panels, no page title, no page number.\n\nArt style: exactly the style of the finished reference panel (Rico leaning on the hot-pink coupe in front of the hotel): a frame from a stylized 3D animated feature film, chunky slightly exaggerated cartoon proportions, smooth soft-shaded surfaces, soft global illumination, saturated colours (hot pink, teal, orange, violet). Every panel is a fully rendered scene with a detailed background (never the plain grey background of the character sheet).\n\nCharacters: the named characters (RICO, MIGUEL, ROSA, LOLA, BURKE, VICTOR) must look exactly like on the character model sheet: same faces, hair, glasses, clothes and colours. Gang thugs (\"sharks\") wear shiny purple tracksuits with white stripes. The hot-pink wedge coupe must look exactly like the car in the finished reference panel (no badges).\n\nText rules: no speech bubbles, no caption boxes, no sound-effect words, no name labels, no signature; text will be added later. The only lettering allowed is the neon signs named in a panel description, spelled verbatim; all other signs are blank shapes. In every panel keep the upper third calm and simple (sky, wall or darkness), with the characters' heads below it. No blood, no gore.\n\nReference images: one is the character model sheet (six labelled characters on a grey background); the other is the finished reference panel: match its rendering style, colours and city look.\n\nPanel 1 (top left): Sunset. A generic silver intercity coach bus with no logos and no text stands at a palm-lined avenue; pastel art-deco hotels glow pink and teal behind it. RICO steps down from the bus door with his tan messenger bag, looking up at the city with a small smile.\n\nPanel 2 (top right): Dusk at the entrance of the pink-and-mint art-deco hotel with a glowing pink neon sign reading SOLANA on the roof. RICO stands in a red public phone booth on the sidewalk, holding the receiver to his ear and grinning.\n\nPanel 3 (bottom left): Golden hour in front of a workshop garage with an open roll-up door and a pink neon sign reading PALM RUSH above it, palm trees around. MIGUEL in his overalls hugs RICO warmly and pats his back.\n\nPanel 4 (bottom right): Inside the garage workshop (tools on the wall, a car on a lift behind them). MIGUEL looks worried and shows RICO a cream envelope and a purple casino chip in his open palm; RICO frowns, determined.",
+  "S2": "A comic-book page with exactly four panels in a 2x2 grid, for the story cutscenes of an original crime video game set in Neon Bay, a fictional Miami-like beach city in 1986 (palm trees, pastel art-deco hotels in pink, mint and coral, neon at night, the bay with bridges, the ocean).\n\nLayout: all four panels are the same size, each a horizontal 4:3 rectangle with a thin dark border. They are separated by one straight vertical white gutter in the exact centre of the page and one straight horizontal white gutter in the exact centre, with a narrow white margin around the page. Nothing crosses the gutters; no inset panels, no page title, no page number.\n\nArt style: exactly the style of the finished reference panel (Rico leaning on the hot-pink coupe in front of the hotel): a frame from a stylized 3D animated feature film, chunky slightly exaggerated cartoon proportions, smooth soft-shaded surfaces, soft global illumination, saturated colours (hot pink, teal, orange, violet). Every panel is a fully rendered scene with a detailed background (never the plain grey background of the character sheet).\n\nCharacters: the named characters (RICO, MIGUEL, ROSA, LOLA, BURKE, VICTOR) must look exactly like on the character model sheet: same faces, hair, glasses, clothes and colours. Gang thugs (\"sharks\") wear shiny purple tracksuits with white stripes. The hot-pink wedge coupe must look exactly like the car in the finished reference panel (no badges).\n\nText rules: no speech bubbles, no caption boxes, no sound-effect words, no name labels, no signature; text will be added later. The only lettering allowed is the neon signs named in a panel description, spelled verbatim; all other signs are blank shapes. In every panel keep the upper third calm and simple (sky, wall or darkness), with the characters' heads below it. No blood, no gore.\n\nReference images: one is the character model sheet (six labelled characters on a grey background); the other is the finished reference panel: match its rendering style, colours and city look.\n\nPanel 1 (top left): Night, a lavish casino office with purple velvet walls, gold trim and a window onto the neon city. VICTOR sits behind a big desk counting banknotes from RICO's tan messenger bag with a cold smile; two big sharks in shiny purple tracksuits stand behind him with folded arms.\n\nPanel 2 (top right): Night, outside a casino entrance with a gold neon sign reading FORTUNA. RICO stands in a fighting stance, fists up, surrounded by four sharks in shiny purple tracksuits holding baseball bats; dramatic low angle.\n\nPanel 3 (bottom left): Night, the entrance of a nightclub under a big pink neon flamingo and a neon sign reading FLAMINGO, a velvet rope and a dancing crowd. LOLA leans in the doorway holding a pink cocktail and beckons RICO with one finger; the hot-pink coupe is parked at the curb.\n\nPanel 4 (bottom right): Night, a dark alley behind a police station with a parked white-and-blue 1980s police car with a roof light bar and no lettering. BURKE leans against the police car with a toothpick in his mouth, handing RICO a black-and-white photograph; RICO eyes him suspiciously.",
+  "S3": "A comic-book page with exactly four panels in a 2x2 grid, for the story cutscenes of an original crime video game set in Neon Bay, a fictional Miami-like beach city in 1986 (palm trees, pastel art-deco hotels in pink, mint and coral, neon at night, the bay with bridges, the ocean).\n\nLayout: all four panels are the same size, each a horizontal 4:3 rectangle with a thin dark border. They are separated by one straight vertical white gutter in the exact centre of the page and one straight horizontal white gutter in the exact centre, with a narrow white margin around the page. Nothing crosses the gutters; no inset panels, no page title, no page number.\n\nArt style: exactly the style of the finished reference panel (Rico leaning on the hot-pink coupe in front of the hotel): a frame from a stylized 3D animated feature film, chunky slightly exaggerated cartoon proportions, smooth soft-shaded surfaces, soft global illumination, saturated colours (hot pink, teal, orange, violet). Every panel is a fully rendered scene with a detailed background (never the plain grey background of the character sheet).\n\nCharacters: the named characters (RICO, MIGUEL, ROSA, LOLA, BURKE, VICTOR) must look exactly like on the character model sheet: same faces, hair, glasses, clothes and colours. Gang thugs (\"sharks\") wear shiny purple tracksuits with white stripes. The hot-pink wedge coupe must look exactly like the car in the finished reference panel (no badges).\n\nText rules: no speech bubbles, no caption boxes, no sound-effect words, no name labels, no signature; text will be added later. The only lettering allowed is the neon signs named in a panel description, spelled verbatim; all other signs are blank shapes. In every panel keep the upper third calm and simple (sky, wall or darkness), with the characters' heads below it. No blood, no gore.\n\nReference images: one is the character model sheet (six labelled characters on a grey background); the other is the finished reference panel: match its rendering style, colours and city look.\n\nPanel 1 (top left): Night, inside the garage workshop after a raid: tools scattered on the floor, the roll-up door bent, papers everywhere. ROSA stands in the middle, shocked, one hand over her mouth, a wall telephone receiver dangling on its cord beside her.\n\nPanel 2 (top right): Night at the docks with cranes and stacked containers. Two sharks in shiny purple tracksuits drag MIGUEL, his hands tied in front of him, toward a dark purple van with its side door open; long dramatic shadows.\n\nPanel 3 (bottom left): Night, VICTOR on a balcony high above the neon city, a cigar in his hand, smiling like a king; purple casino lights glow on his white suit; the skyline and the bay with lit bridges behind him.\n\nPanel 4 (bottom right): Rainy night. Close-up of RICO behind the wheel of the hot-pink coupe, rain streaking the windshield, neon reflections in his sunglasses, both hands gripping the wheel, jaw set.",
+  "S4": "A comic-book page with exactly four panels in a 2x2 grid, for the story cutscenes of an original crime video game set in Neon Bay, a fictional Miami-like beach city in 1986 (palm trees, pastel art-deco hotels in pink, mint and coral, neon at night, the bay with bridges, the ocean).\n\nLayout: all four panels are the same size, each a horizontal 4:3 rectangle with a thin dark border. They are separated by one straight vertical white gutter in the exact centre of the page and one straight horizontal white gutter in the exact centre, with a narrow white margin around the page. Nothing crosses the gutters; no inset panels, no page title, no page number.\n\nArt style: exactly the style of the finished reference panel (Rico leaning on the hot-pink coupe in front of the hotel): a frame from a stylized 3D animated feature film, chunky slightly exaggerated cartoon proportions, smooth soft-shaded surfaces, soft global illumination, saturated colours (hot pink, teal, orange, violet). Every panel is a fully rendered scene with a detailed background (never the plain grey background of the character sheet).\n\nCharacters: the named characters (RICO, MIGUEL, ROSA, LOLA, BURKE, VICTOR) must look exactly like on the character model sheet: same faces, hair, glasses, clothes and colours. Gang thugs (\"sharks\") wear shiny purple tracksuits with white stripes. The hot-pink wedge coupe must look exactly like the car in the finished reference panel (no badges).\n\nText rules: no speech bubbles, no caption boxes, no sound-effect words, no name labels, no signature; text will be added later. The only lettering allowed is the neon signs named in a panel description, spelled verbatim; all other signs are blank shapes. In every panel keep the upper third calm and simple (sky, wall or darkness), with the characters' heads below it. No blood, no gore.\n\nReference images: one is the character model sheet (six labelled characters on a grey background); the other is the finished reference panel: match its rendering style, colours and city look.\n\nPanel 1 (top left): Dawn over the bay. A hot-pink speedboat races across the water leaving a long white wake, heading toward a red-and-white striped lighthouse on a rocky point; RICO is a small figure at the wheel.\n\nPanel 2 (top right): Dawn, on the gallery of the lighthouse high above the sea. RICO points a pistol at VICTOR, who has dropped his own gun and raises his hands, his cigar falling; wind tugs at their clothes.\n\nPanel 3 (bottom left): Morning at the foot of the lighthouse. BURKE snaps handcuffs on a dishevelled VICTOR next to a white-and-blue police car with flashing lights and winks at RICO, who stands nearby with his arms crossed and a half-smile.\n\nPanel 4 (bottom right): Sunset on the roof terrace of the art-deco hotel with the pink neon sign reading SOLANA behind them. RICO, MIGUEL, ROSA and LOLA raise their glasses in a toast and laugh; palm trees, the bay and the hot-pink coupe parked on the street below."
+ },
+ "transfer": "картинки перенесены через временную ветку zvuki-fetch (коммиты c144188 и 653b8f9, действие komiksy-fetch); суммы md5 сошлись; исходные PNG остаются в истории ветки (коммит 653b8f9), из её вершины убраны коммитом 56fe38c, чтобы ветка не тянула 29 МБ",
+ "spent": {
+  "probes": 579,
+  "heroes": 248,
+  "sheets": 1714,
+  "total": 2541,
+  "note": "по счётчику аккаунта: пробы стиля А/Б/В по 193, лист героев 248, листы кадров S1–S2 по 286 и S3–S4 по 571"
+ }
+}

@@ -112,8 +112,8 @@ export class Gangs {
         if (nearAll > GANG.calm || h.down) { gang.calmT += dt; if (gang.calmT > (h.down ? 3 : GANG.calmT)) { gang.hostile = false; for (const a of gang.members) a.hostile = false; } } else gang.calmT = 0;
         for (const a of gang.members) if (a.st !== 'down' && !a.hostile && Math.hypot(a.p.x - h.x, a.p.z - h.z) < GANG.callR * 0.7) a.hostile = true;
       }
-      // убитые возвращаются, когда героя рядом нет
-      for (const a of gang.members) if (a.st === 'down' && a.t > GANG.back && Math.hypot(a.home.x - h.x, a.home.z - h.z) > 70) g.foes.revive(a);
+      // убитые возвращаются, когда героя рядом нет (пока идёт дело против этой банды — hold, этап 10 — не встают)
+      if (!gang.hold) for (const a of gang.members) if (a.st === 'down' && a.t > GANG.back && Math.hypot(a.home.x - h.x, a.home.z - h.z) > 70) g.foes.revive(a);
     }
   }
   // для радара: члены злой банды

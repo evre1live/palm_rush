@@ -10,6 +10,7 @@ import { loadClips, loadFolk, FOLK_IDS } from './folk.js';
 import { attachModel, spinSites } from './sites.js';
 import { PROPS3D, attachProp } from './lands.js';
 import { PLACES } from './plan.js';
+import * as STORY from './story.js';
 import * as MAP from './map.js';
 import { surfaceR } from './map.js';
 import { zonesAt } from './zones.js';
@@ -57,8 +58,9 @@ async function boot() {
     shopclose: () => { sound.play('click'); ui.show('play'); },
     gbuy: (ds) => game.garageBuy(ds.k, ds.id), gclose: () => { sound.play('click'); game.closeGarage(); },
     storyok: () => { const f = ui._ok; ui._ok = null; ui.show('play'); if (f) f(); },
-    storyno: () => { sound.play('click'); const f = ui._no; ui._no = null; ui.show('play'); if (f) f(); },
+    storyno: () => { sound.play('click'); sound.hush(); const f = ui._no; ui._no = null; ui.show('play'); if (f) f(); },
     passok: () => { sound.play('click'); ui.show('play'); },
+    comicnext: () => { sound.play('click'); ui.comicNext(); },
     buy: (d) => game.buy(d.id),
     opt: (k, v) => {
       if (k === 'quality') { S.set.quality = v; G.autoQ = null; applyQuality(); }
@@ -73,9 +75,9 @@ async function boot() {
   const showPause = () => { ui.pause(S, game.legend(), game.police.stars); const cv = ui.el('bigmap'); mini.drawFull(cv, game.hero, game.blips(), game.time); };
   const ui = new UI(root, H);
   input.on = {
-    enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'help') H.helpok(); },
+    enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'comic') H.comicnext(); else if (G.state === 'help') H.helpok(); },
     use: () => { if (G.state === 'play') game.use(); },
-    pause: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'set') H.back(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); },
+    pause: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'set') H.back(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } },
     map: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); },
     horn: () => { if (G.state === 'play') game.horn(); },
     mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); },
@@ -213,7 +215,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY };
   ui.loading(1, 'Готово'); await frame();
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

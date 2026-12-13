@@ -82,6 +82,22 @@ canvas{display:block}
 .ps-title{font-weight:900;font-style:italic;font-size:clamp(24px,4.6vmin,42px);color:var(--cream);text-shadow:.05em .06em 0 var(--pink);margin:.1em 0}
 .ps-sum{font-weight:900;font-size:clamp(22px,4vmin,36px);color:var(--mint);margin-bottom:.3em}
 .pass .btn{width:auto;min-width:9em;margin:14px auto 0}
+/* комиксы (этап 10) */
+#s-comic{pointer-events:auto;background:rgba(14,5,22,.9);cursor:pointer}
+.cm{display:flex;flex-direction:column;align-items:center;gap:1.4vmin;width:min(96vw,calc(82vh*4/3))}
+.cm-title{font-family:'Oswald',sans-serif;font-weight:700;letter-spacing:.2em;text-transform:uppercase;font-size:clamp(12px,2vmin,18px);color:var(--teal);text-shadow:0 0 .6em rgba(98,240,224,.5)}
+.cm-frame{position:relative;width:100%;aspect-ratio:4/3;border-radius:14px;overflow:hidden;border:3px solid #fff6ea;box-shadow:0 18px 60px rgba(0,0,0,.6);background:radial-gradient(120% 90% at 50% 100%,#ff5fa2 0,#7a2a8a 38%,#2a1046 70%)}
+.cm-frame.in{animation:cmin .45s cubic-bezier(.2,.9,.3,1)}
+.cm-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cm-frame.noimg img{display:none}
+.cm-cap{position:absolute;left:3%;right:3%;bottom:3.5%;padding:.55em .8em;border-radius:10px;background:rgba(255,246,234,.94);color:#2a1234;font-weight:800;font-style:italic;font-size:clamp(13px,2.5vmin,22px);line-height:1.3;box-shadow:.18em .2em 0 rgba(255,79,154,.85)}
+.cm-cap:empty{display:none}
+.cm-frame.noimg .cm-cap{top:50%;bottom:auto;transform:translateY(-50%)}
+.cm-hint{font-weight:600;font-size:clamp(11px,1.8vmin,15px);opacity:.7}
+@keyframes cmin{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+.h-count{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);font-weight:900;font-style:italic;font-size:5.4em;color:var(--gold);text-shadow:.05em .06em 0 var(--pink),0 0 .5em rgba(255,216,74,.6);opacity:0;pointer-events:none}
+.h-count.on{animation:cntin .9s ease-out}
+@keyframes cntin{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.9)}}
 /* погиб / задержан */
 #s-dead{background:rgba(20,4,16,0);transition:background 1.2s}
 #s-dead.on{background:rgba(20,4,16,.45)}
@@ -125,6 +141,9 @@ canvas{display:block}
 .h-obj{position:absolute;left:50%;top:.9em;transform:translateX(-50%);max-width:min(44em,56vw);padding:.42em 1em;border-radius:1em;background:rgba(20,8,28,.72);border:2px solid rgba(255,225,74,.55);color:#fff3c4;font-weight:700;font-size:.98em;text-align:center;opacity:0;transition:opacity .3s}
 .h-obj.on{opacity:1}.h-obj.flash{animation:objf .9s ease-out}
 @keyframes objf{0%{transform:translateX(-50%) scale(1.14);background:rgba(255,225,74,.5)}100%{transform:translateX(-50%) scale(1)}}
+.h-goal{display:none;margin:.3em auto 0;padding:.1em .75em;border-radius:.8em;background:rgba(255,79,154,.2);border:1px solid rgba(255,79,154,.65);color:#fff;font-weight:800;font-size:.86em;letter-spacing:.02em;white-space:nowrap;width:max-content;max-width:100%}
+.h-goal.on{display:block}
+.h-obj:has(.h-goal.on)+.h-timer{top:4.9em}
 .h-timer{position:absolute;left:50%;top:3.5em;transform:translateX(-50%);font-weight:900;font-style:italic;font-size:1.9em;color:var(--cream);text-shadow:.05em .06em 0 var(--pink);display:none}
 .h-timer.on{display:block}.h-timer.low{color:#ff6a6a;animation:low .4s infinite alternate}
 .toasts{position:absolute;left:50%;top:6.4em;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.4em;width:min(40em,92vw)}
@@ -194,6 +213,7 @@ canvas{display:block}
 /* на телефоне стоя справа от цели — кнопка паузы: цель кончается левее её и при нужде идёт в две строки */
 .port.touch .h-obj{right:4.6em;max-width:calc(100vw - 17.4em)}
 .port .h-obj.flash{animation:none}
+.port .h-goal{margin-right:0}.port .h-obj:has(.h-goal.on)+.h-timer{top:7.9em}
 .port .h-timer{top:7.9em}.port .toasts{top:17.6em}
 .port .h-radar{top:4.4em;bottom:auto}
 .port.touch .h-prompt{bottom:54vmin;max-width:92vw}
