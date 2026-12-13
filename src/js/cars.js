@@ -29,7 +29,7 @@ export class Car extends PlayerCar {
     this.hp -= d; this.damage = Math.max(this.damage || 0, Math.min(1, 1 - this.hp / this.maxHp));
     if (this.hp <= 0 && this.burn <= 0) { this.hp = 0; this.burn = 3.4; this.events.push({ t: 'burn' }); }
   }
-  fix() { this.hp = this.maxHp; this.burn = 0; this.repair(); this.damage = 0; this.recalc(); if (this.sigU) this.sigU.uSig.value.w = 0; if (this.fixLamps) this.fixLamps(); } // и стёкла, фары и бамперы целые
+  fix() { this.hp = this.maxHp; this.burn = 0; this.repair(); this.damage = 0; this.flat = 0; this.flats = null; this.recalc(); if (this.sigU) this.sigU.uSig.value.w = 0; if (this.fixLamps) this.fixLamps(); } // и стёкла, фары и бамперы целые
   get onFire() { return this.burn > 0 && !this.dead; }
 }
 

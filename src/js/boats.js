@@ -17,9 +17,9 @@ const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI)
 export const BOAT = {
   speed: { model: 'bt-speed', name: 'Катер', len: 7.2, wid: 2.4, vmax: 26, acc: 7.5, rev: 3.2, brake: 9, turn: 1.15, drag: 0.003, lin: 0.06, lat: 2.2, draft: 0.42, hp: 130, seats: [{ x: 0.5, cy: 0.36, z: -0.85, k: 1 }, { x: -0.5, cy: 0.36, z: -0.85, k: 1 }] },
   jetski: { model: 'bt-jetski', name: 'Гидроцикл', len: 3.1, wid: 1.3, vmax: 24, acc: 10, rev: 2.6, brake: 10, turn: 1.85, drag: 0.004, lin: 0.07, lat: 3.4, draft: 0.28, hp: 70, seats: [{ x: 0, cy: 0.56, z: -0.3, k: 1 }] },
-  police: { model: 'bt-speed', name: 'Полицейский катер', len: 7.2, wid: 2.4, vmax: 24, acc: 7.2, rev: 3, brake: 9, turn: 1.05, drag: 0.003, lin: 0.06, lat: 2.4, draft: 0.42, hp: 110, seats: [{ x: 0.5, cy: 0.36, z: -0.85, k: 1 }, { x: -0.5, cy: 0.36, z: -0.85, k: 1 }] }, // тот же корпус, перекрашенный в цвета береговой охраны
+  police: { model: 'bt-police', name: 'Полицейский катер', len: 7.4, wid: 2.2, vmax: 24, acc: 7.2, rev: 3, brake: 9, turn: 1.05, drag: 0.003, lin: 0.06, lat: 2.4, draft: 0.42, hp: 110, seats: [{ x: 0.5, cy: 0.36, z: -0.85, k: 1 }, { x: -0.5, cy: 0.36, z: -0.85, k: 1 }] }, // своя модель (этап 9); пока не пришла — корпус розового катера, перекрашенный в синий
 };
-export const BOAT_MODELS = ['bt-speed', 'bt-jetski'];
+export const BOAT_MODELS = ['bt-speed', 'bt-jetski', 'bt-police'];
 // полиция на воде: сколько катеров при n звёздах; с какого расстояния и как часто стреляют
 export const WATER_COPS = { want: [0, 0, 1, 2, 2, 3], vmax: [24, 24, 24, 25, 27, 28], spawnR: [70, 95], fireR: 34, fireT: [1.2, 2.0], seeR: 58, ramDmg: 0.9 };
 // след и брызги
@@ -86,23 +86,28 @@ export class Boat {
     for (const [x, y, z, c] of [[-W * 0.62, top, L * 0.42, 0xff3040], [W * 0.62, top, L * 0.42, 0x30ff70], [0, top + 0.35, -L * 0.82, 0xfff4e0]]) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); m.position.set(x, y, z); m.material.clippingPlanes = this.clip; m.material.clipIntersection = true; g.add(m); }
     g.visible = false; this.group.add(g);
   }
+  // мигалка: на дуге над ветровым стеклом; у своей модели полицейского катера — на крыше рубки, где её огни (этап 9)
+  placeBar() {
+    const [r, bl, frame] = this.barParts, own = !!this.model && this.model.userData.id === 'bt-police', y = own ? 2.02 : 1.2, z = own ? -0.7 : 0.05;
+    r.position.set(-0.24, y, z); bl.position.set(0.24, y, z); frame.position.set(0, y - 0.09, z); frame.visible = !own;
+  }
   // мигалки полиции (на любой модели)
   lights() {
     const g = new THREE.Group(), red = new THREE.MeshBasicMaterial({ color: 0xff2a3a, toneMapped: false }), blue = new THREE.MeshBasicMaterial({ color: 0x2a6aff, toneMapped: false });
     const r = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.2), red), bl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.2), blue), frame = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.08), new THREE.MeshLambertMaterial({ color: 0x2a2e38 }));
-    r.position.set(-0.24, 1.2, 0.05); bl.position.set(0.24, 1.2, 0.05); frame.position.set(0, 1.11, 0.05); // мигалка на дуге над ветровым стеклом
+    this.barParts = [r, bl, frame]; this.placeBar();
     for (const m of [r, bl, frame]) { m.material.clippingPlanes = this.clip; m.material.clipIntersection = true; }
     g.add(r, bl, frame); this.group.add(g); this.bar = { red, blue };
   }
   // модель: нос к +Z; у моделей Tripo (props.py) низ — на высоте CURB − 2 см, у лодок «Рыбака» — на нуле. Низ корпуса уходит под воду на осадку
   setModel(m) {
     if (!m || this.model) return false;
-    const mat = this.cop ? policeMat(m.tex) : propMat(m.tex); mat.clippingPlanes = this.clip; mat.clipIntersection = true; // свой материал: отсечка под мостом у каждой лодки своя
-    const mesh = new THREE.Mesh(m.geo, mat); mesh.castShadow = true; mesh.receiveShadow = true;
+    const mat = this.cop && m.id !== 'bt-police' ? policeMat(m.tex) : propMat(m.tex); mat.clippingPlanes = this.clip; mat.clipIntersection = true; // свой материал: отсечка под мостом у каждой лодки своя
+    const mesh = new THREE.Mesh(m.geo, mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.id = m.id;
     if (m.geoLo) mesh.userData.lod = { hi: m.geo, lo: m.geoLo, E: m.lodE };
     mesh.position.y = -this.S.draft - (m.meta && m.meta.group === 'boat' ? 0 : 0.12);
     if (this.body) { this.group.remove(this.body); this.body = null; }
-    this.group.add(mesh); this.model = mesh; return true;
+    this.group.add(mesh); this.model = mesh; if (this.barParts) this.placeBar(); return true;
   }
   seat(i) { return this.seats[i] || null; }
   seatObj() { return this.group; }

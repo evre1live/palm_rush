@@ -1,5 +1,5 @@
 {
- "about": "Звуки PALM RUSH. Записи ElevenLabs: этап 5 — холст «PALM RUSH — звуки (этап 5)» (vZTBTCetHi6CNRGWzCcr); звуки, петли и музыка из «Такси» (from_game: taxi) — его холсты (поле flow). Исходники — art/audio/raw/<имя>-<дубль>.mp3. lufs — громкость в игре; use — какие дубли брать; from — из каких записей собран звук; fx — обработка (megaphone — рупор, street — эхо улицы); maxDur — сколько секунд записи брать; keep — петля или тема уже собрана (из «Такси») и берётся как есть из assets/audio.",
+ "about": "Звуки PALM RUSH. Записи ElevenLabs: этап 5 — холст «PALM RUSH — звуки (этап 5)» (vZTBTCetHi6CNRGWzCcr); этапы 8–9 — холст «PALM RUSH — звуки (этапы 8–9)» (d7nE4JZ6Dr92xQJuDWGB); звуки, петли и музыка из «Такси» (from_game: taxi) — его холсты (поле flow). Исходники — art/audio/raw/<имя>-<дубль>.mp3. lufs — громкость в игре; use — какие дубли брать; from — из каких записей собран звук; fx — обработка (megaphone — рупор, street — эхо улицы, radio — полицейская рация); maxDur — сколько секунд записи брать; keep — петля или тема уже собрана (из «Такси») и берётся как есть из assets/audio.",
  "flow": "vZTBTCetHi6CNRGWzCcr",
  "sfx": [
   {
@@ -760,6 +760,217 @@
     "s5UIymAZBWXGdzUXzZpN",
     "09ZyfuIagDmvd2odWY7M"
    ]
+  },
+  {
+   "name": "dive",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "bOdRj671VS81kvly4RT4",
+   "lufs": -17,
+   "gens": [
+    "i1ZxByKOor2hLwAwLEPC",
+    "6ZZNONyMsMvByw2BhTGJ"
+   ],
+   "note": "человек прыгает в воду (этап 9: прыжок с причала и падение за борт)"
+  },
+  {
+   "name": "stroke",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "1AEqOroJFiw1lC4FAcrr",
+   "lufs": -23,
+   "fade": 0.06,
+   "gens": [
+    "RfiRIQRjPFHO5xa0ys7E",
+    "gVKw7qj6H1Pw8OI2z1Yt"
+   ],
+   "note": "гребок пловца"
+  },
+  {
+   "name": "tire_pop",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "IBxIidhJtd4TyaaShTnL",
+   "lufs": -14,
+   "gens": [
+    "uHlPCBlEHkAlixGlzikK",
+    "OD4pRM2do5xZdyYscOEt"
+   ],
+   "note": "шина лопнула на шипах"
+  },
+  {
+   "name": "shutter",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "9jkpa7gzJqSumxZjAVym",
+   "lufs": -21,
+   "maxDur": 0.6,
+   "gens": [
+    "TLDz9R4sRcVCgl2UCHfv",
+    "gAMFpHOLxXi5pzbMNshu"
+   ],
+   "note": "затвор плёночного фотоаппарата: прохожий снимает героя"
+  },
+  {
+   "name": "radio_block",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "t6zk8l54J8MDW5TgT117",
+   "lufs": -19,
+   "fx": "radio",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "рация: «Всем постам! Подозреваемый движется к мосту. Ставим заслон!» (голос Maria, eleven_v3)",
+   "gens": [
+    "6KW5OlARfdm9PdVikUHQ",
+    "sC7lVKxtMymaYjmFVveQ"
+   ]
+  },
+  {
+   "name": "radio_heli",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "9Qri4cHLuemUyVmAM0ee",
+   "lufs": -19,
+   "fx": "radio",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "рация: «Вертолёт в воздухе. Цель видим, ведём!»",
+   "gens": [
+    "et3apFQNYkNaA2H0D20K",
+    "QE2qY6oJKrZY5hZVY97M"
+   ]
+  },
+  {
+   "name": "radio_swat",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "BL0xgwnFdYPsvdWiC2yx",
+   "lufs": -19,
+   "fx": "radio",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "рация: «Внимание! На место выезжает спецназ!»",
+   "gens": [
+    "fIrp8Mf5OVx5LqHIfo9I",
+    "DeP2eae99LBTnDu1E52d"
+   ]
+  },
+  {
+   "name": "radio_lost",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "JcjyIsad90XEkv8Zxwry",
+   "lufs": -19,
+   "fx": "radio",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "рация: «Потеряли его из виду. Прочёсываем район.»",
+   "gens": [
+    "92LJtZpIbL6yGYJoeiRZ",
+    "s4v2qr7A2KpUlexiYfga"
+   ]
+  },
+  {
+   "name": "heli_mega",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "oHGDmphqe8aBcldvC9K7",
+   "lufs": -15,
+   "fx": "megaphone",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "громкоговоритель вертолёта: «Говорит полиция! Вы под наблюдением с воздуха! Немедленно остановитесь!» (Ivan-Pirat)",
+   "gens": [
+    "dckBSF9FMUEx9DUroC1p",
+    "tGoxXblRH9pkVzMwDRh9"
+   ]
+  },
+  {
+   "name": "swat_shout",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "j7xUkrAOf5cDGGxm7TO3",
+   "lufs": -16,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "спецназ: «Спецназ! Лежать! Руки за голову!» (Fuad)",
+   "gens": [
+    "XLnmprQEo24EsUDVuiS6",
+    "3BuPK9Ptt1Pt1kIlRo9j"
+   ]
+  },
+  {
+   "name": "gang1_a",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "Sd5WY2yaw56ZpEFQOCQC",
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Кобры»: «Эй! Это район Кобр!» (Egor)",
+   "gens": [
+    "j5LKRhMyYo0NgUrXpCnB",
+    "gHys2V5774V1yMMnRWiK"
+   ]
+  },
+  {
+   "name": "gang1_b",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "d7wCT9qbGl2lyWSTwThF",
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Кобры»: «Вали отсюда, пока цел!» (Egor)",
+   "gens": [
+    "UoLyJUuxWZFEHIxKOqD6",
+    "ezUhqsyfm10H1Hf1ZpgC"
+   ]
+  },
+  {
+   "name": "gang2_a",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "Y81FRRDyErWr4L4mXF3Z",
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Акулы»: «Ты попутал, приятель!» (Andrey Permikin)",
+   "gens": [
+    "rq57Qdiz9DSvGcv5cwOh",
+    "4QywjXlIKSEvQbMXaFVB"
+   ]
+  },
+  {
+   "name": "gang2_b",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "UqibyTk1Q6x72KcDAKX3",
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Акулы»: «Акулы, за ним!» (Andrey Permikin)",
+   "gens": [
+    "RKKCAwYFbl9NzJ0CJeOg",
+    "1yCcSYzQvkziJMz83kry"
+   ]
+  },
+  {
+   "name": "booth_call",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "ydPc9G8muA03hNfuLdMT",
+   "lufs": -19,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "свидетель у телефонной будки: «Алло, полиция? Тут стреляют! Приезжайте скорее!» (Galina)",
+   "gens": [
+    "5IQRUIk3EaErBimMrkqU",
+    "9g4MhKCbyXLvSFYLrMSB"
+   ]
   }
  ],
  "loops": [
@@ -1029,6 +1240,100 @@
    "search": 0.6,
    "match": 0.2,
    "note": "автосигнализация"
+  },
+  {
+   "name": "amb_downtown",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "FkVMRY38nccaY91gVIIG",
+   "sec": 20,
+   "takes": 1,
+   "gens": [
+    "81etJfDxyy257hVyJp5l"
+   ],
+   "ch": 2,
+   "lufs": -27,
+   "xfade": 1.0,
+   "note": "деловой центр: машины, шаги, голоса, далёкие сигналы"
+  },
+  {
+   "name": "alarm_shop",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "wwdVcp6Ck9ZBJluKn5yF",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "mkZX5q8HpyHokTDnjcBb"
+   ],
+   "ch": 1,
+   "lufs": -20,
+   "xfade": 0.05,
+   "search": 0.6,
+   "match": 0.2,
+   "note": "звонок охранной сигнализации магазина при ограблении"
+  },
+  {
+   "name": "boat_idle",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "BBpPfcKFgG9husI1VkYp",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "IpUQZ5FzsAvQSkeSrlqX"
+   ],
+   "ch": 1,
+   "lufs": -22,
+   "xfade": 0.06,
+   "search": 0.4,
+   "match": 0.15,
+   "note": "подвесной мотор катера на холостых"
+  },
+  {
+   "name": "boat_run",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "LXQKw72SYuosTl13Cw7z",
+   "sec": 8,
+   "takes": 1,
+   "gens": [
+    "YumX1ohxb5NvvAuCoHR6"
+   ],
+   "ch": 1,
+   "lufs": -20,
+   "xfade": 0.06,
+   "search": 0.4,
+   "match": 0.15,
+   "note": "катер на ходу"
+  },
+  {
+   "name": "heli",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "UIHh7AjTdo3NzYIkE7v7",
+   "sec": 10,
+   "takes": 1,
+   "gens": [
+    "BPglHcGWZyMjY3rbSCXq"
+   ],
+   "ch": 1,
+   "lufs": -18,
+   "xfade": 0.08,
+   "search": 0.5,
+   "match": 0.2,
+   "note": "полицейский вертолёт над головой: лопасти"
+  },
+  {
+   "name": "siren_amb",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "6KInGe2bg27co7rCVQZj",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "UFmMK5sgc7JKZLSzTSWL"
+   ],
+   "ch": 1,
+   "lufs": -19,
+   "xfade": 0.05,
+   "search": 0.6,
+   "match": 0.2,
+   "note": "сирена скорой помощи"
   }
  ],
  "music": [
@@ -1086,6 +1391,54 @@
    "flow": "3XgWca8fLnklfO3q7d7P",
    "from_game": "taxi",
    "keep": true
+  },
+  {
+   "name": "radio_rush_1",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "kP6jLXFgvrOGogxgDbf3",
+   "sec": 80,
+   "takes": 1,
+   "gens": [
+    "uHxHIv00XT02iZkrPtv3"
+   ],
+   "lufs": -15,
+   "note": "синти-вейв 118 ударов в минуту"
+  },
+  {
+   "name": "radio_rush_2",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "0d32jpsXG3nRZU9vbx7U",
+   "sec": 80,
+   "takes": 1,
+   "gens": [
+    "5yf2t16fIAgVH1oQfzNE"
+   ],
+   "lufs": -15,
+   "note": "майамский поп-фанк 104"
+  },
+  {
+   "name": "radio_rush_3",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "Qmr63qyW81JCD7aaGXOz",
+   "sec": 80,
+   "takes": 1,
+   "gens": [
+    "Aa1W8TnGVqPruz8pBu2C"
+   ],
+   "lufs": -15,
+   "note": "тёмное электро 132 — погоня"
+  },
+  {
+   "name": "radio_rush_4",
+   "flow": "d7nE4JZ6Dr92xQJuDWGB",
+   "node": "eSAz9by7PmTpoJFazClB",
+   "sec": 80,
+   "takes": 1,
+   "gens": [
+    "OeBDBY0LGGeD5QF5qIWI"
+   ],
+   "lufs": -15,
+   "note": "латинский фристайл, майами-бас 112"
   }
  ],
  "spent": {
@@ -1095,6 +1448,13 @@
    "tts": 162,
    "redo": 18,
    "note": "по счётчику аккаунта: 72 030 → 72 413 после первых записей; перезапись пистолета, узи, биты, металла и новая винтовка — 18 (оценка была 50)"
+  },
+  "stage9": {
+   "music": 2400,
+   "loops": 93,
+   "sfx": 18,
+   "tts": 474,
+   "note": "музыка — остаток этапа 5 (четыре темы радио по 80 с); остальное — звуки этапов 8–9: фон центра, сигнализация магазина, мотор катера, вертолёт, сирена скорой, всплески, шины, затвор, рация и голоса банд"
   }
  }
 }

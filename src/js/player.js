@@ -6,7 +6,8 @@ import { WEAPONS, WORDER } from './combat.js';
 import { turn } from './peds.js';
 
 // Рико: модель pd-rico (рубашка с гибискусами, очки, борода — в самой модели); цвета ниже — для запасной фигурки из кода
-export const HERO_LOOK = { skin: 0xd09a74, hair: 0x2a1c1c, hairLong: false, top: 0x1fb6a6, bottom: 0x26304a, legs: 'pants', hat: null, hatCol: 0xffffff, beard: false, glasses: false, bag: null, bagCol: 0x2b2430, sleeves: true, shoes: 0xfff6ea, h: 1.03, cast: 'rico' };
+export const HERO_LOOK = { skin: 0xd09a74, hair: 0x2a1c1c, hairLong: false, top: 0x1fb6a6, bottom: 0x26304a, legs: 'pants', hat: null, hatCol: 0xffffff, beard: false, glasses: false, bag: 'shoulder', bagCol: 0x8a5a36, sleeves: true, shoes: 0xfff6ea, h: 1.03, cast: 'rico' };
+export const HERO_BAG = 'shoulder'; // сумка через плечо, как на концептах (модель — этап 9); пока несёт добычу — в руке сумка с деньгами
 const WALK = 2.5, RUNV = 5.4;
 // плавание: скорость, рывок; сколько секунд упираться в глубокую воду, чтобы прыгнуть, и в берег, чтобы вылезти; наклон тела (лёжа на воде и стоя в ней)
 export const SWIM = { v: 1.9, fast: 2.7, edge: 0.35, climb: 0.45, lie: 1.42, tread: 0.3, half: 0.9 };

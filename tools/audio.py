@@ -152,6 +152,22 @@ def street(x):
     return e[:, None].astype(np.float32)
 
 
+def radio(x):
+    """Полицейская рация (этап 9): узкая полоса, перегруз динамика, тихий шум эфира под голосом,
+    щелчок тангенты перед фразой и короткое «пшш» шумоподавителя после неё."""
+    m = x[:, 0].astype(np.float64); rng = np.random.default_rng(9)
+    y = signal.sosfilt(signal.butter(4, [380, 3000], 'bandpass', fs=SR, output='sos'), m)
+    y /= max(np.abs(y).max(), 1e-9)
+    y = np.tanh(y * 3.2) / np.tanh(3.2)
+    y = signal.sosfilt(signal.butter(2, [430, 2900], 'bandpass', fs=SR, output='sos'), y)
+    hs = signal.sosfilt(signal.butter(2, [1200, 5200], 'bandpass', fs=SR, output='sos'), rng.standard_normal(len(y)))
+    y = y + 0.022 * hs / np.abs(hs).max()                                                  # эфир шипит под голосом
+    k = int(0.004 * SR); pre = np.zeros(int(0.07 * SR)); pre[:k] = 0.55 * np.hanning(k) * np.sign(np.sin(np.arange(k) * 0.9))  # щелчок тангенты
+    n = int(0.2 * SR); sq = signal.sosfilt(signal.butter(2, [900, 6000], 'bandpass', fs=SR, output='sos'), rng.standard_normal(n))
+    sq *= 0.32 / np.abs(sq).max() * np.exp(-np.linspace(0, 5, n)) * np.minimum(1, np.linspace(0, 12, n))   # шумоподавитель закрывается
+    return np.concatenate([pre, y, sq])[:, None].astype(np.float32)
+
+
 def split():
     """Склейки узнаются по содержимому, а не по имени: телефон при скачивании может назвать файл как угодно."""
     idx = json.load(open(os.path.join(A, 'raw-index.json'), encoding='utf8'))
@@ -237,6 +253,7 @@ def build():
             x = x[a:b]
             if s.get('fx') == 'megaphone': x = megaphone(x)
             elif s.get('fx') == 'street': x = street(x)
+            elif s.get('fx') == 'radio': x = radio(x)
             x = fade(x, int(0.002 * SR), int(s.get('fade', 0.03) * SR))
             x *= amp(-1.0) / max(np.abs(x).max(), 1e-6)  # в дорожке — в полный размах: так меньше шума сжатия
             # громкость при проигрывании: до заданной для этого звука, но не громче, чем позволяет запас по пикам

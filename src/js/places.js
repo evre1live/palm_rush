@@ -8,6 +8,7 @@ import { addKeepA, U } from './gfx.js';
 import { CARS, PAINTS } from './vehicles.js';
 import { randomLook } from './people.js';
 import { HALL_SUM } from './halls.js';
+import { HERO_BAG } from './player.js';
 
 export const BAG_T = 75; // сколько секунд после налёта в зале герой носит сумку с добычей (в машине — сразу без неё)
 export const HALL_CLOSE = 16; // на сколько метров отойти от зала, чтобы дом встал на место
@@ -132,7 +133,7 @@ export class Places {
     g.S.robbed[r.p.id] = g.S.playT;
     if (sum > 0) { g.pay(sum); g.S.stats.robs++; g.S.stats.loot += sum; g.sound.play('cash'); g.ui.toast(r.hall ? (done ? `Взяли всё: +${fmt(sum)}. Гоним!` : `Унесли ${fmt(sum)}`) : done ? `Касса пуста: +${fmt(sum)}. Уходим!` : `Успели взять ${fmt(sum)}`, 3, 'good'); }
     g.ui.progress(null); g.missions.event('rob', { p: r.p, sum, done });
-    if (r.hall) { if (sum > 0) this.bagT = BAG_T; else g.hero.p.look.bag = null; }
+    if (r.hall) { if (sum > 0) this.bagT = BAG_T; else g.hero.p.look.bag = HERO_BAG; }
   }
   update(dt, hero, night) {
     this.t += dt; const g = this.g, k = 0.55 + (U.uHdr.value - 1) * 0.1;
@@ -142,7 +143,7 @@ export class Places {
       const s = p.r * 2 * (1 + 0.05 * Math.sin(this.t * 2.2 + p.z)); m.scale.set(s, 1, s);
     }
     const Hs = g.halls, r = this.rob;
-    if (this.bagT > 0) { this.bagT -= dt; if (this.bagT <= 0 || !hero.foot) { this.bagT = 0; if (!(r && r.hall)) hero.p.look.bag = null; } } // сумку с добычей бросил в машину или донёс
+    if (this.bagT > 0) { this.bagT -= dt; if (this.bagT <= 0 || !hero.foot) { this.bagT = 0; if (!(r && r.hall)) hero.p.look.bag = HERO_BAG; } } // сумку с добычей бросил в машину или донёс
     if (Hs) {
       Hs.update(dt, hero, night, !!(r && r.hall));
       // налёт кончился, герой отошёл (или погиб, попался) — дом встаёт на место
@@ -156,7 +157,8 @@ export class Places {
     hero.aimHold = 0.5; hero.aimX = -r.p.nx; hero.aimZ = -r.p.nz;
     if (r.t > 1.6 && !r.called) { r.called = true; g.police.crime('rob' + r.tier, r.p.x, r.p.z, true); g.police.atLeast(ROB.stars[r.tier - 1] - (r.tier === 3 ? 1 : 0)); g.ui.toast('Сработала сигнализация!', 2.2, 'bad'); }
     if (r.tier === 3 && r.t > r.T * 0.6) g.police.atLeast(ROB.stars[2]);
-    if (r.bell <= 0 && r.called) { r.bell = 0.5; g.sound.play('shop_alarm', 1); }
+    if (r.called) g.shopAlarm = { x: r.p.x, z: r.p.z, until: g.time + 25 }; // звонок сигнализации — записью (этап 9), звенит и после налёта
+    if (r.bell <= 0 && r.called && !g.sound.hasLoop('alarm_shop')) { r.bell = 0.5; g.sound.play('shop_alarm', 1); }
     if (Math.floor(r.t * 2) !== Math.floor((r.t - dt) * 2)) g.sound.play(Math.floor(r.t * 2) % 2 ? 'notes' : 'bag'); // деньги в сумку: шелест купюр и молния
     g.ui.progress(`В сумке ${fmt(r.got)} из ${fmt(r.total)}`, r.t / r.T);
     if (r.t >= r.T) this.endRob(true);
@@ -171,7 +173,8 @@ export class Places {
     if (!r.in && (Math.hypot(hero.x - r.p.x, hero.z - r.p.z) > 9 || !hero.foot)) { this.endRob(false); return; } // так и не вошёл
     if (r.t > 1.6 && !r.called) { r.called = true; Hs.alarm(); g.police.crime('rob' + r.tier, r.p.x, r.p.z, true); g.police.atLeast(ROB.stars[2] - 1); g.ui.toast('Сработала сигнализация!', 2.2, 'bad'); }
     if (r.called && (r.got >= r.total * 0.6 || r.t > 30)) g.police.atLeast(ROB.stars[2]); // взял больше половины или замешкался — четыре звезды
-    if (r.bell <= 0 && r.called) { r.bell = 0.5; g.sound.play('shop_alarm', 1); }
+    if (r.called) g.shopAlarm = { x: r.p.x, z: r.p.z, until: g.time + 25 };
+    if (r.bell <= 0 && r.called && !g.sound.hasLoop('alarm_shop')) { r.bell = 0.5; g.sound.play('shop_alarm', 1); }
     if (inside && r.called) g.police.pinT = g.police.time + 0.6; // тревога: полиция знает, где герой
     if (r.got > 0 && hero.p.look.bag !== 'duffel') hero.p.look.bag = 'duffel'; // добыча — в сумке в руке
     const w = Hs.work(), left = Hs.left(H);

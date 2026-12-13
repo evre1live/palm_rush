@@ -109,6 +109,7 @@ export class Peds {
       const dx = w.p.x - x, dz = w.p.z - z, d2 = dx * dx + dz * dz; if (d2 > r2) continue;
       if (w.cop) { w.alert = 6; continue; }
       if (w.st === 'fight' && power < 2) continue;
+      if ((w.st === 'film' || w.st === 'call' || w.st === 'calling') && (power < 2 || d2 > 100)) continue; // снимает на камеру или бежит звонить — пугается, только если стреляют совсем рядом (этап 9)
       if (w.st === 'cower' && w.mugT > 0 && power < 2) continue;
       this.flee(w, x, z, 7 + this.R() * 7);
     }
@@ -116,6 +117,8 @@ export class Peds {
   flee(w, x, z, T = 9) {
     if (w.st === 'down' || w.st === 'knock') return;
     if (w.st !== 'flee') this.events.push({ t: 'scream', x: w.p.x, z: w.p.z, fem: w.fem });
+    if (w.st === 'call' || w.st === 'calling') this.events.push({ t: 'nocall', w }); // напугали — не дозвонился
+    if (w.p.wpn === 'camera' || w.p.wpn === 'phone') w.p.wpn = null;
     w.st = 'flee'; w.t = 0; w.fleeT = T; w.fx = x; w.fz = z; w.ja = (this.R() - 0.5) * 1.2; w.stuck = 0; w.link = null; w.p.act = null; w.p.moving = true; w.p.static = false;
   }
   // урон прохожему: from — откуда (x, z); cause: 'punch' | 'shot' | 'car' | 'boom'. Возвращает true, если убит
@@ -123,12 +126,13 @@ export class Peds {
     if (w.st === 'down') return false;
     w.hp -= dmg;
     if (w.hp <= 0) {
-      w.st = 'down'; w.t = 0; w.p.moving = false; w.p.act = null; w.p.static = false; w.p.a = Math.atan2(fx - w.p.x, fz - w.p.z); // падает на спину, ногами к обидчику
+      if (w.st === 'call' || w.st === 'calling') this.events.push({ t: 'nocall', w });
+      w.st = 'down'; w.t = 0; w.p.moving = false; w.p.act = null; w.p.static = false; w.p.wpn = null; w.p.a = Math.atan2(fx - w.p.x, fz - w.p.z); // падает на спину, ногами к обидчику
       this.events.push({ t: 'dead', w, x: w.p.x, z: w.p.z, cash: w.mugged ? 0 : w.cash, cop: w.cop, cause });
       return true;
     }
     if (cause !== 'car') this.people.once(w.p, 'hit'); // вздрогнул от попадания (клип Tripo, этап 2)
-    if (cause === 'car') { w.st = 'knock'; w.t = 0; w.p.moving = false; w.p.act = null; w.fx = fx; w.fz = fz; }
+    if (cause === 'car') { if (w.st === 'call' || w.st === 'calling') this.events.push({ t: 'nocall', w }); w.st = 'knock'; w.t = 0; w.p.moving = false; w.p.act = null; w.p.wpn = null; w.fx = fx; w.fz = fz; }
     else if (cause === 'punch' && !w.cop && w.brave && !w.fem) { w.st = 'fight'; w.t = 0; w.hitT = 0.5; this.events.push({ t: 'angry', w }); }
     else if (!w.cop) this.flee(w, fx, fz, 10);
     return false;
@@ -241,6 +245,25 @@ export class Peds {
           if (p.act === 'punch' && p.actT > 0.35) p.act = null;
           break;
         }
+        case 'film': {
+          // снимает героя на камеру (этап 9): стоит, держит камеру у глаз, поворачивается за ним; подошёл вплотную — убегает
+          p.moving = false; p.act = 'film'; p.wpn = 'camera'; p.a = turn(p.a, Math.atan2(-hx, -hz), dt * 5);
+          if (hd2 < 16 || w.t > (w.filmT || 9)) { p.act = null; p.wpn = null; if (hd2 < 16) this.flee(w, hero.x, hero.z, 8); else { w.st = 'return'; w.t = 0; w.rs = this.project(w.path, p.x, p.z); } }
+          break;
+        }
+        case 'call': {
+          // бежит к телефону-автомату (этап 9); добежал — звонит
+          const B = w.booth, dx = B.fx - p.x, dz = B.fz - p.z, d = Math.hypot(dx, dz);
+          if (d < 0.45) { w.st = 'calling'; w.t = 0; p.moving = false; p.act = 'phone'; p.wpn = 'phone'; this.events.push({ t: 'call', w, x: p.x, z: p.z }); break; }
+          if (this.step(w, dx, dz, RUN * 0.95, dt)) { w.stuck = (w.stuck || 0) + dt; if (w.stuck > 1.6) { p.x = B.fx; p.z = B.fz; } } else w.stuck = 0;
+          if (w.t > (w.callMax || 30)) { w.st = 'return'; w.t = 0; w.rs = this.project(w.path, p.x, p.z); this.events.push({ t: 'nocall', w }); }
+          break;
+        }
+        case 'calling': {
+          p.moving = false; p.a = turn(p.a, Math.atan2(w.booth.x - p.x, w.booth.z - p.z), dt * 6);
+          if (w.t > (w.callT || 4.5)) { p.act = null; p.wpn = null; w.called = true; w.st = 'return'; w.t = 0; w.rs = this.project(w.path, p.x, p.z); this.events.push({ t: 'called', w, x: p.x, z: p.z }); }
+          break;
+        }
         case 'knock': {
           // сбили с ног: лежит, встаёт, убегает
           p.moving = false;
@@ -265,7 +288,7 @@ export class Peds {
     for (let i = 0; i < 12; i++) { const q = this.paths[R.int(0, this.paths.length - 1)]; if (q.busy && R() < 0.6) continue; const ss = R() * q.len; this.at(q, ss, _o); if (Math.hypot(_o.x - hero.x, _o.z - hero.z) > 75) { path = q; s = ss; break; } }
     w.path = path; w.s = s; w.st = 'walk'; w.t = 0; w.hp = 30; w.cash = R.int(4, 46); w.mugged = false; w.mugT = 0; w.ox = w.oz = 0; w.link = null; w.held = false; w.alert = 0;
     w.cop = !path.beach && !path.busy && R() < 0.05; w.brave = R() < 0.22;
-    p.fall = 0; p.sink = 0; p.act = null; p.gun = 0; p.moving = true; p.vis = true;
+    p.fall = 0; p.sink = 0; p.act = null; p.gun = 0; p.wpn = null; p.moving = true; p.vis = true; w.booth = null; w.report = null; w.called = false;
     p.look = randomLook(R, { cop: w.cop, beach: !!path.beach && !w.cop, legs: path.beach ? 'shorts' : undefined }); this.people.colors(p);
     w.fem = !!(p.look.hairLong || p.look.legs === 'skirt' || p.look.legs === 'dress');
   }

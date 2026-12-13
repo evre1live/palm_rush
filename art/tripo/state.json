@@ -184,6 +184,74 @@
       ],
       "concept": "7c649786-06c0-4ebc-a6ff-81358d6279ca",
       "model": "2123bec7-642f-491c-981a-68514a4d1208"
+    },
+    "pd-thug1": {
+      "concepts": [
+        {
+          "task": "023980f1-1a62-4d55-b3a7-fa204b4b2ab4",
+          "file": "art/tripo/raw/pd-thug1-concept1.jpg"
+        }
+      ],
+      "concept": "023980f1-1a62-4d55-b3a7-fa204b4b2ab4",
+      "model": "32d73c54-6df2-469c-8608-548d79da7a77",
+      "rig1": "bb1a999b-a5ab-4091-b103-03870fca612d"
+    },
+    "pd-thug2": {
+      "concepts": [
+        {
+          "task": "006f4610-4f3f-4205-935b-1a7a67d76b4b",
+          "file": "art/tripo/raw/pd-thug2-concept1.jpg"
+        },
+        {
+          "task": "6b1c2833-7456-4a9d-be13-1b65e0fea8f6",
+          "file": "art/tripo/raw/pd-thug2-concept2.jpg"
+        }
+      ],
+      "concept": "6b1c2833-7456-4a9d-be13-1b65e0fea8f6",
+      "model": "4835dce9-c173-4d51-a18e-5d27d6f736f5",
+      "rig1": "13553bff-c75d-4965-88e3-a12076ca2d48"
+    },
+    "pd-guard": {
+      "concepts": [
+        {
+          "task": "f08da500-7f54-4089-93b3-5f57f50dcebd",
+          "file": "art/tripo/raw/pd-guard-concept1.jpg"
+        }
+      ],
+      "concept": "f08da500-7f54-4089-93b3-5f57f50dcebd",
+      "model": "64c621f8-ef24-4a19-90a6-8fae202711fc",
+      "rig1": "13732a76-1069-4b4b-9599-c4d7f989bed1"
+    },
+    "pd-teller": {
+      "concepts": [
+        {
+          "task": "b2a01bff-652b-4be6-b7b2-8718cfa5955b",
+          "file": "art/tripo/raw/pd-teller-concept1.jpg"
+        }
+      ],
+      "concept": "b2a01bff-652b-4be6-b7b2-8718cfa5955b",
+      "model": "884fe9c3-c864-401c-8bb3-305fabb65930",
+      "rig1": "13cb5a20-ffd3-483e-9b80-c00595585ae2"
+    },
+    "bt-police": {
+      "concepts": [
+        {
+          "task": "4f4ea271-81f5-4302-b85c-6e32a4d84317",
+          "file": "art/tripo/raw/bt-police-concept1.jpg"
+        }
+      ],
+      "concept": "4f4ea271-81f5-4302-b85c-6e32a4d84317",
+      "model": "079e362e-9d7f-407a-8d4f-48eeedc1ad74"
+    },
+    "pp-bag": {
+      "concepts": [
+        {
+          "task": "44fd4e01-7a98-4331-a5bc-ac5f0a61d8a2",
+          "file": "art/tripo/raw/pp-bag-concept1.jpg"
+        }
+      ],
+      "concept": "44fd4e01-7a98-4331-a5bc-ac5f0a61d8a2",
+      "model": "bb6ff6a6-dd9e-43f6-837f-2df26c1a5c1f"
     }
   },
   "ledger": [
@@ -487,6 +555,125 @@
       "type": "image_to_model",
       "task": "2123bec7-642f-491c-981a-68514a4d1208",
       "credits": 40
+    },
+    {
+      "at": "2026-12-13T05:51:49.385Z",
+      "label": "pd-thug1 образец",
+      "type": "text_to_image",
+      "task": "023980f1-1a62-4d55-b3a7-fa204b4b2ab4",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-13T05:52:22.896Z",
+      "label": "pd-thug2 образец",
+      "type": "text_to_image",
+      "task": "006f4610-4f3f-4205-935b-1a7a67d76b4b",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-13T05:53:22.673Z",
+      "label": "pd-guard образец",
+      "type": "text_to_image",
+      "task": "f08da500-7f54-4089-93b3-5f57f50dcebd",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-13T05:54:04.545Z",
+      "label": "pd-teller образец",
+      "type": "text_to_image",
+      "task": "b2a01bff-652b-4be6-b7b2-8718cfa5955b",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-13T05:54:11.665Z",
+      "label": "bt-police образец",
+      "type": "text_to_image",
+      "task": "4f4ea271-81f5-4302-b85c-6e32a4d84317",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-13T05:54:22.819Z",
+      "label": "pp-bag образец",
+      "type": "text_to_image",
+      "task": "44fd4e01-7a98-4331-a5bc-ac5f0a61d8a2",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-13T05:55:01.564Z",
+      "label": "pd-thug2 образец",
+      "type": "text_to_image",
+      "task": "6b1c2833-7456-4a9d-be13-1b65e0fea8f6",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-13T05:56:37.755Z",
+      "label": "pd-thug1 модель",
+      "type": "image_to_model",
+      "task": "32d73c54-6df2-469c-8608-548d79da7a77",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-13T05:58:18.360Z",
+      "label": "pd-thug2 модель",
+      "type": "image_to_model",
+      "task": "4835dce9-c173-4d51-a18e-5d27d6f736f5",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-13T06:00:00.028Z",
+      "label": "pd-guard модель",
+      "type": "image_to_model",
+      "task": "64c621f8-ef24-4a19-90a6-8fae202711fc",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-13T06:01:36.680Z",
+      "label": "pd-teller модель",
+      "type": "image_to_model",
+      "task": "884fe9c3-c864-401c-8bb3-305fabb65930",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-13T06:03:23.774Z",
+      "label": "bt-police модель",
+      "type": "image_to_model",
+      "task": "079e362e-9d7f-407a-8d4f-48eeedc1ad74",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-13T06:06:26.449Z",
+      "label": "pp-bag модель",
+      "type": "image_to_model",
+      "task": "bb6ff6a6-dd9e-43f6-837f-2df26c1a5c1f",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-13T06:07:21.921Z",
+      "label": "pd-thug1 скелет v1.0",
+      "type": "animate_rig",
+      "task": "bb1a999b-a5ab-4091-b103-03870fca612d",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-13T06:08:03.175Z",
+      "label": "pd-thug2 скелет v1.0",
+      "type": "animate_rig",
+      "task": "13553bff-c75d-4965-88e3-a12076ca2d48",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-13T06:08:14.283Z",
+      "label": "pd-guard скелет v1.0",
+      "type": "animate_rig",
+      "task": "13732a76-1069-4b4b-9599-c4d7f989bed1",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-13T06:08:25.693Z",
+      "label": "pd-teller скелет v1.0",
+      "type": "animate_rig",
+      "task": "13cb5a20-ffd3-483e-9b80-c00595585ae2",
+      "credits": 25
     }
   ]
 }

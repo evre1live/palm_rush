@@ -37,6 +37,12 @@ export function lightBar(H, cols = BAR) {
   return g;
 }
 
+// вспышки мигалки (как у патруля в потоке): синий и красный по очереди, каждый — двумя короткими вспышками; t — время, с
+export function flashBar(bar, t) {
+  const p = (t * 1.9) % 1, k = 1 + (U.uHdr.value - 1) * 0.85, cols = bar.userData.cols || BAR;
+  bar.userData.mats.forEach((m, i) => { const q = i % 2 ? (p + 0.5) % 1 : p, on = q < 0.11 || (q > 0.19 && q < 0.3); m.opacity = on ? (i < 2 ? 1 : 0.24 + 0.4 * U.uNight.value) : (i < 2 ? 0.14 : 0); m.color.setHex(cols[i % 2]).multiplyScalar(i < 2 ? k : 1); });
+}
+
 export class Traffic {
   // люди в машинах потока: водитель в каждой, у каждой третьей — ещё и пассажир; в кабриолете двое всегда.
   // Пока люди — модели, фигурки из коробок в кабриолете не рисуются
@@ -128,7 +134,14 @@ export class Traffic {
     return best;
   }
   // новая машина в поток — подальше от точки (px, pz), чтобы не появлялась на глазах; cop — патрульная
-  refill(px, pz, minD = 110, cop = false, maxD = 1e9) {
+  // своя окраска модели потока (фургон спецназа — этап 9): прото как у патруля
+  protoOf(id, paint, kind) {
+    const m = model(id); if (!m) return null;
+    return { kind, paint, model: id, geo: m.geo, ...lodOf(m), glass: m.glassGeo, tex: paint == null ? m.tex : repaint(m.tex, m.meta.paint, paint), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0, H: m.meta.H };
+  }
+  swatProto() { return this.swatP || (this.swatP = this.protoOf('traffic-van', 0x23262e, 'van') || this.copProto); }
+  ambProto() { return this.ambP || (this.ambP = this.protoOf('traffic-ambulance', null, 'amb')); }
+  refill(px, pz, minD = 110, cop = false, maxD = 1e9, P0 = null) {
     for (let i = 0; i < 60; i++) {
       const e = edges[this.R.int(0, edges.length - 1)]; if (e.bridge && !cop) continue;
       const fwd = this.R() < 0.5, from = fwd ? e.a : e.b, to = fwd ? e.b : e.a;
@@ -136,7 +149,7 @@ export class Traffic {
       const s = this.R.range(sIn, sOut), p = edgePoint(e, from, s, {}), d = Math.hypot(p.x - px, p.z - pz);
       if (d < minD || d > maxD) continue;
       if (this.cars.some(c => c.e === e && Math.abs(c.s - (c.from === from ? s : e.len - s)) < 12)) continue;
-      const P = cop ? this.copProto : this.protos[this.R.int(0, this.protos.length - 1)];
+      const P = P0 || (cop ? this.copProto : this.protos[this.R.int(0, this.protos.length - 1)]);
       const c = this.spawnCar(P, cop, e, from, s, e.lanes === 2 ? this.R.int(0, 1) : 0);
       if (this.people && c.seats) c.riders = [this.people.addRider(c, 0, { seed: this.R.int(1, 1e9), cop })];
       return c;
@@ -440,7 +453,7 @@ export class Traffic {
       // мигалка: синий и красный огни вспыхивают по очереди, каждый — двумя короткими вспышками
       if (c.bar) {
         const lit = c.hot || !!c.em || !!c.flash; if (c.bar.visible !== lit) c.bar.visible = lit; // flash — скорая стоит на вызове с мигалкой
-        if (lit) { const p = (this.time * 1.9) % 1, k = 1 + (U.uHdr.value - 1) * 0.85, cols = c.bar.userData.cols || BAR; c.bar.userData.mats.forEach((m, i) => { const q = i % 2 ? (p + 0.5) % 1 : p, on = q < 0.11 || (q > 0.19 && q < 0.3); m.opacity = on ? (i < 2 ? 1 : 0.24 + 0.4 * U.uNight.value) : (i < 2 ? 0.14 : 0); m.color.setHex(cols[i % 2]).multiplyScalar(i < 2 ? k : 1); }); }
+        if (lit) flashBar(c.bar, this.time);
       }
       if (player && !(this.ghost && !c.cop)) { const dx = c.x - player.x, dz = c.z - player.z; if (dx * dx + dz * dz < 900) { const r = c.wid * 0.5, o = c.len * 0.5 - r, sx = Math.sin(c.a), sz = Math.cos(c.a), n = c.len > 6 ? Math.ceil(c.len / (c.wid * 0.9)) : 3; for (let i = 0; i < n; i++) { const k = i / (n - 1) * 2 - 1; this.dyn.push({ x: c.x + sx * o * k, z: c.z + sz * o * k, y: c.y || 0, r, owner: c, vx: c.fx * c.v, vz: c.fz * c.v }); } } } // автобус длинный — кругов больше
     }

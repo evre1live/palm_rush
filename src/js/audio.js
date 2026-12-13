@@ -1,6 +1,8 @@
 // Звук: записи из ElevenLabs — короткие звуки одной дорожкой, петли мотора, шин и города, музыка «по радио».
 // Этап 5: записанные выстрелы шести видов оружия, взрывы, удары, стекло, крики и голоса (полиция, прохожие),
 // шум районов (пляж, порт, рынок, клуб), горящая машина, автосигнализация, отзвук в зале гаража.
+// Этап 9: вертолёт, сирена скорой, звонок магазинной сигнализации, мотор катера, шум даунтауна; рация полиции, громкоговоритель
+// вертолёта, спецназ, банды, свидетель у телефона; лопнувшая шина, затвор фотоаппарата, прыжок в воду и гребок; четыре новые темы радио.
 // Громкость каждой записи выровнена при сборке (tools/audio.py) и лежит в манифесте; здесь — только сведение между собой.
 // Пока записи грузятся или если браузер их не прочёл, звучит прежний синтез: мотор, сигналы, касса и музыка из кода.
 import MAN from '../../assets/audio/manifest.json';
@@ -8,7 +10,10 @@ const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const BASE = 'audio/';
 const MUS = 1.1; // громкость музыки при ползунке на 100 %
 const FIRST = ['engine_idle', 'engine_run', 'skid', 'amb_day']; // эти петли нужны сразу, остальные догружаются
-const NOZ = { beach: 0, port: 0, market: 0, club: 0 };
+const NOZ = { beach: 0, port: 0, market: 0, club: 0, downtown: 0 };
+const PANNED = { siren: 1, burn: 1, alarm: 1, heli: 1, siren_amb: 1, alarm_shop: 1 }; // эти петли слышны с той стороны, где источник
+// радио за рулём (этап 9): днём — по очереди старые и новые темы, ночью — ночная и синти-вейв, в погоне (три звезды и выше) — погоня
+const RADIO = { day: ['radio_day_1', 'radio_rush_2', 'radio_day_2', 'radio_rush_4'], night: ['radio_night', 'radio_rush_1'], chase: ['radio_rush_3', 'radio_rush_1'] };
 
 export class Sound {
   constructor() {
@@ -42,7 +47,7 @@ export class Sound {
   startLoop(k, ab) {
     const c = this.ctx, l = MAN.loops[k], s = c.createBufferSource(), g = c.createGain(); s.buffer = ab; s.loop = true; s.loopStart = l.start; s.loopEnd = Math.min(l.end, ab.duration - 0.02); g.gain.value = 0; s.connect(g); g.connect(this.sfx); s.start(0, l.start);
     this.L[k] = { s, g };
-    if ((k === 'siren' || k === 'burn' || k === 'alarm') && c.createStereoPanner) { const sp = c.createStereoPanner(); g.disconnect(); g.connect(sp); sp.connect(this.sfx); this.L[k].pan = sp; } // сирена, пожар и сигнализация слышны с той стороны, где они
+    if (PANNED[k] && c.createStereoPanner) { const sp = c.createStereoPanner(); g.disconnect(); g.connect(sp); sp.connect(this.sfx); this.L[k].pan = sp; } // сирена, пожар, сигнализация, вертолёт слышны с той стороны, где они
     if (k === 'alarm' && this.alarmUntil > c.currentTime) { g.gain.setTargetAtTime(this.alarmVol || 0.8, c.currentTime, 0.05); g.gain.setTargetAtTime(0, this.alarmUntil, 0.35); } // сигнализация сработала, пока запись раскодировалась
   }
   // одна запись из дорожки коротких звуков; false — записи нет, нужен синтез
@@ -114,12 +119,13 @@ export class Sound {
     else if (this.rg) this.rg.gain.setTargetAtTime(place === 'city' ? rain * 0.075 : rain * 0.025, c.currentTime, 0.7);
     const t = c.currentTime, L = this.L, city = place === 'city' ? 1 : 0, set = (k, v) => { if (L[k]) L[k].g.gain.setTargetAtTime(v, t, 0.5); };
     const dry = 1 - 0.55 * Math.min(1, rain); // в дождь город тише: птицы молчат, людей на улице меньше
-    const z = Z || NOZ, busy = Math.max(z.beach, z.port, z.market, z.club), base = 1 - 0.5 * busy; this.zone = z; // в районе со своим шумом общий гул города тише
+    const z = Z || NOZ, busy = Math.max(z.beach, z.port, z.market, z.club, z.downtown || 0), base = 1 - 0.5 * busy; this.zone = z; // в районе со своим шумом общий гул города тише
     set('amb_day', city * (1 - night) * 0.8 * dry * base); set('amb_night', city * night * 0.8 * dry * base); set('sea', city * sea); set('garage', place === 'garage' ? 1 : 0);
     set('amb_beach', city * z.beach * (1 - 0.75 * night) * dry);              // пляж: прибой, чайки, люди — ночью и в дождь пусто
     set('amb_port', city * z.port * (1 - 0.3 * night) * (1 - 0.4 * Math.min(1, rain))); // порт: краны, гудки, вода — работает и ночью
     set('amb_market', city * z.market * (1 - 0.85 * night) * dry);            // рынок: торговцы и покупатели — днём
     set('amb_club', city * z.club * (0.4 + 0.6 * night));                    // клуб «Фламинго»: ночью громче, дождь ему не помеха
+    set('amb_downtown', city * (z.downtown || 0) * (1 - 0.45 * night) * (1 - 0.3 * Math.min(1, rain))); // даунтаун: машины, шаги, голоса (этап 9)
     if (this.ag) this.ag.gain.setTargetAtTime(L.amb_day || L.sea ? 0 : 0.02, t, 0.5); // синтезированное море — только пока нет записей
   }
   // музыка: в меню, салоне и гараже — своя тема, за рулём — «радио»: дневные темы по очереди, ночью — ночная.
@@ -150,6 +156,8 @@ export class Sound {
     }
     this.fadeTo(0, 0.12); clearTimeout(this.sw); this.sw = setTimeout(() => this.nextTrack(true), 450);
   }
+  // погоня началась или кончилась (этап 9): за рулём — сразу другая тема
+  retune() { if (!this.mel || this.scene !== 'drive' || !this.recMusic) return; this.fadeTo(0, 0.15); clearTimeout(this.sw); this.sw = setTimeout(() => { if (this.scene === 'drive') this.nextTrack(); }, 500); }
   fadeTo(v, tau) { const g = this.mfade.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, tau); }
   nextTrack(back) {
     const a = this.mel; if (!a || !this.recMusic) return; clearTimeout(this.sw);
@@ -157,7 +165,7 @@ export class Sound {
     if (this.scene === 'drive') {
       const r = back && this.radioAt, rm = r && MAN.music[r.name];
       if (rm && r.t > 1 && r.t < rm.end - 6) { name = r.name; this.seekTo = r.t; } // вернулись за руль — та же тема с того же места
-      else name = this.nightK > 0.5 && MAN.music.radio_night ? 'radio_night' : (this.dayFlip++ % 2 && MAN.music.radio_day_2 ? 'radio_day_2' : 'radio_day_1');
+      else { const set = (this.chase ? RADIO.chase : this.nightK > 0.5 ? RADIO.night : RADIO.day).filter(n => MAN.music[n]); name = set.length ? set[this.dayFlip++ % set.length] : 'radio_day_1'; }
     }
     const m = MAN.music[name] || MAN.music.menu; if (!m) { this.recMusic = false; return; }
     this.track = name; this.tm = m; this.viaBlob = false; this.setSrc(BASE + m.file);
@@ -321,6 +329,8 @@ export class Sound {
   // голос (полиция, прохожие): не чаще раза в gap секунд — двое разом не кричат
   voiceOk(gap) { const t = this.ctx.currentTime; if (t < (this.vNext || 0)) return false; this.vNext = t + gap; return true; }
   has(name) { return !!(this.bank && MAN.sfx[name]); }
+  hasLoop(k) { return !!this.L[k]; }
+  manifest() { return MAN; } // для проверок
   // сирена патруля: level 0…1 — насколько близко, pan — с какой стороны. Запись; пока её нет — вой из кода
   siren(level, pan = 0) {
     this.sirenK = level; const c = this.ctx; if (!c || this.paused) return; const t = c.currentTime, L = this.L.siren;
@@ -334,6 +344,24 @@ export class Sound {
       o.start(); lfo.start();
     }
     this.srg.gain.setTargetAtTime(level * 0.085, t, 0.12); if (this.srp) this.srp.pan.setTargetAtTime(pan, t, 0.1);
+  }
+  // петля с громкостью level (0…1) и стороной pan; false — записи нет (этап 9: вертолёт, сирена скорой, магазинная сигнализация)
+  loop(k, level, pan = 0, tau = 0.15, gain = 0.9) {
+    this[k + 'K'] = level; const c = this.ctx; if (!c || this.paused) return false; const L = this.L[k]; if (!L) return false; const t = c.currentTime;
+    L.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * gain, t, tau); if (L.pan) L.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.1); return true;
+  }
+  heli(level, pan = 0) { return this.loop('heli', level, pan, 0.2, 0.95); }
+  ambSiren(level, pan = 0) { return this.loop('siren_amb', level, pan, 0.12, 0.85); }
+  shopAlarm(level, pan = 0) { return this.loop('alarm_shop', level, pan, 0.06, 0.9); }
+  // мотор катера (этап 9): холостые и ход — свои записи; пока их нет — гул машины
+  boat(sf, thr, on) {
+    const c = this.ctx; if (!c || this.paused) return; const L = this.L, idle = L.boat_idle, run = L.boat_run, t = c.currentTime;
+    if (!idle || !run) { this.engine(sf, thr, 0, on); return; }
+    if (on) this.engine(0, 0, 0, false);
+    if (!on) { for (const x of [idle, run]) x.g.gain.setTargetAtTime(0, t, 0.15); return; }
+    const s = Math.min(1, Math.max(0, sf)), mix = Math.min(1, s * 3 + Math.max(0, thr) * 0.5);
+    run.s.playbackRate.setTargetAtTime(0.7 + s * 0.55 + Math.max(0, thr) * 0.08, t, 0.12); run.g.gain.setTargetAtTime(mix * (0.5 + Math.max(0, thr) * 0.45), t, 0.12);
+    idle.s.playbackRate.setTargetAtTime(1 + mix * 0.25, t, 0.12); idle.g.gain.setTargetAtTime((1 - mix) * 0.7, t, 0.15);
   }
   // колонка на заправке гудит, пока льётся топливо
   pump(on) {
@@ -433,6 +461,14 @@ export class Sound {
       case 'mission': if (R('fanfare')) return; name = 'buy'; break;
       case 'jack': R('door_open', 1, jit(0.1)); return;
       case 'splash': if (R('splash')) return; this.noise(t, 0.5, 0.3, 'lowpass', 900); return;
+      case 'dive': if (R('dive', k, jit(0.08), pan) || R('splash', k, 1, pan)) return; this.noise(t, 0.5, 0.3, 'lowpass', 900); return; // прыжок в воду (этап 9)
+      case 'stroke': R('stroke', k, jit(0.12), pan); return; // гребок — только записью
+      case 'tire_pop': if (R('tire_pop', k, jit(0.08), pan)) return; this.noise(t, 0.12, 0.5 * k, 'lowpass', 1600, 0.7, out); this.noise(t + 0.08, 0.5, 0.12 * k, 'bandpass', 3000, 1, out); return;
+      case 'shutter': if (R('shutter', k, jit(0.06), pan)) return; this.noise(t, 0.04, 0.12 * k, 'highpass', 3500, 0.7, out); return;
+      case 'radio_block': case 'radio_heli': case 'radio_swat': case 'radio_lost': // рация полиции: не чаще раза в три секунды
+        if (this.has(name) && this.voiceOk(3)) { R(name, k); return; } name = 'radio'; break;
+      case 'heli_mega': case 'swat_shout': case 'booth_call': case 'gang1_a': case 'gang1_b': case 'gang2_a': case 'gang2_b':
+        if (this.has(name) && this.voiceOk(1.6)) R(name, k, 1, pan); return;
       case 'engine_start': if (R('engine_start')) this.engOn = c.currentTime + 0.5; else if (!this.bank && this.raw.sfx) this.wantStart = c.currentTime; return; // пока крутит стартер, гул мотора выжидает
     }
     switch (name) {

@@ -255,6 +255,99 @@
    "prompt": "an original personal watercraft jet ski, glossy white and turquoise body with hot pink stripes, a padded black seat for one rider, chrome handlebars, a small tinted windscreen, the whole jet ski in frame, no people, no water",
    "l": 3.1,
    "slab": false
+  },
+  {
+   "id": "pd-thug1",
+   "group": "person",
+   "lead": "mech",
+   "name": "Громила «Кобр»",
+   "h": 1.86,
+   "prompt": "a big muscular adult man in his thirties, a street gang member, six heads tall with long legs, shaved head, short black goatee, tanned olive skin, a snake tattoo on one forearm, a lime green sleeveless tank top, a green bandana tied around the neck, a thick gold chain, black cargo trousers, black boots, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
+  },
+  {
+   "id": "pd-thug2",
+   "group": "person",
+   "lead": "mech",
+   "name": "Громила «Акул»",
+   "h": 1.88,
+   "prompt": "a big heavy adult man in his forties, a street gang enforcer, six heads tall with long legs, a round friendly face with warm medium brown skin, short black curly hair, a short trimmed black beard, small round black sunglasses on the eyes, a shiny purple tracksuit jacket with white stripes on the sleeves worn open over a white t-shirt, matching purple tracksuit trousers, a gold chain, white sneakers, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
+  },
+  {
+   "id": "pd-guard",
+   "group": "person",
+   "lead": "mech",
+   "name": "Охранник",
+   "h": 1.84,
+   "prompt": "a tall broad adult man in his forties, a 1980s bank security guard, six heads tall with long legs, short grey hair, light skin, a thick grey moustache, a light blue short-sleeve uniform shirt with dark navy shoulder straps and a gold badge on the chest, a black duty belt with a holster, dark navy trousers, black shoes, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
+  },
+  {
+   "id": "pd-teller",
+   "group": "person",
+   "lead": "mech",
+   "name": "Кассир банка",
+   "h": 1.76,
+   "prompt": "a slim adult man in his thirties, a bank teller, six heads tall with long legs, neat short black hair with a side part, light olive skin, thin round glasses, a white short-sleeve dress shirt with a thin burgundy tie, a dark green knitted vest, grey trousers, brown shoes, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
+  },
+  {
+   "id": "bt-police",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Полицейский катер",
+   "faces": 9000,
+   "tex": 1024,
+   "l": 7.4,
+   "slab": false,
+   "prompt": "an original 1980s police patrol speedboat, a long white fiberglass hull with a wide dark blue stripe along the sides and a thin light blue stripe above it, a pointed bow, a small enclosed cabin with dark tinted windows in the middle, a short roof bar with red and blue lights on the cabin roof, a big black outboard engine at the stern, chrome rails, a round orange life ring on the cabin side, the whole boat in frame, no people, no water, no text, no letters",
+   "yaw": -90
+  },
+  {
+   "id": "pp-bag",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Сумка через плечо",
+   "faces": 3000,
+   "tex": 512,
+   "h": 0.3,
+   "slab": false,
+   "prompt": "an original small worn brown leather messenger bag seen from the front, a rectangular body with a rounded flap, one brass buckle, short stubs of a thin leather strap at the top corners, plain, no logos, no text",
+   "skirt": 0.0,
+   "posts": false
   }
  ]
 }

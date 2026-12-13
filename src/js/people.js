@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { rng, Batch, shade } from './geom.js';
 import { clips, sampleClip, blendPose, KEYS } from './folk.js';
 import { lightPatch, makeMain } from './gfx.js';
+import { CURB } from './map.js';
 const NY = { on: false };
 
 // люди-модели: чем человек занят, пока стоит; какие суставы берёт на себя взмах рукой
@@ -11,7 +12,7 @@ const KI = Object.fromEntries(KEYS.map((k, i) => [k, i]));
 const WAVE = [KI.aR, KI.eR, KI.hR];
 const _qo = new Float32Array(KEYS.length * 4), _ho = new Float32Array(3); // разовое движение и падение
 const _q1 = new Float32Array(KEYS.length * 4), _q2 = new Float32Array(KEYS.length * 4), _q3 = new Float32Array(KEYS.length * 4), _h1 = new Float32Array(3), _h2 = new Float32Array(3), _h3 = new Float32Array(3);
-const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _w3 = new THREE.Vector3(), _w4 = new THREE.Vector3(), _w5 = new THREE.Vector3();
+const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _w3 = new THREE.Vector3(), _w4 = new THREE.Vector3(), _w5 = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
 const _tint = [0, 0, 0, 0], _m2 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _q5 = new THREE.Quaternion(), _p2 = new THREE.Vector3();
 const ACC = ['hat', 'cap', 'bag', 'glasses', 'umb', 'santa', 'beard', 'gun'];
 const ARM_R = [KI.aR, KI.eR, KI.hR], ARM_L = [KI.aL, KI.eL, KI.hL], ARMS = [...ARM_R, ...ARM_L];
@@ -57,7 +58,7 @@ export function randomLook(R, o = {}) {
 }
 // Кто кем выглядит. Вид человека (модель из Tripo) выбирается по описанию: форма — полицейский, фартук — продавец,
 // пляж — в купальном, платье и юбка — женщины, брюки — чаще костюм, шорты — парень или турист.
-export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop', rico: 'pd-rico', mech: 'pd-mech', cashier: 'pd-cashier' }; // rico — герой (этап 2): модель по концептам, со своими цветами
+export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop', rico: 'pd-rico', mech: 'pd-mech', cashier: 'pd-cashier', thug1: 'pd-thug1', thug2: 'pd-thug2', guard: 'pd-guard', teller: 'pd-teller' }; // rico — герой (этап 2): модель по концептам, со своими цветами; громилы банд, охранник и кассир банка — этап 9
 export function castOf(L) {
   if (L.cast) return L.cast;
   const pick = (L.h * 131.7 + ((L.top >>> 0) & 255) * 0.0137) % 1, fem = L.hairLong || L.legs === 'skirt' || L.legs === 'dress';
@@ -72,7 +73,8 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 // Модели из кода: ствол смотрит по +Z, верх — по +Y, рукоять — в начале координат (там кисть). Размеры чуть больше настоящих,
 // чтобы оружие читалось сверху. Рисуется только у вооружённых людей в кадре (не больше WPN_MAX каждого вида).
 const WPN_MAX = 24;
-export const WPN_IDS = ['pistol', 'smg', 'shotgun', 'rifle', 'bat'];
+const HELD = { camera: 1, phone: 1 }; // держат в кисти, а не вдоль предплечья
+export const WPN_IDS = ['pistol', 'smg', 'shotgun', 'rifle', 'bat', 'camera', 'phone']; // camera и phone — не оружие: фотоаппарат и трубка телефона-автомата (этап 9)
 function weaponGeo(id) {
   const b = new Batch(), D = 0x2b2a33, D2 = 0x3c3b47, ST = 0x8a8f9c, WD = 0x9a6238, WD2 = 0x7c4a28;
   // брусок от z0 до z1 (по стволу), по высоте от y0 до y1, шириной w
@@ -81,6 +83,8 @@ function weaponGeo(id) {
   else if (id === 'smg') { bar(-0.1, 0.24, 0.0, 0.1, 0.06, D); bar(0.24, 0.33, 0.03, 0.07, 0.034, ST); bar(-0.04, 0.035, -0.24, 0.0, 0.045, D2); bar(-0.2, -0.1, 0.055, 0.085, 0.03, D2); bar(0.0, 0.18, 0.1, 0.12, 0.02, D2); }
   else if (id === 'shotgun') { bar(-0.42, -0.1, -0.06, 0.05, 0.055, WD); bar(-0.1, 0.2, -0.02, 0.07, 0.06, D); bar(0.2, 0.78, 0.03, 0.07, 0.036, ST); bar(0.2, 0.7, -0.015, 0.025, 0.036, D2); bar(0.3, 0.5, -0.04, 0.03, 0.062, WD2); bar(-0.06, 0.0, -0.13, -0.02, 0.045, WD2); }
   else if (id === 'rifle') { bar(-0.4, -0.12, -0.05, 0.045, 0.05, WD); bar(-0.12, 0.34, -0.01, 0.075, 0.055, D); bar(0.34, 0.72, 0.03, 0.06, 0.028, ST); bar(0.34, 0.56, -0.012, 0.03, 0.05, WD2); bar(0.06, 0.14, -0.22, -0.01, 0.042, D2); bar(-0.07, -0.01, -0.14, -0.01, 0.044, D2); bar(0.6, 0.63, 0.06, 0.1, 0.014, D2); }
+  else if (id === 'camera') { b.box(0, -0.045, 0, 0.15, 0.09, 0.07, D); b.box(0.045, 0.045, 0, 0.04, 0.025, 0.05, D2); b.push(new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0, 0.035)); b.cyl(0, 0, 0, 0.03, 0.03, 0.06, 10, D2); b.pop(); b.box(-0.05, 0.01, 0.036, 0.03, 0.02, 0.004, 0xbfe8ff); } // плёночная камера: корпус, видоискатель, объектив вперёд
+  else if (id === 'phone') { b.box(0, -0.09, 0, 0.045, 0.2, 0.05, 0x2a2a30); b.box(0, 0.02, 0.02, 0.06, 0.05, 0.06, 0x2a2a30); b.box(0, -0.2, 0.02, 0.06, 0.05, 0.06, 0x2a2a30); } // трубка: ручка, наушник сверху, микрофон снизу
   else { // бита: от рукояти к толстому концу
     b.push(new THREE.Matrix4().makeRotationX(Math.PI / 2));
     b.cyl(0, -0.12, 0, 0.03, 0.024, 0.08, 7, D2); b.cyl(0, -0.04, 0, 0.024, 0.03, 0.34, 7, 0xe2bd84); b.cyl(0, 0.3, 0, 0.03, 0.056, 0.5, 7, 0xe2bd84); b.cyl(0, 0.8, 0, 0.056, 0.05, 0.05, 7, shade(0xe2bd84, 0.9));
@@ -142,6 +146,7 @@ export class People {
   putWeapon(id, T, row, mat, yaw) {
     const m = this.wpn[id]; if (!m || m.count >= WPN_MAX) return;
     const h = T.kBoneHandR * 3, e = T.kBoneForeR * 3;
+    if (HELD[id]) { T.point(row, T.kBoneHandR, T.rp[h], T.rp[h + 1], T.rp[h + 2], _w1).applyMatrix4(mat); _m2.makeRotationY(yaw + (id === 'phone' ? 1.25 : 0)).setPosition(_w1.x + Math.sin(yaw) * 0.04, _w1.y + (id === 'phone' ? 0.1 : 0.02), _w1.z + Math.cos(yaw) * 0.04); m.setMatrixAt(m.count++, _m2); return; } // фотоаппарат — объективом туда, куда смотрит человек; трубка — у уха
     T.point(row, T.kBoneHandR, T.rp[h], T.rp[h + 1], T.rp[h + 2], _w1).applyMatrix4(mat); T.point(row, T.kBoneForeR, T.rp[e], T.rp[e + 1], T.rp[e + 2], _w2).applyMatrix4(mat);
     _w3.subVectors(_w1, _w2).normalize(); // куда смотрит предплечье
     // «верх» оружия: рука вперёд — небо; рука опущена — туда, куда смотрит человек
@@ -260,6 +265,7 @@ export class People {
   // раз в кадр: позы и места тех, кто в круге радиуса r вокруг точки (cx, cz), — в таблицы видов; остальные не рисуются
   draw(cx, cz, r) {
     const M = this.m, on = this.folk && this.folkOk;
+    if (this.sbag) this.sbag.mesh.visible = this.sbag.strap.visible = false; // сумка Рико видна, только если его нарисовали в этом кадре
     for (const t of this.types) { t.begin(); t.mesh.castShadow = this.folkShadow; }
     for (const id of WPN_IDS) this.wpn[id].count = 0;
     let acc = false, shown = 0, pax = 0;
@@ -279,6 +285,25 @@ export class People {
     for (const id of WPN_IDS) if (this.wpn[id].count) this.wpn[id].instanceMatrix.needsUpdate = true;
     if (acc) for (const k of ACC) M[k].instanceMatrix.needsUpdate = true;
     this.shown = shown; this.shownPax = pax; // всего людей в кадре; из них пассажиров, сидящих в машине
+  }
+  // ---------- сумка через плечо (этап 2, модель — этап 9) ----------
+  // m — модель pp-bag (props.py: низ на высоте CURB − 2 см, длинная сторона по x); ремень — тонкая полоска от сумки к правому плечу
+  setBag(m, mat) {
+    if (!m || this.sbag) return false;
+    const g = m.geo.clone(); g.translate(0, -(CURB - 0.02) - 0.15, 0); g.rotateY(Math.PI / 2); // середина сумки — в начале координат; широкой стороной к бедру
+    const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.visible = false; mesh.scale.setScalar(1.05); mesh.name = 'rico-bag';
+    const sg = new THREE.BoxGeometry(0.05, 1, 0.014); const strap = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: 0x5a3220 })); strap.visible = false; strap.castShadow = true;
+    this.scene.add(mesh, strap); this.sbag = { mesh, strap }; return true;
+  }
+  shoulder(p, T, row, sc) {
+    const B = this.sbag; if (p.act === 'swim' || p.pose === 'sit' || p.pose === 'lie' || p.fall > 0.2) return;
+    const b = T.kBoneSpine * 3, side = Math.sign(T.rp[T.kBoneHandL * 3]) || 1; // в какую сторону по x у модели левая рука
+    T.point(row, T.kBoneSpine, T.rp[b] + side * 0.23 / sc, T.rp[b + 1] - 0.42 / sc, T.rp[b + 2] + 0.07 / sc, _w1); _w1.applyMatrix4(_m);
+    B.mesh.position.copy(_w1); B.mesh.quaternion.copy(_q); B.mesh.visible = true;
+    T.point(row, T.kBoneSpine, T.rp[b] - side * 0.12 / sc, T.rp[b + 1] + 0.12 / sc, T.rp[b + 2] + 0.15 / sc, _w2); _w2.applyMatrix4(_m); // правое плечо, спереди
+    T.point(row, T.kBoneSpine, T.rp[b] + side * 0.18 / sc, T.rp[b + 1] - 0.24 / sc, T.rp[b + 2] + 0.17 / sc, _w1); _w1.applyMatrix4(_m); // ремень идёт по груди к верху сумки
+    _w3.subVectors(_w2, _w1); const len = _w3.length(); _w3.multiplyScalar(1 / (len || 1));
+    B.strap.position.addVectors(_w1, _w2).multiplyScalar(0.5); B.strap.quaternion.setFromUnitVectors(_UP, _w3); B.strap.scale.set(1, len, 1); B.strap.visible = true;
   }
   // ---------- люди в машинах ----------
   // host — машина: host.seat(i) → {x, z, cy, k} (место в осях кузова) и host.seatObj() → её кузов (Object3D)
@@ -340,6 +365,9 @@ export class People {
       else if (p.act === 'punch' && !o) { const t = Math.min(1, p.actT / 0.28), sw = t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6, R = (p.side || 0) ? ARM_L : ARM_R; setX(R[0], -0.3 - 1.3 * sw); setX(R[1], -1.9 + 0.5 * sw); setX(R[2], -1.9 + 0.5 * sw); only = R; }
       else if (p.act === 'hands') { const w = Math.sin(p.actT * 9) * 0.05; for (const [A, sg] of [[ARM_R, -1], [ARM_L, 1]]) { setZ(A[0], sg * (2.5 + w)); setZ(A[1], sg * (2.75 + w)); setZ(A[2], sg * (2.75 + w)); } only = ARMS; }
       else if (p.act === 'cower') { for (const [A, sg] of [[ARM_R, -1], [ARM_L, 1]]) { setX(A[0], -2.2); setX(A[1], -3.0 + sg * 0.1); setX(A[2], -3.0); } only = ARMS; }
+      else if (p.act === 'photo') { for (const A of [ARM_R, ARM_L]) { setX(A[0], -1.15); setX(A[1], -2.65); setX(A[2], -2.65); } only = ARMS; } // фотоаппарат у лица двумя руками (этап 9)
+      else if (p.act === 'film') { setX(KI.aR, -1.35); setX(KI.eR, -1.95); setX(KI.hR, -1.95); } // снимает на камеру: рука с камерой у глаз
+      else if (p.act === 'phone') { setX(KI.aR, -0.55); setX(KI.eR, -2.95); setX(KI.hR, -2.95); } // трубка телефона-автомата у уха
       else if (p.act === 'swim') { // кроль (этап 8): рука идёт над головой, гребёт под себя к бедру и возвращается по воздуху; руки — в противофазе
         const t = p.actT * (p.moving ? 4.6 : 2.2); for (const [A, ph] of [[ARM_R, 0], [ARM_L, Math.PI]]) { const a = -Math.PI + ((t + ph) % (2 * Math.PI)); setX(A[0], a); setX(A[1], a - 0.25); setX(A[2], a - 0.25); } only = ARMS; }
       if (q !== _q3) blendPose(q, hip, _q3, _h3, Math.min(1, p.actT * 9), only);
@@ -373,6 +401,7 @@ export class People {
       else if (L.bag === 'tote') { const b = T.kBoneHandL * 3; on(M.bag, T.kBoneHandL, T.rp[b], T.rp[b + 1], T.rp[b + 2], 0.1, 0.26, 0.3, true, -0.2); }
       else if (L.bag === 'duffel') { const b = T.kBoneHandL * 3; on(M.bag, T.kBoneHandL, T.rp[b], T.rp[b + 1], T.rp[b + 2], 0.26, 0.3, 0.58, true, -0.26); } // сумка с добычей (этап 7)
       else if (L.bag === 'backpack') { const b = T.kBoneSpine * 3; on(M.bag, T.kBoneSpine, T.rp[b], T.rp[b + 1] - 0.03, T.back - 0.07 / sc, 0.3, 0.38, 0.14); }
+      else if (L.bag === 'shoulder' && this.sbag) { M.bag.setMatrixAt(i, ZERO); this.shoulder(p, T, row, sc); }
       else M.bag.setMatrixAt(i, ZERO);
       // зонт в дождь — у трёх из пяти стоящих и идущих; держится над головой прямо, чуть вперёд
       if (this.umbOn && !lie && p.pose !== 'sit' && (i * 3 + 1) % 5 < 3 && !(L.hat === 'straw')) { T.point(row, T.kBoneHead, H.c[0], H.c[1], H.c[2], _p2); _p2.applyMatrix4(_m); const us = 0.9 + ((i * 13) % 5) * 0.04; M.umb.setMatrixAt(i, _m2.compose(_p.set(_p2.x + Math.sin(p.a) * 0.12, _p2.y - 0.35 * us + H.r * sc * 0.4, _p2.z + Math.cos(p.a) * 0.12), _q, _s.set(us, us, us))); }
@@ -399,6 +428,7 @@ export class People {
     if (p.act === 'aim') { a2 = -1.5; f2 = 0; if (p.gun > 1) { a1 = -1.25; f1 = -0.2; } }
     else if (p.act === 'punch') { const t = Math.min(1, p.actT / 0.28), sw = t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6; a2 = -0.3 - 1.3 * sw; f2 = -1.4 + 1.2 * sw; }
     else if (p.act === 'hands' || p.act === 'cower') { a1 = a2 = -2.9; f1 = f2 = -0.2; }
+    else if (p.act === 'photo') { a1 = a2 = -1.2; f1 = f2 = -1.4; } else if (p.act === 'film') { a2 = -1.4; f2 = -0.5; } else if (p.act === 'phone') { a2 = -0.6; f2 = -2.3; } // этап 9
     else if (p.act === 'swim') { const t = p.actT * (p.moving ? 4.6 : 2.2); a1 = -Math.PI + (t % (2 * Math.PI)); a2 = -Math.PI + ((t + Math.PI) % (2 * Math.PI)); f1 = f2 = -0.2; }
     if (p.fall > 0) { const fk = Math.min(1, p.fall), fe = fk * fk * (3 - 2 * fk); tilt -= fe * (Math.PI / 2 - 0.06); baseY += fe * 0.1 - (p.sink || 0); l1 = l2 = k1 = k2 = 0; a1 = 0.2; a2 = -0.2; }
     const put = (mesh, j, ox, oy, oz, ax, sx = 1, syy = 1, sz = 1) => {
@@ -439,6 +469,7 @@ export class People {
     else if (L.bag === 'tote') { const th = arms[0][1]; put(M.bag, i, -0.3, hipY + 0.53 - 0.62 * Math.cos(th) - 0.12, -0.62 * Math.sin(th), 0, 0.1, 0.26, 0.3); }
     else if (L.bag === 'duffel') { const th = arms[0][1]; put(M.bag, i, -0.32, hipY + 0.53 - 0.62 * Math.cos(th) - 0.17, -0.62 * Math.sin(th), 0, 0.26, 0.3, 0.58); }
     else if (L.bag === 'backpack') put(M.bag, i, 0, hipY + 0.2, -0.17, 0, 0.3, 0.38, 0.14);
+    else if (L.bag === 'shoulder') put(M.bag, i, 0.24, hipY - 0.04, 0.02, 0, 0.1, 0.24, 0.32); // сумка через плечо — у фигурки из частей коробочкой у бедра
     else M.bag.setMatrixAt(i, ZERO);
     if (p.gun && p.act === 'aim' && !p.fall) put(M.gun, i, 0.245, hipY + 0.53 - 0.02, 0.6, 0, 1.1, 1.1, p.gun > 1 ? 2.1 : 1); else M.gun.setMatrixAt(i, ZERO);
   }

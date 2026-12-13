@@ -198,7 +198,8 @@ export class PlayerCar {
   }
   recalc() {
     const s = this.spec, u = this.up;
-    this.P = { vmax: s.vmax * (1 + 0.06 * u.engine) * (1 - DMG.speed * (this.damage || 0)), acc: s.acc * (1 + 0.13 * u.engine), brake: s.brake * (1 + 0.2 * u.brakes), grip: s.grip * (1 + 0.16 * u.tires), wb: this.S.ax1 - this.S.ax0, rollK: 1 - 0.2 * u.susp };
+    const fl = this.flat || 0; // пробитые шины (этап 9): каждая — медленнее и хуже держит дорогу
+    this.P = { vmax: s.vmax * (1 + 0.06 * u.engine) * (1 - DMG.speed * (this.damage || 0)) * (1 - 0.11 * fl), acc: s.acc * (1 + 0.13 * u.engine) * (1 - 0.08 * fl), brake: s.brake * (1 + 0.2 * u.brakes), grip: s.grip * (1 + 0.16 * u.tires) * (1 - 0.12 * fl), wb: this.S.ax1 - this.S.ax0, rollK: 1 - 0.2 * u.susp };
   }
   place(x, z, a, y) { this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.speed = 0; this.deck = null; this.el = 0; this.air = 0; this.fly = false; this.vy = 0; this.ramp = null; this.airPitch = 0; if (y) this.trackDeck(y); this.groundWheels(0, true); this.sync(0); }
   // Эстакада (этап 10.4): deck — полотно или узел, на котором машина ({ e, s, y } или { n, y }), el — высота.
@@ -239,6 +240,8 @@ export class PlayerCar {
         thr = -inp.abs.mag; st = clamp(d2 * 2.2, -1, 1);
       } else { st = clamp(-d * 2.0, -1, 1); thr = inp.abs.mag * clamp(1.25 - Math.abs(d) * 0.5, 0.4, 1); if (Math.abs(d) > 2.25) thr = -1; }
     }
+    // пробитые шины: машину водит из стороны в сторону и тянет к той, где спущено
+    if (this.flat > 0 && !this.locked) { this.flatT = (this.flatT || 0) + dt; const f = this.flats || [], pull = ((f[1] ? 1 : 0) + (f[3] ? 1 : 0) - (f[0] ? 1 : 0) - (f[2] ? 1 : 0)) * 0.07, k = Math.min(1, Math.abs(this.vf || 0) / 8); st = clamp(st + (Math.sin(this.flatT * 11) * 0.09 * this.flat + pull) * k, -1, 1); }
     // бак пуст: мотор молчит — можно только катиться и тормозить
     if (this.noFuel) { const v0 = this.vx * fx + this.vz * fz; thr = (thr < 0 && v0 > 0.5) || (thr > 0 && v0 < -0.5) ? thr : 0; }
     const sub = Math.max(1, Math.ceil(dt / 0.009)), h = dt / sub;

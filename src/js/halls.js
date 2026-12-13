@@ -3,6 +3,8 @@
 // крыши нет. Добыча: витрины (разбить и взять), кассы и фишки (взять), сейф и хранилище (взломать, потом взять).
 // Стены и мебель — препятствия; в дверь проходит человек, но не машина. Унёс добычу за дверь — налёт кончен (places.js),
 // а когда герой отошёл, дом встаёт на место.
+// Этап 9: у двери каждого зала — охранник (модель Tripo); сработала тревога — достаёт пистолет и стреляет, из зала не выходит.
+// В банке за стойкой — кассиры своей модели.
 import * as THREE from 'three';
 import { Batch, TBatch, rng } from './geom.js';
 import { makeMain, makeDepth, makeTex, canvasTex, U } from './gfx.js';
@@ -29,6 +31,8 @@ const FLOOR = CURB + 0.045, CUT_Y = CURB + 0.03, MODEL_Y = FLOOR - (CURB - 0.02)
 export const CASE = { sc: 1.35, glassY: 0.98 }; // витрина: тумба растянута вширь; колпак — от верха тумбы
 const HIDE = { b: 1, pot: 1, planter: 1, scooter: 1, palm: 1, lamp: 1, post: 1, rope: 1, table: 1, surf: 1, tree: 1 }; // что убрать вместе с домом
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const GUARD = { hp: 70, range: 13 }; // охранник зала: прочность и с какого расстояния стреляет
+const guardLook = (seed) => randomLook(rng(seed), { cast: 'guard', legs: 'pants', bag: null, hat: null, glasses: false });
 
 // ---------- где зал: дом за кругом, дверь, оси ----------
 // s — вдоль фасада (ось t), d — вглубь дома (против n); мир = дверь + t·s − n·d
@@ -243,6 +247,7 @@ const LAYOUT = {
     b.cyl(cs + 1.5, FLOOR + 1.07, cd - 0.45, 0.08, 0.05, 0.36, 8, C.gold); b.cyl(cs + 1.5, FLOOR + 1.43, cd - 0.45, 0.05, 0.16, 0.12, 10, 0xfff0c8, { g: GL(1) }); // лампа на стойке
     b.cyl(cs - 1.0, FLOOR + 1.07, cd - 1.6, 0.09, 0.07, 0.2, 10, C.gold); b.stamp(PROTO.plants[5] || PROTO.plants[0], cs - 1.0, FLOOR + 1.1, cd - 1.6, 0, 0.45); // цветы на стойке
     k.person(cs - 0.5, cd + 0.35, [0.5, -1], randomLook(rng(4242), { cast: 'cashier', legs: 'dress', top: 0x7a1f3a, hairLong: true, glasses: false, bag: null, hat: null }), { role: 'cashier' });
+    k.person(S1 - 2.1, 2.2, [-0.6, 1], guardLook(3131), { role: 'guard' }); // охранник у двери (этап 9)
     k.item('safe', S0 + 0.75, D - 1.0, { face: [1, 0] }); // сейф за стойкой
     b.box(S0 + 0.55, FLOOR, D - 1.0, 0.6, 1.05, 0.9, C.steelD); b.box(S0 + 0.87, FLOOR + 0.12, D - 1.0, 0.04, 0.8, 0.7, C.steel); b.cyl(S0 + 0.9, FLOOR + 0.55, D - 1.0, 0.11, 0.11, 0.05, 12, C.gold);
     k.box(S0 + 0.24, D - 1.5, S0 + 0.86, D - 0.5, 'counter');
@@ -285,9 +290,10 @@ const LAYOUT = {
     for (let i = 0; i < wins; i++) {
       const s = t0 + (i + 0.5) * step; k.glass.box(s, FLOOR + 1.45, td - 0.2, step - 0.1, 0.9, 0.02, 0xcfeff5); b.box(s, FLOOR + 1.16, td - 0.2, step - 0.1, 0.06, 0.06, C.gold);
       k.item('drawer', s, td + 0.55, {});
-      if (i < 2) k.person(s, td + 0.75, [0, -1], randomLook(rng(900 + i), { legs: 'pants', top: i ? 0x2a3a5a : 0x3a2a4a, bottom: 0x26304a, glasses: i === 0, bag: null, hat: null }), { role: 'teller' });
+      if (i < 2) k.person(s, td + 0.75, [0, -1], randomLook(rng(900 + i), { cast: 'teller', legs: 'pants', top: i ? 0x2a3a5a : 0x3a2a4a, bottom: 0x26304a, glasses: i === 0, bag: null, hat: null }), { role: 'teller' }); // кассир банка — своя модель (этап 9)
     }
     k.sign('БЭЙ ТРАСТ', (t0 + t1) / 2, D - 0.26, back, 3.4, 3.2, '#f2d27a');
+    k.person(S1 - 2.0, 2.2, [-0.7, 1], guardLook(3232), { role: 'guard' }); k.person(vs + 1.4, 2.4, [0.7, 1], guardLook(3233), { role: 'guard' }); // двое охранников у входа (этап 9)
     for (let i = 0; i < 3; i++) k.sconce(t0 + (i + 0.5) * (t1 - t0) / 3, D - 0.25, back);
     k.alarm(t1 + 1.0, D - 0.26, back);
     // зал: стол для бланков, ленты очереди, скамья, пальмы
@@ -313,6 +319,7 @@ const LAYOUT = {
     b.box((c0 + c1) / 2, FLOOR + 2.4, cd - 0.2, c1 - c0 + 0.1, 0.1, 0.1, C.gold);
     for (const f of [0.3, 0.7]) { const s = c0 + (c1 - c0) * f; b.box(s, FLOOR + 1.11, cd - 0.25, 0.8, 0.04, 0.3, C.goldD); k.item('drawer', s, cd + 0.6, {}); }
     k.person((c0 + c1) / 2, cd + 0.8, [0, -1], randomLook(rng(5151), { cast: 'cashier', legs: 'dress', top: 0x7a1f3a, hairLong: true, bag: null, hat: null }), { role: 'cashier' });
+    k.person(S1 - 2.0, 2.2, [-0.7, 1], guardLook(3333), { role: 'guard' }); // охранник у двери (этап 9)
     k.item('safe', c1 + 1.2, D - 0.75, { face: [0, -1] }); b.box(c1 + 1.2, FLOOR, D - 0.55, 0.95, 1.2, 0.6, C.steelD); b.box(c1 + 1.2, FLOOR + 0.12, D - 0.86, 0.78, 0.95, 0.04, C.steel); b.cyl(c1 + 1.2, FLOOR + 0.6, D - 0.9, 0.12, 0.12, 0.05, 12, C.gold);
     k.box(c1 + 0.7, D - 0.85, c1 + 1.7, D - 0.25, 'counter');
     k.sign('ФОРТУНА', (c0 + c1) / 2, D - 0.26, back, 3.4, 3.3, '#ff5fae');
@@ -461,6 +468,8 @@ export class Halls {
     // люди зала
     H.people = [];
     for (const s of H.staff0) { const p = g.people.add({ x: s.x, z: s.z, a: s.a, y: FLOOR, look: s.look, seed: 77 + H.people.length }); if (p) { p.static = true; p.role = s.role; p.home = { x: s.x, z: s.z, a: s.a }; p.dirty = true; H.people.push(p); } }
+    H.guards = []; H.guardSaid = false;
+    if (g.foes) for (const p of H.people) if (p.role === 'guard') { const a = g.foes.add(p, { kind: 'guard', team: 'hall:' + H.id, hp: GUARD.hp, gun: 'pistol', stay: true, range: GUARD.range, onDown: (q) => g.guardDown(q) }); a.floorY = true; p.acts = ['fold', 'look', 'relax']; H.guards.push(a); }
     this.alarmOn = false; this.busy = null;
     return H;
   }
@@ -473,6 +482,7 @@ export class Halls {
     for (const o of H.cols || []) removeCollider(o); H.cols = [];
     if (H.vaultCol) { removeCollider(H.vaultCol); H.vaultCol = null; }
     for (const o of H.hidden || []) restoreCollider(o); H.hidden = [];
+    for (const a of H.guards || []) g.foes.remove(a); H.guards = [];
     for (const p of H.people || []) g.people.remove(p); H.people = [];
   }
   // ---------- налёт внутри ----------
@@ -548,7 +558,9 @@ export class Halls {
       }
     }
     // люди: кассирша поднимает руки, гости приседают
-    if (robbing) for (const p of H.people) { const want = p.role === 'guest' ? 'cower' : 'hands'; if (p.act !== want) { p.act = want; p.actT = 0; p.static = false; } }
+    if (robbing) for (const p of H.people) { if (p.role === 'guard') continue; const want = p.role === 'guest' ? 'cower' : 'hands'; if (p.act !== want) { p.act = want; p.actT = 0; p.static = false; } }
+    // охрана: тревога — к оружию; герой со стволом в зале — тоже
+    for (const a of H.guards || []) { if (a.st === 'down') continue; a.watch = this.inside(hero.x, hero.z, H, 1); if (!a.hostile && ((this.alarmOn && robbing) || (hero.armed && hero.aimHold > 0 && a.watch))) { a.hostile = true; if (g.ui && !H.guardSaid) { H.guardSaid = true; g.ui.toast('Охрана открыла огонь!', 2.2, 'bad'); } } }
   }
   // сколько осталось взять и взято ли всё
   left(H = this.cur) { return H && H.loot ? H.loot.filter(o => o.st !== 'empty' && o.kind !== 'vault').length : 0; }

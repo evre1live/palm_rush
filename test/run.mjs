@@ -255,7 +255,7 @@ await run('рико и оружие', `
   eq(f0 > 0.75 && f0 < 2.6 && Math.abs(f1 - 2.6) < 0.01, 'убитый падает клипом «fall» и лежит на последнем кадре: ' + f0.toFixed(2) + ' → ' + f1.toFixed(2));
   d.sim(1.5); eq(k0 > 0.75 && w2.st !== 'knock' && w2.p.fall === 0 && !(w2.p.an && w2.p.an.fall), 'сбитый машиной падает клипом и встаёт: ' + k0.toFixed(2) + ', теперь ' + w2.st + ' (t ' + w2.t.toFixed(1) + ', fall ' + w2.p.fall.toFixed(2) + ')');
   // посадка: в логике — сразу за рулём; на картинке герой идёт к открытой двери, дверь закрывается за ним
-  const c = g.vehicles.list.filter(c => !c.dead && c.doors && c.doors.length).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+  const c = g.vehicles.list.filter(c => !c.dead && c.doors && c.doors.length).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0] || g.vehicles.spawn('taxi', null, h.x - 8, h.z, 0, {}); // на стоянках рядом могут оказаться машины без дверей-деталей — тогда своё такси
   const dp = c.doorPoint(1, {}); tp(dp.x, dp.z); d.sim(0.2); g.enter();
   const b0 = g.board.list[0], ghost = b0 && b0.p; eq(h.mode === 'car' && ghost && g.rider && !g.rider.on, 'сел: за рулём сразу, двойник героя идёт к двери, водитель в салоне пока скрыт');
   d.sim(0.25); const op1 = c.doorOpen[0]; d.sim(0.9);
@@ -432,8 +432,8 @@ await run('звук', `
   snd.play('alarm', 1); await wait(900); const ag = snd.L.alarm.g.gain.value; eq(ag > 0.5, 'сигнализация воет: громкость ' + ag.toFixed(2));
   // шум районов: у пляжа — прибой и люди, в порту — порт, у рынка — рынок, у клуба — клуб
   const Z = (x, z) => d.zonesAt(x, z, {}), mk = place('market'), cl = place('club');
-  const zs = { 'пляж': Z(M.BEACH.x0 + 4, 0).beach, 'порт': Z((M.PORT.x0 + M.PORT.x1) / 2, M.PORT.z0 + 20).port, 'рынок': Z(mk.x, mk.z + 3).market, 'клуб': Z(cl.x, cl.z + 3).club, 'даунтаун': Math.max(...Object.values(Z(-190, -190))) };
-  eq(zs['пляж'] > 0.95 && zs['порт'] > 0.95 && zs['рынок'] > 0.95 && zs['клуб'] > 0.95 && zs['даунтаун'] < 0.05, 'районы: ' + Object.entries(zs).map(([k, v]) => k + ' ' + v.toFixed(2)).join(', '));
+  const zd = Z(-190, -190), zs = { 'пляж': Z(M.BEACH.x0 + 4, 0).beach, 'порт': Z((M.PORT.x0 + M.PORT.x1) / 2, M.PORT.z0 + 20).port, 'рынок': Z(mk.x, mk.z + 3).market, 'клуб': Z(cl.x, cl.z + 3).club, 'даунтаун': zd.downtown, 'прочее в даунтауне': Math.max(zd.beach, zd.port, zd.market, zd.club) };
+  eq(zs['пляж'] > 0.95 && zs['порт'] > 0.95 && zs['рынок'] > 0.95 && zs['клуб'] > 0.95 && zs['даунтаун'] > 0.95 && zs['прочее в даунтауне'] < 0.05, 'районы: ' + Object.entries(zs).map(([k, v]) => k + ' ' + v.toFixed(2)).join(', ')); // даунтаун со своим шумом — с этапа 9
   snd.ambient(0, 0.3, 'city', 0, Z(M.BEACH.x0 + 4, 0)); await wait(1800);
   const gv = k => snd.L[k] ? snd.L[k].g.gain.value : -1;
   eq(gv('amb_beach') > 0.6 && gv('amb_port') < 0.05 && gv('amb_club') < 0.05, 'на пляже днём: прибой и люди ' + gv('amb_beach').toFixed(2) + ', порт ' + gv('amb_port').toFixed(2) + ', клуб ' + gv('amb_club').toFixed(2));
@@ -602,7 +602,7 @@ await run('вода', `
     g.police.atLeast(3); keys(0.5, 0.25); let seen = false, near = 1e9; for (let i = 0; i < 70 && !(F.stats.shots && F.stats.rams); i++) { d.sim(0.5); seen = seen || g.police.seen; for (const c of F.cops) near = Math.min(near, Math.hypot(c.x - b4.x, c.z - b4.z)); }
     const c0 = F.cops[0];
     eq(F.cops.length >= 1 && F.cops.length <= 2 && F.stats.copBoats >= 1, 'на трёх звёздах — полицейские катера: ' + F.cops.length + ' (вызвано ' + F.stats.copBoats + ')');
-    eq(!!c0 && c0.cop && !!c0.bar && !!c0.crew && (!d.MODELS['bt-speed'] || !c0.model || c0.model.material.customProgramCacheKey() === 'propTexPolice'), 'у полицейского катера мигалка, полицейский за штурвалом, корпус в цветах береговой охраны');
+    eq(!!c0 && c0.cop && !!c0.bar && !!c0.crew && (!c0.model || (c0.model.userData.id === 'bt-police' ? c0.model.material.customProgramCacheKey() !== 'propTexPolice' : c0.model.material.customProgramCacheKey() === 'propTexPolice')), 'у полицейского катера мигалка, полицейский за штурвалом, корпус в цветах береговой охраны' + (c0 && c0.model ? ' (модель ' + c0.model.userData.id + ')' : '')); // своя модель — с этапа 9
     eq(near < 12 && seen && (F.stats.shots > 0 || F.stats.rams > 0), 'катера догнали (ближе ' + near.toFixed(0) + ' м): выстрелов ' + F.stats.shots + ', таранов ' + F.stats.rams + ', прочность катера ' + Math.round(b4.hp));
     g.police.clear(true); keys(0); d.sim(6); eq(F.cops.length <= 2 && F.cops.every(c => c.st), 'розыск снят — катера уходят'); d.sim(30); eq(F.cops.length === 0, 'катера полиции ушли за кадр'); }
   // пловца на двух звёздах подбирают из воды
@@ -612,6 +612,85 @@ await run('вода', `
   { const raw = JSON.parse(localStorage.getItem('palmrush.v1')); const old = { ...raw, mission: 7 }; delete old.story; localStorage.setItem('palmrush.v1', JSON.stringify(old)); d.start(false); const m8 = S.mission; S.mission = 0; S.story = 8; d.save();
     eq(m8 === 8, 'сохранение до этапа 8 с пройденным сюжетом (7 дел) — теперь 8 из 8'); }
   g.police.off = false; g.auto = null;
+`);
+
+await run('полиция и жители', `
+  // этап 9: модели, сумка Рико, банды, охрана залов, вертолёт, заслоны и шипы, спецназ, укрытия, смена машины, жители, скорая, звуки
+  fresh(); const P = g.police, snd = d.sound, pl = n => snd.plays[n] || 0, MAN = d.MODELS;
+  eq(['pd-thug1', 'pd-thug2', 'pd-guard', 'pd-teller', 'bt-police', 'pp-bag'].every(id => MAN[id]), 'модели этапа 9 в манифесте: громилы, охранник, кассир банка, полицейский катер, сумка');
+  eq(h.p.look.bag === 'shoulder', 'у Рико сумка через плечо');
+  if (d.people.sbag) { d.people.draw(h.x, h.z, 40); const on = d.people.sbag.mesh.visible && d.people.sbag.strap.visible; eq(on, 'сумка видна на герое (с ремнём)'); } else eq(!d.people.folk, 'сумка — модель, если люди — модели');
+  // банды
+  const GG = g.gangs.list, cob = g.gangs.of('cobra'), sha = g.gangs.of('shark');
+  eq(GG.length === 2 && GG.every(G => G.groups.length === 3 && G.members.length === 9), 'две банды по три кучки, по 9 человек');
+  eq(cob.groups.every(q => M.districtAt(q.x, q.z) === 'Старый рынок') && sha.groups.every(q => M.districtAt(q.x, q.z) === 'Доки'), '«Кобры» стоят на Старом рынке, «Акулы» — в Доках');
+  eq(cob.members[0].p.look.cast === 'thug1' && sha.members[0].p.look.cast === 'thug2' && cob.members.slice(1, 3).every(a => a.p.look.top === 0x8fdc3a), 'главари — свои модели, остальные — в цветах банды');
+  { const q = cob.groups[0]; tp(q.x + 6.5, q.z); const w0 = pl('gang1_a'); d.sim(0.4); eq(pl('gang1_a') > w0 && cob.groups[0].members.every(a => a.watch), 'подошёл к «Кобрам» — окликнули («Эй! Это район Кобр!») и смотрят на него'); }
+  { const q = cob.groups[0]; g.god = false; h.health = 100; h.armor = 0; tp(q.x + 2.6, q.z); const b0 = pl('gang1_b'); d.sim(4); eq(cob.hostile && pl('gang1_b') > b0, 'торчит рядом — напали: ' + cob.why); d.sim(4); eq(h.health < 100, 'бьют и стреляют: здоровье ' + h.health.toFixed(0)); h.health = 100; g.god = true; }
+  { const n0 = g.pickups.list.filter(i => i.kind === 'cash').length; for (const a of cob.groups[0].members) g.foes.hurt(a, 999, h.x, h.z, 'shot'); eq(cob.groups[0].members.every(a => a.st === 'down') && g.pickups.list.filter(i => i.kind === 'cash').length > n0, 'кучка повержена — выпали деньги'); }
+  { const q = cob.groups[0]; tp(q.x + 230, q.z - 60); d.sim(16); eq(!cob.hostile && cob.members.every(a => !a.hostile), 'ушёл далеко — «Кобры» успокоились'); d.sim(46); eq(cob.groups[0].members.every(a => a.st === 'idle' && a.p.vis), 'убитые снова стоят на своём месте'); }
+  { const q = sha.groups[1]; tp(q.x + 9, q.z); S.guns.pistol = 1; S.ammo.pistol = 30; g.cycle(1, 'pistol'); h.cool = 0; g.attack({ x: 0, z: 1 }); d.sim(0.2); eq(sha.hostile && sha.why === 'shots', 'выстрел рядом с «Акулами» — напали'); for (const G of GG) { G.hostile = false; for (const a of G.members) a.hostile = false; } tp(q.x + 200, q.z); d.sim(0.5); }
+  // охрана залов, кассиры банка
+  { const bk = g.halls.byId.bank; g.halls.open(bk, 6000); const tel = bk.people.filter(p => p.role === 'teller'), gu = bk.guards || []; eq(tel.length === 2 && tel.every(p => p.look.cast === 'teller') && gu.length === 2 && gu.every(a => a.p.look.cast === 'guard'), 'банк: кассиры — своя модель (' + tel.length + '), охранников ' + gu.length); g.halls.close(); }
+  { fresh(); g.god = false; h.health = 100; h.armor = 0; S.guns.pistol = 1; S.ammo.pistol = 30; g.cycle(1, 'pistol'); const jp = place('jewel'); tp(jp.x, jp.z); g.hud(0.1); g.use(); const H = g.halls.cur, gd = H && H.guards[0]; eq(!!gd && !gd.hostile, 'ювелирный: у двери охранник, пока спокоен');
+    const iw = H.W(0.5, 2.6); h.place(iw[0], iw[1], 0); d.sim(2.5); eq(gd.hostile && gd.p.act === 'aim', 'тревога — охранник достал пистолет');
+    const h0 = h.health, s0 = pl('shot'); d.sim(5); eq(h.health < h0 || pl('shot') >= s0 + 2, 'охранник стреляет: выстрелов ' + (pl('shot') - s0) + ', здоровье ' + h0.toFixed(0) + ' → ' + h.health.toFixed(0)); h.health = 100;
+    const pk = g.pickups.list.length; g.foes.hurt(gd, 999, h.x, h.z, 'shot'); d.sim(0.2); eq(gd.st === 'down' && g.pickups.list.length > pk, 'охранник убит — выпал пистолет'); g.places.endRob(false); g.halls.close(); }
+  // вертолёт: прилетает на четырёх звёздах, находит пятном, в укрытии не видит, сбивается
+  fresh(); g.god = true; tp(M.BEACH.x0 + 12, 30); P.atLeast(4); const HL = g.heli; let tt = 0; while (tt < 30 && !HL.sees) { d.sim(0.5); tt += 0.5; }
+  eq(HL.on && HL.st === 'track' && HL.sees, 'вертолёт прилетел и нашёл героя пятном за ' + tt.toFixed(1) + ' с (на экране в ' + Math.hypot(HL.seenAt().x - h.x, HL.seenAt().z - h.z).toFixed(0) + ' м)');
+  eq(HL.beam.visible && HL.spotM.visible && Math.hypot(HL.sx - h.x, HL.sz - h.z) < 5, 'луч прожектора и пятно на герое');
+  { const B = M.BRIDGES.find(q => q.id === 'sunsetW'), bt = g.fleet.list.find(o => o.kind === 'speed'); tp(bt.x + Math.cos(bt.a) * (bt.wid / 2 + 0.6), bt.z - Math.sin(bt.a) * (bt.wid / 2 + 0.6)); g.enter(); bt.x = (B.x0 + B.x1) / 2 + 3; bt.z = B.z; bt.vx = bt.vz = 0; bt.a = Math.PI / 2; bt.sync(); d.sim(3);
+    eq(h.mode === 'boat' && g.cover && g.cover.name === 'под мостом' && !HL.sees && !g.heliSees, 'под мостом на катере — вертолёт не видит (' + (g.cover ? g.cover.name : '—') + ')'); g.leaveBoat(true); tp(M.BEACH.x0 + 12, 30); d.sim(0.3); }
+  { const n0 = HL.stats.downed; g.heliHit(9999); eq(HL.st === 'crash', 'вертолёт подбит — падает'); let t2 = 0; while (HL.on && t2 < 12) { d.sim(0.25); t2 += 0.25; } eq(!HL.on && HL.stats.downed === n0 + 1, 'упал и взорвался за ' + t2.toFixed(1) + ' с'); }
+  { HL.cool = 0; P.atLeast(5); let t3 = 0; while (t3 < 40 && HL.stats.shots < 1) { d.sim(0.5); t3 += 0.5; } eq(HL.stats.shots >= 1, 'пять звёзд — снайпер с вертолёта стреляет (' + HL.stats.shots + ' за ' + t3.toFixed(0) + ' с)'); }
+  // спецназ на пяти звёздах
+  { let t4 = 0; while (t4 < 50 && !P.cops.some(a => a.swat)) { d.sim(0.5); t4 += 0.5; } const sw = P.cops.filter(a => a.swat);
+    eq(sw.length === 4 && sw.every(a => a.hp === 90 && a.p.look.top === 0x23262e) && P.stats9.swat >= 1, 'спецназ: чёрный фургон, четверо в чёрном (прочность 90) за ' + t4.toFixed(0) + ' с' + (sw.length === 4 ? '' : ' [фургоны: ' + g.traffic.cars.filter(c => c.swat).map(c => Math.hypot(c.x - h.x, c.z - h.z).toFixed(0) + ' м, v ' + c.v.toFixed(1) + ', out ' + (c.out || 0) + ', hot ' + c.hot).join('; ') + '; выезжал ' + P.stats9.swat + ', звёзд ' + P.stars + ', герой ' + h.mode + ' ' + h.x.toFixed(0) + ',' + h.z.toFixed(0) + ']')); }
+  // заслон на мосту через залив и шипы
+  fresh(); g.god = true; { const B = M.BRIDGES.find(q => q.id === 'bay'), c = g.vehicles.spawn('sport', null, B.x0 - 120, B.z, Math.PI / 2, {}); h.place(c.x - 0.5, c.z + 2); d.sim(0.05); g.enter(); d.sim(1.2);
+    c.hurt = () => {}; for (const q of [...g.traffic.cars]) if (q.cop) g.traffic.removeCar(q); P.spawnT = 999; // для проверки: машина не горит, патрули не таранят сзади
+    P.atLeast(3); P.spawnT = 999; drive(1); let t5 = 0;
+    const vBase = c.P.vmax; g.blocks.stripT = 99; while (t5 < 8 && !g.blocks.blocks.length) { d.sim(0.25); t5 += 0.25; } const bk = g.blocks.blocks[0];
+    eq(!!bk && bk.B.id === 'bay' && bk.cars.length >= 3 && bk.cops.length === 3 && bk.strip && bk.strip.len > 12, 'три звезды, машина идёт к мосту — заслон: ' + (bk ? bk.cars.length + ' машины, ' + bk.cops.length + ' полицейских, шипы ' + bk.strip.len.toFixed(1) + ' м, у дальнего конца моста' : 'нет'));
+    eq(bk && bk.cars.every(q => q.bar && q.kind === 'police') && bk.cops.every(a => a.st === 'post'), 'у машин заслона мигалки, полицейские на посту');
+    for (const q of [...g.traffic.cars]) if (Math.abs(q.z - B.z) < B.half + 4 && q.x > B.x0 - 30 && q.x < B.x1 + 30) g.traffic.removeCar(q); // поток на мосту встал бы в очередь у заслона — для проверки мост пустой
+    const bp0 = bk ? bk.cars.map(q => [q.x, q.z]) : []; let t6 = 0; while (t6 < 25 && !(c.flat > 0)) { d.sim(0.2); t6 += 0.2; }
+    eq(c.flat >= 2 && pl('tire_pop') > 0, 'проехал по шипам: пробито колёс ' + c.flat + ', хлопок');
+    eq(c.P.vmax < vBase * 0.8, 'с пробитыми шинами медленнее: ' + (c.P.vmax * 3.6).toFixed(0) + ' км/ч вместо ' + (vBase * 3.6).toFixed(0));
+    const moved = () => bk.cars.filter((q, k) => Math.hypot(q.x - bp0[k][0], q.z - bp0[k][1]) > 0.2).length; { let t9 = 0; while (t9 < 12 && !bk.passed && !moved()) { d.sim(0.25); t9 += 0.25; } }
+    eq(moved() >= 1 || bk.passed, 'заслон: в машины врезался или проскочил (сдвинуто машин ' + moved() + (bk.passed ? ', проскочил' : '') + ')' + (bk.passed || g.blocks.stats.rammed ? '' : ' [герой x ' + h.x.toFixed(1) + ' z ' + h.z.toFixed(1) + ', заслон x ' + bk.x.toFixed(0) + ', v ' + (c.speed * 3.6).toFixed(0) + ', шин ' + c.flat + ', заслонов ' + g.blocks.blocks.length + ', машин потока рядом ' + g.traffic.cars.filter(q => Math.hypot(q.x - h.x, q.z - h.z) < 15).length + ']'));
+    g.places.spray(c, 0, false); eq(!c.flat && c.P.vmax > vBase * 0.99, 'ремонт — шины целы'); drive(0); }
+  // одиночная лента шипов на улице
+  { g.blocks.clear(); P.clear(true); const c = g.vehicles.spawn('sport', null, -240, M.HZ[3] + 2, Math.PI / 2, {}); c.hurt = () => {}; tp(c.x - 0.5, c.z + 2); d.sim(0.05); g.enter(); d.sim(0.5); P.atLeast(3); P.spawnT = 999; g.blocks.stripT = 99; const s = g.blocks.addStrip(c.x + 30, c.z, 0, 12); /* без розыска одиночные шипы убирают */ c.vx = 0; c.vz = 0; c.x = s.x - 10; c.z = s.z; c.a = Math.PI / 2; c.vx = 14; c.sync && c.sync(0); drive(0.6); d.sim(2.5); eq(c.flat > 0, 'лента шипов поперёк дороги прокалывает шины: ' + c.flat + (c.flat > 0 ? '' : ' [за рулём ' + (h.car === c) + ', x ' + c.x.toFixed(1) + ' лента ' + s.x.toFixed(1) + ']')); g.blocks.clear(); P.clear(true); drive(0); }
+  // смена машины и укрытия
+  { P.atLeast(2); P.met = true; P.seen = false; P.unseen = 2; const ok = P.swap(); eq(ok && P.desc === 0 && P.unseen > 5.5, 'пересел, пока не видят: приметы не те, розыск тает быстрее (' + P.unseen.toFixed(1) + ' с)'); P.clear(true); }
+  { const far = { x: 99999, z: 99999, foot: true, speed: 0, down: false, armed: false }; P.atLeast(2); P.met = true; P.filmed = false; P.cover = 0; P.unseen = 0; P.update(0.5, far); const u0 = P.unseen; P.cover = 1; P.unseen = 0; P.filmed = false; P.update(0.5, far); const u1 = P.unseen; P.clear(true); P.cover = 0;
+    eq(u1 > u0 * 2 && u0 > 0.4, 'в укрытии розыск тает быстрее: за 0,5 с ' + u0.toFixed(2) + ' → ' + u1.toFixed(2)); }
+  { if (h.car) g.leaveCar(true); const lb = M.blocks.find(b => b.lane); tp((lb.lane.x0 + lb.lane.x1) / 2, lb.lane.z); const cv = g.coverAt(h); eq(cv && cv.name === 'под навесами рынка' && cv.air, 'улочка рынка — укрытие и от вертолёта'); }
+  { let pt = null; for (let x = M.PORT.x0 + 4; x < M.DOCK.x1 && !pt; x += 2) for (let z = M.PORT.z0 + 4; z < M.PORT.z1 - 4 && !pt; z += 2) { if (M.surface(x, z) === 'water') continue; const q = { x, z }; M.pushOut(q, 0.4); if (Math.hypot(q.x - x, q.z - z) > 0.01) continue; const n = M.queryColliders(x, z, 5.5, []).filter(o => o.tag === 'cont').length; if (n >= 3) pt = q; }
+    if (pt) { tp(pt.x, pt.z); eq(g.coverAt(h) && g.coverAt(h).name === 'между контейнерами', 'между контейнерами в порту — укрытие'); } else eq(false, 'в порту не нашлось прохода между контейнерами'); }
+  // пешая погоня: полицейский бегом сносит ящик на рынке
+  { const it = g.crates.items.find(q => q.alive); const ag = P.addCop(it.x - 3, it.z, Math.PI / 2, {}); P.atLeast(2); const s0 = P.stats9.smashed; for (let i = 0; i < 30 && it.alive; i++) { P.step(ag, it.x - ag.p.x, it.z - ag.p.z, 5, 1 / 30); } eq(!it.alive && P.stats9.smashed > s0, 'полицейский бегом сносит ящик с фруктами'); P.clear(true); }
+  // жители: туристы фотографируют, свидетели снимают и звонят, скорая
+  { const C = g.citizens; eq(C.photos.length >= 3 && C.photos.every(q => q.p.wpn === 'camera'), 'туристов с фотоаппаратами: ' + C.photos.length); const ph = C.photos[0]; tp(ph.p.x + 4, ph.p.z + 2); const s0 = C.stats.photos; d.sim(9); eq(C.stats.photos > s0 && ph.hero, 'турист фотографирует героя (снимков ' + (C.stats.photos - s0) + ')'); }
+  { fresh(); g.god = true; const C = g.citizens; const bo = C.booths[3]; tp(bo.x + 14, bo.z + 4); d.sim(0.2); for (const w of g.peds.walkers) if (w.st === 'film') w.st = 'walk';
+    const w0 = g.peds.walkers.filter(w => w.st === 'walk' && !w.cop).sort((a, b2) => Math.hypot(a.p.x - h.x, a.p.z - h.z) - Math.hypot(b2.p.x - h.x, b2.p.z - h.z))[0]; w0.p.x = h.x + 7; w0.p.z = h.z;
+    const called0 = C.stats.called, cr = C.crime, cn = P.copNear; P.copNear = () => false; C.crime = () => {}; P.crime('shots', h.x, h.z); C.crime = cr; P.copNear = cn; const cl = C.callers[0] || { w: {}, done: true }; // патруль рядом сделал бы свидетеля ненужным
+    eq(!!cl && cl.w.st === 'call' && P.stars === 0, 'свидетель (полиции рядом нет) бежит к телефону-автомату; розыска пока нет');
+    let t7 = 0; while (t7 < 30 && !P.stars) { d.sim(0.5); t7 += 0.5; } eq(P.stars >= 1 && C.stats.called === called0 + 1 && pl('booth_call') > 0, 'дозвонился через ' + t7.toFixed(1) + ' с — розыск ' + P.stars + ' зв.');
+    P.clear(true); for (const w of g.peds.walkers) if (w.st === 'film') w.st = 'walk'; const w1 = g.peds.walkers.filter(w => w.st === 'walk' && !w.cop && w !== cl.w).sort((a, b2) => Math.hypot(a.p.x - h.x, a.p.z - h.z) - Math.hypot(b2.p.x - h.x, b2.p.z - h.z))[0]; w1.p.x = h.x + 7; w1.p.z = h.z;
+    P.copNear = () => false; C.crime = () => {}; P.crime('punch', h.x, h.z); C.crime = cr; P.copNear = cn; const c2 = C.callers.find(q => !q.done) || { w: w1, done: false }; d.sim(1); g.peds.hurt(c2.w, 5, h.x, h.z, 'shot'); d.sim(0.5);
+    eq(c2.done && !c2.ok && C.stats.stopped >= 1 && P.stars === 0, 'напугал свидетеля по дороге — не дозвонился, розыска нет'); }
+  { fresh(); g.god = true; const C = g.citizens; C.reset(); tp(M.BEACH.x0 + 10, 20); d.sim(0.2); g.police.off = true; const w = g.peds.walkers.find(q => !q.cop && q.st === 'walk' && !q.path.beach && Math.hypot(q.p.x - h.x, q.p.z - h.z) < 160);
+    const rv0 = C.stats.revived, am0 = C.stats.amb; g.peds.hurt(w, 999, w.p.x + 1, w.p.z, 'shot'); for (const e of g.peds.events) g.pedEvent(e); g.peds.events.length = 0; let t8 = 0, got = false; while (t8 < 80 && C.stats.revived === rv0) { d.sim(0.5); t8 += 0.5; if (C.amb && C.amb.st === 'help') got = true; }
+    eq(C.stats.amb > am0 && got && C.stats.revived === rv0 + 1, 'к подстреленному приехала скорая, двое в белом подняли его на ноги (' + t8.toFixed(0) + ' с)' + (C.stats.revived > rv0 ? '' : ' [вызовов ' + (C.stats.amb - am0) + ', скорая ' + (C.amb ? C.amb.st + ' до места ' + Math.hypot(C.amb.c.x - C.amb.x, C.amb.c.z - C.amb.z).toFixed(0) + ' м, v ' + C.amb.c.v.toFixed(1) + ', осталось по пути ' + g.traffic.goalLeft(C.amb.c).toFixed(0) + ', t ' + C.amb.t.toFixed(0) : 'нет') + ', очередь ' + C.queue.length + ', пострадавший ' + w.st + ' held ' + !!w.held + ', звёзд ' + P.stars + ']')); d.sim(3); eq(w.st !== 'down', 'пострадавший встал: ' + w.st); g.police.off = false; }
+  { fresh(); g.god = true; const C = g.citizens; tp(M.BEACH.x0 + 10, 20); d.sim(0.2); const w = g.peds.walkers.find(q => !q.cop && q.st === 'walk' && Math.hypot(q.p.x - h.x, q.p.z - h.z) < 26 && M.rayHit(q.p.x, q.p.z, h.x, h.z, true) >= 1);
+    if (w) { w.brave = true; C.crime('shots', h.x, h.z); P.atLeast(1); P.met = true; d.sim(0.5); const film = g.peds.walkers.some(q => q.st === 'film'); P.unseen = 0; d.sim(1); eq(film && (P.filmed ? P.unseen < 0.01 : true) && C.stats.filmed > 0, 'свидетель снимает на камеру: ' + (P.filmed ? 'розыск не тает' : 'снимает')); } else eq(true, 'рядом нет прохожих для съёмки — пропуск'); P.clear(true); }
+  // полицейский катер — своя модель; звуки и радио этапа 9
+  { const A = d.MODELS; eq(!!A['bt-police'] && g.fleet.list.length > 0, 'модель полицейского катера загружается вместе с катерами'); }
+  { const man = window.__man || null; void man; const need = ['dive', 'stroke', 'tire_pop', 'shutter', 'radio_block', 'radio_heli', 'radio_swat', 'radio_lost', 'heli_mega', 'swat_shout', 'gang1_a', 'gang1_b', 'gang2_a', 'gang2_b', 'booth_call'];
+    const M2 = snd.manifest ? snd.manifest() : null; eq(!M2 || need.every(k => M2.sfx[k]) && ['heli', 'siren_amb', 'alarm_shop', 'boat_idle', 'boat_run', 'amb_downtown'].every(k => M2.loops[k]) && ['radio_rush_1', 'radio_rush_2', 'radio_rush_3', 'radio_rush_4'].every(k => M2.music[k]), 'записи этапа 9 собраны: 15 звуков, 6 петель, 4 темы радио'); }
 `);
 
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);
