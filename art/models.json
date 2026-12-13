@@ -233,6 +233,28 @@
     "skin": [],
     "hair": []
    }
+  },
+  {
+   "id": "bt-speed",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Розовый катер",
+   "faces": 9000,
+   "tex": 1024,
+   "prompt": "an original 1980s offshore speedboat, a long sleek white fiberglass hull with hot pink and magenta racing stripes along the sides, a pointed bow, a low wraparound tinted windshield, an open cockpit with pink and white leather seats and a chrome steering wheel, a big chrome outboard engine at the stern, chrome rails, the whole boat in frame, no people, no water",
+   "l": 7.2,
+   "slab": false
+  },
+  {
+   "id": "bt-jetski",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Гидроцикл",
+   "faces": 6000,
+   "tex": 1024,
+   "prompt": "an original personal watercraft jet ski, glossy white and turquoise body with hot pink stripes, a padded black seat for one rider, chrome handlebars, a small tinted windscreen, the whole jet ski in frame, no people, no water",
+   "l": 3.1,
+   "slab": false
   }
  ]
 }

@@ -1,4 +1,4 @@
-// Сюжет: семь дел Рико Вальдеса — от первой угнанной машины до банка и погони через мост.
+// Сюжет: восемь дел Рико Вальдеса — от первой угнанной машины до катера в лагуне, банка и погони через мост.
 // Задание берётся у жёлтого круга; шаги идут по порядку. Погиб или задержан — задание сорвано, взять можно заново.
 import { PLACES, placeById } from './plan.js';
 import { PORT_SPOTS } from './lands.js';
@@ -6,7 +6,10 @@ import { DRIFT } from './carfx.js';
 
 const P = id => placeById(id);
 // шаги: car — сесть в любую машину; goto — добраться до места; take — подобрать предмет; evade — уйти от полиции;
-// rob — обчистить место; steal — угнать нужную машину (она появляется в начале шага); bring — пригнать её; jump — трюк
+// rob — обчистить место; steal — угнать нужную машину (она появляется в начале шага); bring — пригнать её; jump — трюк;
+// boat — сесть в катер (этап 8). У goto флаг boat — добраться по воде, на катере
+// груз в заливе между Фламинго и Бич-Айлендом (концепт 06) и причал порта у склада «Карго» — куда его доставить
+export const LAGOON = { x: 137, z: 30, name: 'Груз в заливе' }, PORT_DROP = { x: -262, z: 370, name: 'Сухогруз у склада «Карго»' };
 export const MISSIONS = [
   { id: 'm1', title: 'С приездом', at: 'home', who: 'Рико Вальдес',
     intro: 'Добро пожаловать в Неон-Бэй, амиго. Без колёс ты здесь никто. Добудь любую тачку и приезжай в мой гараж на острове Фламинго — поговорим о делах.',
@@ -32,7 +35,12 @@ export const MISSIONS = [
     intro: 'Мосты перекрыты, амиго, а копы уже в порту. Выход один — трамплин у кранов. Разгонись вдоль причала и перелети канал. Не долетишь — искупаешься.',
     steps: [{ type: 'jump', id: 'port', wanted: 3, text: 'Разгонитесь вдоль причала и перелетите канал с трамплина' }, { type: 'evade', text: 'Оторвитесь от полиции' }],
     reward: 2800, outro: 'Ты летел красивее пеликана. Остался один разговор — большой.' },
-  { id: 'm7', title: 'Мост через залив', at: 'hq', who: 'Рико Вальдес',
+  { id: 'm7', title: 'Катер в лагуне', at: 'hq', who: 'Рико Вальдес',
+    intro: 'С яхты «Сирена» скинули мой груз — ящик плавает в заливе у Фламинго. Возьми розовый катер в марине на Бич-Айленде, вылови груз и гони морем в порт: у склада «Карго» его примут прямо с воды, с борта сухогруза. Береговая охрана уже вышла — на воде за тобой пойдут катера.',
+    steps: [{ type: 'boat', text: 'Садитесь в розовый катер у марины на Бич-Айленде' }, { type: 'take', at: LAGOON, kind: 'case', wanted: 3, say: 'Береговая охрана заметила катер — полиция на воде!', text: 'Выловите груз из воды в заливе у Фламинго' },
+      { type: 'goto', at: PORT_DROP, boat: true, r: 16, text: 'Доставьте груз морем к сухогрузу у склада «Карго» в порту' }, { type: 'evade', text: 'Оторвитесь от полиции' }],
+    reward: 3500, outro: 'Груз сухой, катер почти целый. В этом городе на тебя работает даже вода.' },
+  { id: 'm8', title: 'Мост через залив', at: 'hq', who: 'Рико Вальдес',
     intro: 'Последнее дело. Банк «Бэй Траст» в Даунтауне. Потом — через мост через залив, домой, в «Солану». Весь город будет у тебя на хвосте.',
     steps: [{ type: 'rob', place: 'bank', text: 'Возьмите банк «Бэй Траст» в Даунтауне' }, { type: 'goto', at: 'home', r: 14, text: 'Прорвитесь на Бич-Айленд, к отелю «Солана»' }, { type: 'evade', text: 'Оторвитесь от полиции' }],
     reward: 12000, outro: 'Ты сделал это. Неон-Бэй твой, амиго. Отдыхай — город теперь открыт весь.', final: true },
@@ -96,6 +104,7 @@ export class Missions {
     if (s.type === 'steal') return c.car ? { x: c.car.x, z: c.car.z, name: 'Машина' } : null;
     if (s.type === 'rob') return this.pos(s.place);
     if (s.type === 'jump') return this.pos('ramp');
+    if (s.type === 'boat') { const b = g.fleet.list.find(o => o.kind === 'speed' && o.home.place === 'marina' && !o.dead && !o.driver) || g.fleet.list.find(o => !o.dead && !o.driver); return b ? { x: b.x, z: b.z, name: 'Катер' } : null; }
     return null;
   }
   // события игры: 'incar', 'rob', 'jump', 'pickup', 'cleared', 'wasted', 'busted', 'carlost'
@@ -105,8 +114,9 @@ export class Missions {
     if (name === 'wasted' || name === 'busted') return this.fail(name === 'wasted' ? 'Вы погибли' : 'Вас задержали');
     if (name === 'carlost' && c.car && d === c.car && (s.type === 'bring' || s.type === 'steal')) return this.fail('Машина потеряна');
     if (s.type === 'car' && name === 'incar') return this.advance();
+    if (s.type === 'boat' && name === 'inboat') return this.advance();
     if (s.type === 'steal' && name === 'incar' && d === c.car) { if (s.wanted) { g.police.crime('alarm', d.x, d.z, true); g.police.atLeast(s.wanted); g.sound.play('alarm', 1); g.ui.toast('Сигнализация! Полиция уже едет', 2.4, 'bad'); } return this.advance(); }
-    if (s.type === 'take' && name === 'pickup' && d === c.item) { if (s.wanted) { g.police.crime('alarm', d.x, d.z, true); g.police.atLeast(s.wanted); g.ui.toast('Курьер поднял шум — полиция рядом!', 2.4, 'bad'); } return this.advance(); }
+    if (s.type === 'take' && name === 'pickup' && d === c.item) { if (s.wanted) { g.police.crime('alarm', d.x, d.z, true); g.police.atLeast(s.wanted); g.ui.toast(s.say || 'Курьер поднял шум — полиция рядом!', 2.4, 'bad'); } return this.advance(); }
     if (s.type === 'rob' && name === 'rob' && d.p.id === s.place) { if (d.sum > 0) return this.advance(); return this.fail('Налёт сорвался'); }
     if (s.type === 'jump' && name === 'jump' && d.id === s.id) { if (d.ok) return this.advance(); g.ui.toast('Не долетели! Разгонитесь сильнее', 2.4, 'bad'); }
     if (s.type === 'evade' && name === 'cleared') return this.advance();
@@ -115,7 +125,7 @@ export class Missions {
     const c = this.cur, g = this.g; if (!c) return;
     const s = this.step(); if (!s) return; c.t += dt;
     if (s.limit) { c.left -= dt; g.ui.timer(Math.max(0, c.left)); if (c.left <= 0) return this.fail('Время вышло'); }
-    if (s.type === 'goto') { const a = this.pos(s.at), d = Math.hypot(hero.x - a.x, hero.z - a.z); if (d < (s.r || 7) && (!s.car || !hero.foot)) this.advance(); }
+    if (s.type === 'goto') { const a = this.pos(s.at), d = Math.hypot(hero.x - a.x, hero.z - a.z); if (s.boat && g.police.stars) g.police.pinT = g.police.time + 0.5; if (d < (s.r || 7) && (!s.car || !hero.foot) && (!s.boat || hero.mode === 'boat')) this.advance(); } // с грузом на борту береговая охрана не теряет катер из виду
     else if (s.type === 'bring') { const a = this.pos(s.at); if (c.car && hero.car === c.car && Math.hypot(hero.x - a.x, hero.z - a.z) < (s.r || 7) && hero.speed < 4) { g.ui.timer(null); this.advance(); } if (c.car && (c.car.dead || c.car.gone)) this.fail('Машина потеряна'); }
     else if (s.type === 'steal') { if (c.car && (c.car.dead || c.car.gone)) this.fail('Машина потеряна'); }
     else if (s.type === 'evade') { if (g.police.stars === 0) this.advance(); }

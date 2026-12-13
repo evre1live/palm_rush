@@ -1,12 +1,15 @@
 // Герой: ходит и бегает по городу, садится в машины и выходит из них, дерётся и стреляет.
-// Движение — в мире по экрану («вверх» — туда, куда смотрит камера); в воду пешком не зайти.
-import { CURB, surface, groundY, pushOut, rayHit } from './map.js';
+// Движение — в мире по экрану («вверх» — туда, куда смотрит камера). У пляжа можно брести по мелководью; упёрся в глубокую
+// воду — прыгает и плывёт (этап 8): медленно, без оружия, вылезает на берег или причал, садится в лодку прямо из воды.
+import { CURB, WATER_Y, WADE, surface, floorY, seabed, wadable, seaAt, pushOut, pushOutSea, rayHit } from './map.js';
 import { WEAPONS, WORDER } from './combat.js';
 import { turn } from './peds.js';
 
 // Рико: модель pd-rico (рубашка с гибискусами, очки, борода — в самой модели); цвета ниже — для запасной фигурки из кода
 export const HERO_LOOK = { skin: 0xd09a74, hair: 0x2a1c1c, hairLong: false, top: 0x1fb6a6, bottom: 0x26304a, legs: 'pants', hat: null, hatCol: 0xffffff, beard: false, glasses: false, bag: null, bagCol: 0x2b2430, sleeves: true, shoes: 0xfff6ea, h: 1.03, cast: 'rico' };
 const WALK = 2.5, RUNV = 5.4;
+// плавание: скорость, рывок; сколько секунд упираться в глубокую воду, чтобы прыгнуть, и в берег, чтобы вылезти; наклон тела (лёжа на воде и стоя в ней)
+export const SWIM = { v: 1.9, fast: 2.7, edge: 0.35, climb: 0.45, lie: 1.42, tread: 0.3, half: 0.9 };
 
 export class Player {
   constructor(people) {
@@ -20,13 +23,14 @@ export class Player {
     // как помеха для машин потока
     this.len = 0.7; this.wid = 0.7; this.still = 0; this.el = 0;
     this.stepAcc = 0; this.events = [];
+    this.swim = false; this.edgeT = 0; this.climbT = 0; this.boat = null; // в воде; сколько упирается в край; лодка, которой правит
   }
-  get foot() { return this.mode !== 'car'; }
+  get foot() { return this.mode !== 'car' && this.mode !== 'boat'; }
   get down() { return this.mode === 'down'; }
   get armed() { const W = WEAPONS[this.weapon]; return !!W && !W.melee; }
   get gun() { return WEAPONS[this.weapon] || WEAPONS.fist; }
   place(x, z, a = 0) { this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.speed = 0; this.sync(); }
-  sync() { const p = this.p; p.x = this.x; p.z = this.z; p.a = this.a; p.y = groundY(this.x, this.z); }
+  sync() { const p = this.p; if (this.swim) return this.swimPose(0); p.x = this.x; p.z = this.z; p.a = this.a; p.y = floorY(this.x, this.z); }
   // сменить оружие: dir — +1 / −1 по кругу из того, что есть; id — прямо
   cycle(S, dir = 1, id = null) {
     const have = WORDER.filter(w => S.guns[w] && (WEAPONS[w].melee || S.ammo[w] > 0));
@@ -36,25 +40,30 @@ export class Player {
   }
   // пешком: inp — управление (mx, mz, mag, run, fire); aim — { x, z } куда целиться (или null: по ходу)
   walk(dt, inp, aim) {
+    if (this.swim) return this.swimStep(dt, inp);
     const p = this.p;
     let tx = 0, tz = 0, sp = 0;
     if (inp.mag > 0.1) { const l = Math.hypot(inp.mx, inp.mz) || 1; tx = inp.mx / l; tz = inp.mz / l; sp = (inp.run ? RUNV : WALK) * Math.min(1, inp.mag * 1.15); if (this.aimHold > 0 && this.armed) sp = Math.min(sp, 3.4); }
+    { const dep = WATER_Y - floorY(this.x, this.z); if (dep > 0) sp *= 1 - Math.min(0.45, dep * 1.3); } // бредёт по воде — медленнее
     const k = 1 - Math.exp(-dt * 12);
     this.vx += (tx * sp - this.vx) * k; this.vz += (tz * sp - this.vz) * k;
     const ox = this.x, oz = this.z;
     let nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
-    // вода: по каждой оси отдельно — вдоль берега идти можно
-    if (surface(nx, nz) === 'water') { if (surface(nx, oz) !== 'water') nz = oz; else if (surface(ox, nz) !== 'water') nx = ox; else { nx = ox; nz = oz; } }
+    // глубокая вода: по каждой оси отдельно — вдоль берега идти можно; у пляжа мелко — бредёт
+    const deep = !wadable(nx, nz);
+    if (deep) { if (wadable(nx, oz)) nz = oz; else if (wadable(ox, nz)) nx = ox; else { nx = ox; nz = oz; } }
     this.x = nx; this.z = nz;
     const q = _q; q.x = this.x; q.z = this.z; pushOut(q, 0.34);
-    if (surface(q.x, q.z) !== 'water') { this.x = q.x; this.z = q.z; }
+    if (wadable(q.x, q.z)) { this.x = q.x; this.z = q.z; }
     const mv = Math.hypot(this.x - ox, this.z - oz) / Math.max(dt, 1e-4);
     this.speed = mv;
+    // упёрся в глубокую воду и толкает дальше — прыгает в воду
+    if (deep && sp > 1 && mv < sp * 0.4 && !(this.aimHold > 0) && !wadable(this.x + tx * 0.7, this.z + tz * 0.7)) { this.edgeT += dt; if (this.edgeT > SWIM.edge && this.dive(tx, tz)) return; } else this.edgeT = 0;
     // куда смотрит: под прицелом — на цель, иначе — по ходу
     if (this.aimHold > 0 && aim) this.a = turn(this.a, Math.atan2(aim.x, aim.z), dt * 16);
     else if (sp > 0.2) this.a = turn(this.a, Math.atan2(this.vx, this.vz), dt * 12);
     this.still = mv < 0.3 ? this.still + dt : 0;
-    p.x = this.x; p.z = this.z; p.a = this.a; p.y = groundY(this.x, this.z); p.moving = mv > 0.35; p.speed = mv;
+    p.x = this.x; p.z = this.z; p.a = this.a; p.y = floorY(this.x, this.z); p.moving = mv > 0.35; p.speed = mv;
     // шаги
     if (p.moving) { this.stepAcc += mv * dt; if (this.stepAcc > (mv > 3.5 ? 1.5 : 0.9)) { this.stepAcc = 0; this.events.push({ t: 'step', run: mv > 3.5 }); } }
     this.aimHold = Math.max(0, this.aimHold - dt); this.cool = Math.max(0, this.cool - dt);
@@ -63,6 +72,49 @@ export class Player {
     if (this.aimHold > 0 && !W.melee) { if (p.act !== 'aim') { p.act = 'aim'; p.actT = 1; } p.gun = W.gun; }
     else if (p.act === 'aim') { p.act = null; p.gun = 0; }
     if (p.act === 'punch' && p.actT > 0.34) p.act = null;
+  }
+  // ---------- в воде ----------
+  // прыжок в воду по направлению (tx, tz): первая глубокая точка в пределах 2,5 м, ещё на полметра дальше
+  dive(tx, tz) {
+    for (let d = 0.4; d <= 2.6; d += 0.3) { const x = this.x + tx * d, z = this.z + tz * d; if (!wadable(x, z) && seaAt(x, z) && seaAt(x + tx * 0.5, z + tz * 0.5)) return this.startSwim(x + tx * 0.5, z + tz * 0.5, Math.atan2(tx, tz), true); }
+    return false;
+  }
+  startSwim(x, z, a = this.a, splash = false) {
+    this.swim = true; this.edgeT = 0; this.climbT = 0; this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.speed = 0;
+    const p = this.p; p.act = 'swim'; p.actT = 0; p.gun = 0; p.wpn = null; p.tilt = SWIM.tread; this.aimHold = 0;
+    if (splash) this.events.push({ t: 'splash', x, z });
+    this.swimPose(0); return true;
+  }
+  stopSwim() { this.swim = false; this.climbT = 0; const p = this.p; if (p.act === 'swim') p.act = null; p.tilt = 0; p.sink = 0; }
+  // плывёт: медленно, поворачивает плавно; вылезти — упереться в берег или причал; у пляжа встаёт сразу, как стало мелко
+  swimStep(dt, inp) {
+    let tx = 0, tz = 0, sp = 0;
+    if (inp.mag > 0.1) { const l = Math.hypot(inp.mx, inp.mz) || 1; tx = inp.mx / l; tz = inp.mz / l; sp = (inp.run ? SWIM.fast : SWIM.v) * Math.min(1, inp.mag * 1.15); }
+    const k = 1 - Math.exp(-dt * 3.2); this.vx += (tx * sp - this.vx) * k; this.vz += (tz * sp - this.vz) * k;
+    const ox = this.x, oz = this.z; let nx = ox + this.vx * dt, nz = oz + this.vz * dt;
+    const land = (x, z) => !seaAt(x, z); // суша, а не мост над водой
+    if (seaAt(nx, nz) && seabed(nx, nz) > WATER_Y - WADE) { this.stopSwim(); this.x = nx; this.z = nz; this.events.push({ t: 'climb', x: nx, z: nz }); this.sync(); return; } // мелко: встал и бредёт
+    // суша прямо по курсу (за перилами набережной — тоже): упёрся — через миг вылезает, на метр от края
+    if (sp > 0.5 && (land(nx, nz) || land(ox + tx * 1.2, oz + tz * 1.2))) {
+      this.climbT += dt; if (land(nx, nz)) { nx = ox; nz = oz; }
+      if (this.climbT > SWIM.climb) for (let d = 0.6; d <= 2.2; d += 0.2) { const q = { x: ox + tx * d, z: oz + tz * d }; pushOut(q, 0.34); if (land(q.x, q.z) && surface(q.x, q.z) !== 'water' && Math.hypot(q.x - ox - tx * d, q.z - oz - tz * d) < 0.5) { this.stopSwim(); this.place(q.x, q.z, Math.atan2(tx, tz)); this.events.push({ t: 'climb', x: q.x, z: q.z }); return; } }
+    } else this.climbT = 0;
+    { const q = _q; q.x = nx; q.z = nz; pushOutSea(q, 0.4); if (seaAt(q.x, q.z)) { nx = q.x; nz = q.z; } } // сваи, опоры мостов и борта лодок
+    this.x = nx; this.z = nz;
+    const mv = Math.hypot(this.x - ox, this.z - oz) / Math.max(dt, 1e-4); this.speed = mv; this.still = mv < 0.3 ? this.still + dt : 0;
+    if (sp > 0.2) this.a = turn(this.a, Math.atan2(this.vx, this.vz), dt * 5);
+    this.aimHold = 0; this.cool = Math.max(0, this.cool - dt);
+    if (mv > 0.4) { this.stepAcc += mv * dt; if (this.stepAcc > 1.6) { this.stepAcc = 0; this.events.push({ t: 'stroke' }); } }
+    this.swimPose(dt);
+  }
+  // тело на воде: плывёт — лёжа (ноги на шаг позади головы), стоит в воде — почти вертикально, по плечи
+  swimPose(dt) {
+    const p = this.p, want = this.speed > 0.5 ? SWIM.lie : SWIM.tread;
+    p.tilt = dt > 0 ? p.tilt + (want - p.tilt) * Math.min(1, dt * 4) : (p.tilt || SWIM.tread);
+    const f = Math.max(0, Math.min(1, (p.tilt - SWIM.tread) / (SWIM.lie - SWIM.tread))), back = Math.sin(p.tilt) * SWIM.half;
+    p.x = this.x - Math.sin(this.a) * back; p.z = this.z - Math.cos(this.a) * back; p.a = this.a;
+    p.y = WATER_Y - 1.32 + f * 1.24 + Math.sin(this.t * 2.1) * 0.03; p.moving = this.speed > 0.35; p.speed = Math.min(this.speed, 1.6); p.act = 'swim'; p.wpn = null; p.gun = 0;
+    this.t += dt;
   }
   // точка дульного среза и линия прицела
   muzzle(out = {}) { const s = Math.sin(this.a), c = Math.cos(this.a); out.x = this.x + s * 0.55 + c * 0.2; out.z = this.z + c * 0.55 - s * 0.2; out.y = this.p.y + 1.15; return out; }

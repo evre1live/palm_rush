@@ -164,6 +164,26 @@
       "concept": "043769e7-e4f3-44bb-bbac-4c4e45bb2de9",
       "model": "d475debf-7a3c-427b-8fec-7f5e45a5a956",
       "rig1": "ab6620f5-6e3d-4d71-9e7c-614c3d9603be"
+    },
+    "bt-speed": {
+      "concepts": [
+        {
+          "task": "48d2226a-5738-44cc-a754-241da1db3866",
+          "file": "art/tripo/raw/bt-speed-concept1.jpg"
+        }
+      ],
+      "concept": "48d2226a-5738-44cc-a754-241da1db3866",
+      "model": "047f5612-747a-44a5-84d9-e1e9e3aa089d"
+    },
+    "bt-jetski": {
+      "concepts": [
+        {
+          "task": "7c649786-06c0-4ebc-a6ff-81358d6279ca",
+          "file": "art/tripo/raw/bt-jetski-concept1.jpg"
+        }
+      ],
+      "concept": "7c649786-06c0-4ebc-a6ff-81358d6279ca",
+      "model": "2123bec7-642f-491c-981a-68514a4d1208"
     }
   },
   "ledger": [
@@ -439,6 +459,34 @@
       "type": "animate_rig",
       "task": "ab6620f5-6e3d-4d71-9e7c-614c3d9603be",
       "credits": 25
+    },
+    {
+      "at": "2026-12-13T03:01:18.031Z",
+      "label": "bt-speed образец",
+      "type": "text_to_image",
+      "task": "48d2226a-5738-44cc-a754-241da1db3866",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-13T03:02:34.941Z",
+      "label": "bt-jetski образец",
+      "type": "text_to_image",
+      "task": "7c649786-06c0-4ebc-a6ff-81358d6279ca",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-13T03:04:33.314Z",
+      "label": "bt-speed модель",
+      "type": "image_to_model",
+      "task": "047f5612-747a-44a5-84d9-e1e9e3aa089d",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-13T03:06:15.239Z",
+      "label": "bt-jetski модель",
+      "type": "image_to_model",
+      "task": "2123bec7-642f-491c-981a-68514a4d1208",
+      "credits": 40
     }
   ]
 }

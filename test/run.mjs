@@ -12,7 +12,7 @@ const run = async (name, js) => {
   try {
     const r = await page.evaluate(`(async () => { const d = window.__dbg, g = d.game, h = g.hero, S = d.S, M = d.MAP; d.G.hold = true;
       const ok = []; const eq = (c, t) => { ok.push([!!c, t]); };
-      const tp = (x, z, a = 0) => { if (h.car) g.leaveCar(true); h.place(x, z, a); g.cam.x = x; g.cam.z = z; };
+      const tp = (x, z, a = 0) => { if (h.car) g.leaveCar(true); if (h.boat) g.leaveBoat(true); h.stopSwim(); h.place(x, z, a); g.cam.x = x; g.cam.z = z; };
       const place = id => d.PLACES.find(p => p.id === id);
       const fresh = () => { d.start(true); if (d.G.state === 'help') d.H.helpok(); g.police.off = false; g.god = false; g.auto = null; d.sim(0.2); };
       const drive = (thr, steer = 0) => { g.auto = () => ({ thr, steer, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); };
@@ -45,7 +45,8 @@ await run('пешком', `
   eq(S.money === 60 && S.mission === 0 && h.weapon === 'fist', 'денег $60, заданий 0, в руках кулаки');
   tp(M.BEACH.x0 + 12, 40); const x0 = h.x, z0 = h.z; walk(0, 1, true); d.sim(2); const d1 = Math.hypot(h.x - x0, h.z - z0);
   eq(d1 > 9 && d1 < 11.5, 'бегом за 2 с — ' + d1.toFixed(1) + ' м'); walk(0, -1, false); d.sim(2); eq(Math.abs(Math.hypot(h.x - x0, h.z - z0) - d1 + 5) < 0.8, 'шагом — 2,5 м/с');
-  tp(M.BEACH.x0 + 14, 0); walk(1, 0, true); d.sim(6); eq(M.surface(h.x, h.z) !== 'water' && h.x > M.BEACH.x0 + 20, 'в воду пешком не зайти: остановился на x=' + h.x.toFixed(1) + ' (' + M.surface(h.x, h.z) + '), пляж от ' + M.BEACH.x0.toFixed(0));
+  tp(M.BEACH.x0 + 14, 0); walk(1, 0, true); d.sim(4); eq(!h.swim && h.x > M.BEACH.x0 + 24 && h.x < M.BEACH.x1, 'с пляжа в море — сначала бредёт по мелководью: x=' + (h.x - M.BEACH.x0).toFixed(1) + ' м от края песка, ' + M.surface(h.x, h.z));
+  d.sim(5); eq(h.swim && h.x > M.BEACH.x1, 'где мелководье кончается — прыгает и плывёт: ' + (h.x - M.BEACH.x1).toFixed(1) + ' м за песком'); walk(-1, 0, true); d.sim(7); eq(!h.swim && M.wadable(h.x, h.z), 'назад к берегу — встал на ноги на мелком');
   const r = M.colliders.rects.find(q => q.tag === 'b' && q.x1 - q.x0 > 10 && q.z1 - q.z0 > 10 && M.surface(q.x0 - 3, (q.z0 + q.z1) / 2) !== 'water' && M.rayHit(q.x0 - 3, (q.z0 + q.z1) / 2, q.x0 - 0.5, (q.z0 + q.z1) / 2, false) >= 1);
   tp(r.x0 - 3, (r.z0 + r.z1) / 2); walk(1, 0, true); d.sim(3); eq(h.x < r.x0, 'сквозь дом не пройти: x=' + h.x.toFixed(1) + ' при стене ' + r.x0.toFixed(1));
   // дорогу у отеля перейти можно, машины перед героем встают
@@ -334,9 +335,15 @@ await run('задания', `
   // 6
   g.leaveCar(true); P.clear(true); eq(job().includes('Прыжок в порту') && begin(), 'дело 6 начато'); eq(P.stars >= 3, 'копы в порту: ' + P.stars + ' зв.');
   MS.event('jump', { id: 'port', ok: true }); P.clear(); d.sim(0.2); eq(done(6), 'прыжок засчитан — дело 6 сделано');
-  // 7
-  eq(job().includes('Мост через залив') && begin(), 'дело 7 начато'); const bank = place('bank'); tp(bank.x, bank.z); g.hud(0.1); g.use(); d.sim(2); robHall(['vault', 'cash', 'cash', 'cash']); eq(MS.cur && MS.cur.i === 1 && P.stars >= 4, 'банк взят: розыск ' + P.stars);
-  const hm = place('home'); tp(hm.x + 3, hm.z); d.sim(0.3); eq(MS.cur && MS.cur.i === 2, 'добрался до отеля'); P.clear(); d.sim(0.2); eq(d.G.state === 'pass' && S.mission === 7 && d.ui.el('ps-top').textContent === 'Сюжет пройден', 'сюжет пройден: $' + S.money); d.H.passok();
+  // 7 (этап 8): катер в лагуне
+  eq(job().includes('Катер в лагуне') && begin(), 'дело 7 начато'); const t7 = MS.target(), bt = t7 && g.fleet.list.find(o => Math.hypot(o.x - t7.x, o.z - t7.z) < 1);
+  eq(!!bt && bt.kind === 'speed' && bt.home.place === 'marina', 'цель — розовый катер у марины');
+  tp(bt.x + Math.cos(bt.a) * (bt.wid / 2 + 0.6), bt.z - Math.sin(bt.a) * (bt.wid / 2 + 0.6)); g.enter(); d.sim(0.2); eq(h.boat === bt && MS.cur.i === 1 && !!MS.cur.item && M.seaAt(MS.cur.item.x, MS.cur.item.z), 'сел в катер — груз плавает в заливе');
+  { const it = MS.cur.item; bt.x = it.x; bt.z = it.z + 1; bt.vx = bt.vz = 0; bt.sync(); d.sim(0.5); } eq(MS.cur.i === 2 && P.stars >= 3, 'груз выловлен — розыск ' + P.stars + ' зв.');
+  { const pd = MS.pos(MS.step().at); g.hud(0.1); bt.x = pd.x; bt.z = pd.z; bt.sync(); d.sim(0.5); } eq(MS.cur && MS.cur.i === 3, 'груз у сухогруза в порту'); P.clear(); d.sim(0.2); eq(done(7), 'дело 7 сделано: $' + S.money);
+  // 8
+  eq(job().includes('Мост через залив') && begin(), 'дело 8 начато'); const bank = place('bank'); tp(bank.x, bank.z); g.hud(0.1); g.use(); d.sim(2); robHall(['vault', 'cash', 'cash', 'cash']); eq(MS.cur && MS.cur.i === 1 && P.stars >= 4, 'банк взят: розыск ' + P.stars);
+  const hm = place('home'); tp(hm.x + 3, hm.z); d.sim(0.3); eq(MS.cur && MS.cur.i === 2, 'добрался до отеля'); P.clear(); d.sim(0.2); eq(d.G.state === 'pass' && S.mission === 8 && d.ui.el('ps-top').textContent === 'Сюжет пройден', 'сюжет пройден: $' + S.money); d.H.passok();
   eq(!MS.job && !MS.next, 'заданий больше нет');
   // срыв задания
   fresh(); job(); begin(); const c9 = V.spawn('sedan', null, h.x + 3, h.z + 8, 0, {}); h.x = c9.x + 1.6; h.z = c9.z; g.enter(); d.sim(0.2); g.god = false; h.health = 1; g.leaveCar(true); g.hurtHero(30, 0, 0); d.sim(0.2);
@@ -359,11 +366,11 @@ await run('выносливость', `
   // десять минут игры «бота»: ходит, бегает, садится в машины, гоняет, стреляет, грабит прохожих, гибнет и попадается
   fresh(); S.guns.pistol = 1; S.ammo.pistol = 400; S.guns.smg = 1; S.ammo.smg = 800; S.money = 5000; g.cycle(1, 'smg');
   let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
-  const T = g.traffic, V = g.vehicles, P = g.peds; let bad = '', inWater = 0, entered = 0, maxStars = 0, wantCar = false, until = 0, inp = { thr: 0, steer: 0, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false };
+  const T = g.traffic, V = g.vehicles, P = g.peds; let bad = '', inWater = 0, swam = 0, sailed = 0, entered = 0, maxStars = 0, wantCar = false, until = 0, inp = { thr: 0, steer: 0, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false };
   g.auto = () => inp; const t0 = performance.now();
   for (let t = 0; t < 600 && !bad; t += 0.5) {
     if (t >= until) { until = t + 1 + rnd() * 4; const a = rnd() * 6.28;
-      if (h.mode === 'car') { inp = { thr: rnd() < 0.85 ? 1 : -1, steer: rnd() < 0.5 ? 0 : rnd() * 2 - 1, hand: rnd() < 0.1, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }; if (rnd() < 0.12) g.enter(); }
+      if (h.mode === 'car' || h.mode === 'boat') { inp = { thr: rnd() < 0.85 ? 1 : -1, steer: rnd() < 0.5 ? 0 : rnd() * 2 - 1, hand: rnd() < 0.1, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }; if (rnd() < 0.12) g.enter(); }
       else { wantCar = rnd() < 0.4; inp = { thr: 0, steer: 0, hand: false, abs: null, mx: Math.sin(a), mz: Math.cos(a), mag: 1, fire: !wantCar && rnd() < 0.3, run: wantCar || rnd() < 0.6 }; if (rnd() < 0.5) { g.hud(0.1); if (g.mugCand || g.places.near) g.use(); } if (rnd() < 0.2) g.cycle(1); }
       if (d.G.state === 'story') d.H.storyno(); if (d.G.state === 'shop') d.H.shopclose(); if (d.G.state === 'pass') d.H.passok(); }
     if (h.mode === 'foot' && wantCar) { // идёт к ближайшей машине и садится
@@ -371,12 +378,12 @@ await run('выносливость', `
       if (c) { inp.mx = (c.x - h.x) / (bd || 1); inp.mz = (c.z - h.z) / (bd || 1); inp.mag = 1; } g.hud(0.1); if (g.carCand) { g.enter(); if (h.mode === 'car') { entered++; wantCar = false; until = t; } } }
     try { d.sim(0.5); } catch (e) { bad = 'ошибка на ' + t + ' с: ' + e.message + ' ' + (e.stack || '').split('\\n')[1]; break; }
     if (!isFinite(h.x) || !isFinite(h.z) || !isFinite(g.cam.x)) bad = 'координаты героя испорчены на ' + t + ' с';
-    if (h.mode === 'foot' && M.surface(h.x, h.z) === 'water') inWater++;
+    if (h.mode === 'foot' && !h.swim && !M.wadable(h.x, h.z)) inWater++; if (h.swim) swam++; if (h.mode === 'boat') sailed++;
     maxStars = Math.max(maxStars, g.police.stars);
   }
   const ms = performance.now() - t0; g.auto = null;
   eq(!bad, bad || 'десять минут игры бота без ошибок (' + (ms / 1000).toFixed(1) + ' с счёта)');
-  eq(inWater === 0, 'пешком в воде не оказался ни разу (' + inWater + ')');
+  eq(inWater === 0, 'на ногах в глубокой воде не оказался ни разу (' + inWater + '); плавал ' + (swam / 2) + ' с, на катере ' + (sailed / 2) + ' с');
   eq(entered >= 2 && S.stats.cars >= 1, 'садился в машины ' + entered + ' раз, угнал ' + S.stats.cars);
   eq(maxStars >= 2, 'розыск доходил до ' + maxStars + ' зв.; задержан ' + S.stats.busted + ', погиб ' + S.stats.wasted + ', убито ' + S.stats.kills + ', из них полицейских ' + S.stats.cops);
   eq(P.walkers.length <= g.walkers0 + 15 && d.people.free.length > 30, 'людей не прибавляется без конца: прохожих ' + P.walkers.length + ' (было ' + g.walkers0 + '), свободных мест ' + d.people.free.length);
@@ -544,6 +551,67 @@ await run('залы', `
     eq(!!r && Math.hypot(r[0] - out[0], r[1] - out[1]) < 0.01, 'полицейский снаружи идёт к двери зала'); }
   tp(pc.x + 30, pc.z); d.sim(0.3); eq(!Hs.cur && !cutOn(), 'казино закрылось за спиной');
   S.robbed = {}; g.police.off = false;
+`);
+
+await run('вода', `
+  // этап 8: катер и гидроцикл у причалов, вода и мосты, плавание, полиция на воде, сохранения
+  fresh(); g.police.off = true; g.god = true; const F = g.fleet, B = M.BEACH;
+  const abs = (x, z, mag = 1) => { g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: { x, z, mag }, mx: 0, mz: 0, mag: 0, fire: false, run: false }); };
+  const keys = (thr, steer = 0, hand = false) => { g.auto = () => ({ thr, steer, hand, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); };
+  const side = (b, k = 0.6) => [b.x + Math.cos(b.a) * (b.wid / 2 + k), b.z - Math.sin(b.a) * (b.wid / 2 + k)];
+  const hullWet = b => b.hull(b.x, b.z, b.a).every(([x, z]) => M.seaAt(x, z) && !M.inPillar(x, z));
+  const by = p => F.list.filter(b => b.home.place === p);
+  eq(by('marina').length === 3 && by('pier').length === 1 && by('port').length === 1 && by('marina').filter(b => b.kind === 'speed').length === 2, 'у причалов ' + F.list.length + ' лодок: в марине ' + by('marina').map(b => b.kind).join('+') + ', у пирса ' + by('pier').map(b => b.kind) + ', в порту ' + by('port').map(b => b.kind));
+  eq(F.list.every(hullWet), 'все лодки на воде: корпус не задевает берег, причал и опоры');
+  // с причала сесть можно у каждой: с суши в пределах двух метров от борта
+  const reach = F.list.map(b => { for (let r = 0.4; r < 2.0; r += 0.2) for (let k = 0; k < 48; k++) { const a = k / 48 * 6.283, x = b.x + Math.sin(a) * (b.wid / 2 + r), z = b.z + Math.cos(a) * (b.wid / 2 + r); if (M.seaAt(x, z) || M.surface(x, z) === 'water') continue; const q = { x, z }; M.pushOut(q, 0.34); if (Math.hypot(q.x - x, q.z - z) < 0.05 && F.near(x, z) === b) return true; } return false; });
+  eq(reach.every(Boolean), 'к каждой лодке можно подойти по причалу и сесть: ' + reach.map(v => v ? 'да' : 'нет').join(' '));
+  // марина: сесть в катер, газ
+  const bt = by('marina').find(b => b.kind === 'speed'); { const [x, z] = side(bt); tp(x, z); } g.hud(0.1);
+  eq(F.near(h.x, h.z) === bt && d.ui.el('hint').textContent.includes('катер'), 'у борта подсказка: ' + d.ui.el('hint').textContent);
+  g.enter(); d.sim(0.1); eq(h.mode === 'boat' && h.boat === bt && !h.p.vis && !!g.rider && bt.driver === 'player' && !h.foot, 'сел в катер: герой за штурвалом');
+  { let dry = 0; keys(1); for (let i = 0; i < 12; i++) { d.sim(0.5); if (!hullWet(bt)) dry++; } eq(bt.speed * 3.6 > 60 && dry === 0, 'полный газ 6 с — ' + Math.round(bt.speed * 3.6) + ' км/ч, корпус всё время в воде'); }
+  // под мостом: проходит между опорами, выше низа пролёта корпус прячется
+  { const S1 = M.BRIDGES.find(q => q.id === 'sunsetE'); bt.x = 196; bt.z = S1.z - 30; bt.a = 0; bt.vx = 0; bt.vz = 12; bt.sync(); let under = false; abs(0, 1); for (let i = 0; i < 16; i++) { d.sim(0.25); if (bt.under) under = bt.clip[1].constant < 1e5; }
+    eq(bt.z > S1.z + S1.half + 2 && under && bt.hp === bt.S.hp, 'прошёл под мостом Заката: срез корпуса под пролётом включался, ни царапины'); }
+  { const P0 = M.pillars()[0], cx = (P0.x0 + P0.x1) / 2; eq(M.pillars().length >= 15 && F.list[0].free(cx, P0.z0 - 6, 0, []) && !F.list[0].free(cx, (P0.z0 + P0.z1) / 2, 0, []), 'опор мостов в воде ' + M.pillars().length + ': рядом с опорой — вода, сквозь опору не пройти'); }
+  // в берег на полном ходу: удар, вмятина, корпус не в берегу
+  { bt.x = 140; bt.z = 20; bt.a = -Math.PI / 2; bt.vx = 0; bt.vz = 0; bt.sync(); const hp0 = bt.hp; keys(1); d.sim(4); keys(0); d.sim(0.5);
+    eq(bt.hp < hp0 && hullWet(bt) && bt.x > M.STAR.x1 && bt.speed < 1, 'с разгона в берег Фламинго: удар, прочность ' + Math.round(hp0) + ' → ' + Math.round(bt.hp) + ', на берег не выехал'); }
+  // назад и разворот «стиком»: упёрся носом — сдаёт назад и уходит
+  { abs(1, 0); d.sim(7); eq(bt.x > M.STAR.x1 + 12 && Math.cos(bt.a - Math.PI / 2) > 0.7, 'стик от берега: сдал назад, развернулся и ушёл на ' + (bt.x - M.STAR.x1).toFixed(0) + ' м'); }
+  // выйти на открытой воде — плывёт; к лодке из воды — снова за штурвал
+  keys(-1); d.sim(2); keys(0); d.sim(3); g.enter(); d.sim(0.1); eq(h.mode === 'foot' && h.swim && M.seaAt(h.x, h.z) && h.p.act === 'swim', 'вышел на открытой воде — плывёт рядом с катером');
+  g.hud(0.1); eq(F.near(h.x, h.z) === bt && d.ui.el('hint').textContent.includes('забраться'), 'из воды подсказка: ' + d.ui.el('hint').textContent); g.enter(); d.sim(0.1); eq(h.mode === 'boat' && !h.swim, 'забрался в катер прямо из воды');
+  g.leaveBoat(true); d.sim(0.1);
+  // плывёт медленно, бегом — быстрее; к берегу — вылезает (через перила набережной)
+  { h.stopSwim(); h.startSwim(165, 0, 0); const x0 = h.x, z0 = h.z; walk(0, 1); d.sim(3); const v1 = Math.hypot(h.x - x0, h.z - z0) / 3; const x1 = h.x, z1 = h.z; walk(0, 1, true); d.sim(3); const v2 = Math.hypot(h.x - x1, h.z - z1) / 3; eq(h.swim && v1 > 1.2 && v1 < 2.0 && v2 > v1 + 0.4 && v2 < 2.8, 'плывёт ' + v1.toFixed(1) + ' м/с, саженками ' + v2.toFixed(1) + ' м/с'); }
+  { h.stopSwim(); h.startSwim(M.EAST.x0 - 4, -120, Math.PI / 2); walk(1, 0, true); let t = 0; while (h.swim && t < 6) { d.sim(0.25); t += 0.25; } eq(!h.swim && !M.seaAt(h.x, h.z) && M.surface(h.x, h.z) !== 'water', 'к набережной Бич-Айленда — вылез на берег за ' + t.toFixed(1) + ' с'); }
+  // с пальца марины — прыжок в воду (у пальцев перил нет)
+  { const fg = M.LANDS.filter(l => l.id === 'marina').find(l => l.z1 - l.z0 > l.x1 - l.x0); tp(fg.x1 - 0.5, (fg.z0 + fg.z1) / 2 + 5); walk(1, 0); d.sim(1.5); eq(h.swim && h.x > fg.x1, 'с причала марины — прыгнул в воду'); }
+  // стрелять в воде нельзя, с катера — можно
+  { S.guns.pistol = 1; S.ammo.pistol = 30; h.cycle(S, 1, 'pistol'); const a0 = S.ammo.pistol; g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: true, run: false }); d.sim(1); eq(S.ammo.pistol === a0 && h.swim, 'в воде руки заняты — не стреляет');
+    g.auto = null; const b2 = F.list.find(b => b.kind === 'jetski' && b.home.place === 'pier'); { const [x, z] = side(b2, 0.5); tp(x, z); } const P = M.LANDS.find(l => l.id === 'pier'); if (M.seaAt(h.x, h.z)) h.place(b2.x, P.z1 - 0.7, 0); g.enter(); d.sim(0.1);
+    eq(h.boat === b2, 'с пирса — на гидроцикл'); d.input.mouse.down = true; d.input.mouse.used = true; d.input.mouse.at = performance.now(); d.sim(1.2); d.input.mouse.down = false; eq(S.ammo.pistol < a0, 'с гидроцикла стреляет: патронов ' + a0 + ' → ' + S.ammo.pistol);
+    keys(1); d.sim(3); keys(0); d.sim(4); g.enter(); d.sim(0.1); }
+  // лодка утонула — герой в воде; лодка вернулась к причалу
+  { const b3 = by('port')[0]; const [x, z] = side(b3, 0.5); tp(x, z); if (M.seaAt(h.x, h.z)) h.place(M.DOCK.x0 + 0.5, b3.z, 0); g.enter(); d.sim(0.1); const ok0 = h.boat === b3; b3.x = b3.home.x - 4; b3.z = M.PORT.z1 + 40; b3.sync(); d.sim(0.1); b3.hurt(1e3); d.sim(0.2);
+    eq(ok0 && h.swim && b3.dead, 'катер потоплен — герой прыгнул в воду'); tp(b3.home.x + 60, b3.home.z - 60); d.sim(8); eq(!b3.dead && Math.hypot(b3.x - b3.home.x, b3.z - b3.home.z) < 0.5, 'потопленный катер снова у причала в порту'); }
+  // полиция на воде: катера береговой охраны, погоня, стрельба и таран
+  { fresh(); g.god = true; g.police.off = false; const b4 = by('marina').find(b => b.kind === 'speed'); b4.x = 165; b4.z = -20; b4.a = 0; b4.sync(); { const [x, z] = side(b4); h.stopSwim(); h.startSwim(x, z, 0); } g.enter(); d.sim(0.1);
+    g.police.atLeast(3); keys(0.5, 0.25); let seen = false, near = 1e9; for (let i = 0; i < 70 && !(F.stats.shots && F.stats.rams); i++) { d.sim(0.5); seen = seen || g.police.seen; for (const c of F.cops) near = Math.min(near, Math.hypot(c.x - b4.x, c.z - b4.z)); }
+    const c0 = F.cops[0];
+    eq(F.cops.length >= 1 && F.cops.length <= 2 && F.stats.copBoats >= 1, 'на трёх звёздах — полицейские катера: ' + F.cops.length + ' (вызвано ' + F.stats.copBoats + ')');
+    eq(!!c0 && c0.cop && !!c0.bar && !!c0.crew && (!d.MODELS['bt-speed'] || !c0.model || c0.model.material.customProgramCacheKey() === 'propTexPolice'), 'у полицейского катера мигалка, полицейский за штурвалом, корпус в цветах береговой охраны');
+    eq(near < 12 && seen && (F.stats.shots > 0 || F.stats.rams > 0), 'катера догнали (ближе ' + near.toFixed(0) + ' м): выстрелов ' + F.stats.shots + ', таранов ' + F.stats.rams + ', прочность катера ' + Math.round(b4.hp));
+    g.police.clear(true); keys(0); d.sim(6); eq(F.cops.length <= 2 && F.cops.every(c => c.st), 'розыск снят — катера уходят'); d.sim(30); eq(F.cops.length === 0, 'катера полиции ушли за кадр'); }
+  // пловца на двух звёздах подбирают из воды
+  { fresh(); g.god = true; g.police.off = false; h.startSwim(150, 40, 0); g.police.atLeast(2); walk(0, 0); let t = 0; while (d.G.state !== 'dead' && t < 60) { d.sim(0.5); t += 0.5; } eq(d.G.state === 'dead' && g.deadKind === 'busted', 'пловца на двух звёздах вытащили из воды за ' + t + ' с'); d.sim(5); }
+  // новая игра — лодки у причалов, полиции на воде нет; старое сохранение «сюжет пройден» остаётся пройденным
+  fresh(); eq(F.cops.length === 0 && F.list.every(b => !b.driver && !b.dead && Math.hypot(b.x - b.home.x, b.z - b.home.z) < 0.5), 'новая игра: все лодки у причалов');
+  { const raw = JSON.parse(localStorage.getItem('palmrush.v1')); const old = { ...raw, mission: 7 }; delete old.story; localStorage.setItem('palmrush.v1', JSON.stringify(old)); d.start(false); const m8 = S.mission; S.mission = 0; S.story = 8; d.save();
+    eq(m8 === 8, 'сохранение до этапа 8 с пройденным сюжетом (7 дел) — теперь 8 из 8'); }
+  g.police.off = false; g.auto = null;
 `);
 
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);

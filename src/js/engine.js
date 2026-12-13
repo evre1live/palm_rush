@@ -23,6 +23,7 @@ export class Engine {
     r.toneMapping = THREE.NoToneMapping;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
+    r.localClippingEnabled = true; // катер под мостом: то, что выше низа пролёта, не рисуется (этап 8)
     r.setClearColor(0x157f78, 1);
     this.scene = new THREE.Scene();
     this.camera = this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 120, 520);

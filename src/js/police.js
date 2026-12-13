@@ -157,6 +157,7 @@ export class Police {
     if (st > 0) {
       for (const c of T.cars) if (c.cop && c.hot) { const d = Math.hypot(c.x - hero.x, c.z - hero.z); near = Math.min(near, d); if (d < 52 && rayHit(c.x, c.z, hero.x, hero.z, true) >= 1) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; } }
       if (this.time < (this.pinT || 0)) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; } // воет сигнализация в зале: полиция знает, где герой (этап 7)
+      if (this.hooks.seen && this.hooks.seen(hero)) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; } // полицейские катера тоже смотрят (этап 8)
       this.seen = seen; this.near = near;
       if (seen) { this.unseen = 0; this.search = false; this.met = true; }
       else if (!this.met) { this.wait += dt; if (this.wait > WANTED.lost) this.clear(); } // полиция ещё едет: розыск не тает; не нашли за полминуты — отбой

@@ -165,6 +165,35 @@ export function sandY(L, x) {
   const u = x - L.x0, y0 = CURB - 0.02 - Math.min(u, L.dry) * 0.012;
   return u <= L.dry ? y0 : y0 + (WATER_Y - 0.35 - y0) * Math.min(1, (u - L.dry) / (L.x1 - L.x0 - L.dry));
 }
+// пол под ногами там, где «вода» (этап 8): у пляжа — песчаное дно (мелко, можно брести), в остальной воде — глубоко, только плыть
+export const WADE = 0.55; // глубже этого (м под гладью) — уже плывут
+export function seabed(x, z) { const L = landAt(x, z); return L && L.surf === 'sand' ? sandY(L, x) : WATER_Y - 5; } // дно (где море)
+export function floorY(x, z) { const s = surface(x, z); if (s !== 'water') return groundY(x, z); return seabed(x, z); }
+export function wadable(x, z) { return surface(x, z) !== 'water' || floorY(x, z) > WATER_Y - WADE; }
+// под ногами море — мосты над водой не в счёт (пловец и катер проходят под пролётами)
+export function seaAt(x, z) { if (islandAt(x, z)) return false; const L = landAt(x, z); return !(L && landDry(L, x)); }
+// опоры мостов в воде (как их ставит bridges.js: через 30–34 м, шире полотна на полтора метра) — для катеров и пловцов;
+// это не препятствия на суше: машины по мосту едут поверх них
+let _pil = null;
+export function pillars() {
+  if (_pil) return _pil; _pil = [];
+  for (const B of BRIDGES) { const step = B.kind === 'arch' ? 34 : B.kind === 'truss' ? 32 : 30, n = Math.max(1, Math.round((B.x1 - B.x0) / step));
+    for (let i = 1; i < n; i++) { const px = B.x0 + (B.x1 - B.x0) * i / n; _pil.push({ t: 0, tag: 'pillar', x0: px - 2.1, x1: px + 2.1, z0: B.z - B.half - 1.5, z1: B.z + B.half + 1.5 }); } }
+  return _pil;
+}
+export function inPillar(x, z, pad = 0) { for (const o of pillars()) if (x > o.x0 - pad && x < o.x1 + pad && z > o.z0 - pad && z < o.z1 + pad) return true; return false; }
+// пловца выталкивает только то, что стоит в воде: опоры мостов, лодки у причалов, корабли, стены (перила моста — наверху)
+const SWIM_HARD = { pillar: 1, boat: 1, ship: 1, b: 1, cont: 1, crane: 1, wall: 1, tower: 1 };
+export function pushOutSea(p, r) {
+  queryColliders(p.x, p.z, r + 1, _pc); for (const o of pillars()) if (p.x > o.x0 - r - 1 && p.x < o.x1 + r + 1 && p.z > o.z0 - r - 1 && p.z < o.z1 + r + 1) _pc.push(o);
+  for (const c of _pc) {
+    if (c.t !== 0 || !SWIM_HARD[c.tag]) continue;
+    const px = Math.max(c.x0, Math.min(c.x1, p.x)), pz = Math.max(c.z0, Math.min(c.z1, p.z)), dx = p.x - px, dz = p.z - pz, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) continue;
+    if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
+    else { const l = p.x - c.x0, rr = c.x1 - p.x, t = p.z - c.z0, b = c.z1 - p.z, m = Math.min(l, rr, t, b); if (m === l) p.x = c.x0 - r; else if (m === rr) p.x = c.x1 + r; else if (m === t) p.z = c.z0 - r; else p.z = c.z1 + r; }
+  }
+}
 // по этой поверхности машина едет как по дороге (без потери сцепления)
 export const hardSurf = s => s === 'road' || s === 'yard';
 // угловая клетка тротуара у перекрёстка: центр дуги = угол квартала

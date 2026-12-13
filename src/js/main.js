@@ -17,6 +17,7 @@ import { StreetProps, STREET_IDS, SPR } from './streetprops.js';
 import { DRESS, DRESS_IDS } from './dress.js';
 import { Birds } from './birds.js';
 import { HALL_MODELS } from './halls.js';
+import { BOAT_MODELS } from './boats.js';
 import { carMaterials } from './car.js';
 import { Car } from './cars.js';
 import { CARS } from './vehicles.js';
@@ -119,7 +120,7 @@ async function boot() {
   const siteRun = async () => { for (let s; (s = siteQ.shift());) { const m = await loadModel(s.id); if (attachModel(world, s, m)) reAO(); } };
   const folkLoad = Q.get('folk') === '0' ? Promise.resolve() : Promise.all([loadClips(), ...FOLK_IDS.map(id => id === 'pd-rico' || id === 'pd-mech' || id === 'pd-cashier' ? loadFolk(id, false, 4) : loadFolk(id, TEXQ.small, 170))]).then(([ok, ...types]) => { if (ok) people.setFolk(types); }).catch(e => console.warn('люди-модели', e));
   const propLoad = (async () => { for (const p of PROPS3D) { try { attachProp(world, p, await loadModel(p.id)); } catch (e) { /* без модели — пусто */ } } })();
-  const lateLoad = loadModels([...STREET_IDS, 'bt-yacht', 'bt-motor', 'bt-sail'].filter(id => MODELS[id])).then(() => { try { game.boats.useModels(model); } catch (e) { console.warn('лодки', e); } try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } });
+  const lateLoad = loadModels([...STREET_IDS, 'bt-yacht', 'bt-motor', 'bt-sail', ...BOAT_MODELS].filter(id => MODELS[id])).then(() => { try { game.boats.useModels(model); } catch (e) { console.warn('лодки', e); } try { game.fleet.useModels(model); } catch (e) { console.warn('катера', e); } try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } });
   const dressLoad = loadModels([...DRESS_IDS, ...HALL_MODELS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id])).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
   G.all = Promise.all([siteRun(), siteRun(), siteRun(), folkLoad, propLoad, lateLoad, dressLoad]).then(() => { G.modelsDone = true; reAO(); });
 
@@ -170,7 +171,9 @@ async function boot() {
     sound.space('open');
     const ng = game.night, wx = game.weather, at = game.atmos;
     // звук: мотор, море, дождь
-    if (st === 'play' && car) sound.engine(car.speed / car.P.vmax, input.abs ? input.abs.mag : (Math.abs(car.speed) < 1 || input.thr * car.vf > 0 ? Math.abs(input.thr) : 0), car.skid, true); else sound.engine(0, 0, 0, false);
+    if (st === 'play' && car) sound.engine(car.speed / car.P.vmax, input.abs ? input.abs.mag : (Math.abs(car.speed) < 1 || input.thr * car.vf > 0 ? Math.abs(input.thr) : 0), car.skid, true);
+    else if (st === 'play' && h.boat) { const b = h.boat; sound.engine(Math.min(1, b.speed / b.S.vmax * 1.1), input.abs ? input.abs.mag : Math.abs(input.thr), 0, true); } // мотор катера (этап 8)
+    else sound.engine(0, 0, 0, false);
     if (st !== 'load') sound.tick();
     G.seaT = (G.seaT || 0) - dt;
     if (G.seaT <= 0) { G.seaT = 0.33; let w = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, cx = Math.cos(a), sz = Math.sin(a); if (surfaceR(h.x + cx * 15, h.z + sz * 15) === 'water') w += 1.5; if (surfaceR(h.x + cx * 30, h.z + sz * 30) === 'water') w += 1; } G.seaK = Math.min(1, w / 8); G.zone = zonesAt(h.x, h.z, G.zone || {}); }

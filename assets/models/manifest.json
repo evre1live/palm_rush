@@ -500,6 +500,76 @@
    "door": 0.0,
    "name": "Игровой автомат"
   },
+  "pd-cashier": {
+   "id": "pd-cashier",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6864,
+   "verts": 4662,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.68,
+   "native": {},
+   "name": "Кассирша"
+  },
+  "bt-speed": {
+   "id": "bt-speed",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 8494,
+   "verts": 6819,
+   "bin": 139652,
+   "tex": 1024,
+   "webp": 128268,
+   "webpS": 56106,
+   "box": [
+    -1.19,
+    -3.55,
+    1.19,
+    3.65
+   ],
+   "wall": [
+    -1.17,
+    -3.52,
+    1.17,
+    3.52
+   ],
+   "H": 2.18,
+   "roofY": 1.33,
+   "cWall": "e0d3c9",
+   "cRoof": "c1a5ac",
+   "door": 0.0,
+   "name": "Розовый катер"
+  },
+  "bt-jetski": {
+   "id": "bt-jetski",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 5774,
+   "verts": 4142,
+   "bin": 88532,
+   "tex": 1024,
+   "webp": 95804,
+   "webpS": 42812,
+   "box": [
+    -0.66,
+    -1.58,
+    0.63,
+    1.52
+   ],
+   "wall": [
+    -0.4,
+    -1.11,
+    0.4,
+    1.11
+   ],
+   "H": 1.24,
+   "roofY": 0.63,
+   "cWall": "62cbce",
+   "cRoof": "9da6b4",
+   "door": 0.0,
+   "name": "Гидроцикл"
+  },
   "taxi-palma": {
    "id": "taxi-palma",
    "group": "taxi",
@@ -5367,18 +5437,6 @@
    "W": 2.3,
    "H": 0.514,
    "name": "Пеликан в полёте"
-  },
-  "pd-cashier": {
-   "id": "pd-cashier",
-   "group": "person",
-   "kind": "folk",
-   "tris": 6864,
-   "verts": 4662,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.68,
-   "native": {},
-   "name": "Кассирша"
   }
  }
 }

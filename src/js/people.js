@@ -340,6 +340,8 @@ export class People {
       else if (p.act === 'punch' && !o) { const t = Math.min(1, p.actT / 0.28), sw = t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6, R = (p.side || 0) ? ARM_L : ARM_R; setX(R[0], -0.3 - 1.3 * sw); setX(R[1], -1.9 + 0.5 * sw); setX(R[2], -1.9 + 0.5 * sw); only = R; }
       else if (p.act === 'hands') { const w = Math.sin(p.actT * 9) * 0.05; for (const [A, sg] of [[ARM_R, -1], [ARM_L, 1]]) { setZ(A[0], sg * (2.5 + w)); setZ(A[1], sg * (2.75 + w)); setZ(A[2], sg * (2.75 + w)); } only = ARMS; }
       else if (p.act === 'cower') { for (const [A, sg] of [[ARM_R, -1], [ARM_L, 1]]) { setX(A[0], -2.2); setX(A[1], -3.0 + sg * 0.1); setX(A[2], -3.0); } only = ARMS; }
+      else if (p.act === 'swim') { // кроль (этап 8): рука идёт над головой, гребёт под себя к бедру и возвращается по воздуху; руки — в противофазе
+        const t = p.actT * (p.moving ? 4.6 : 2.2); for (const [A, ph] of [[ARM_R, 0], [ARM_L, Math.PI]]) { const a = -Math.PI + ((t + ph) % (2 * Math.PI)); setX(A[0], a); setX(A[1], a - 0.25); setX(A[2], a - 0.25); } only = ARMS; }
       if (q !== _q3) blendPose(q, hip, _q3, _h3, Math.min(1, p.actT * 9), only);
     }
     const sc = T.h * L.h * p.scale, lie = p.pose === 'lie';
@@ -397,6 +399,7 @@ export class People {
     if (p.act === 'aim') { a2 = -1.5; f2 = 0; if (p.gun > 1) { a1 = -1.25; f1 = -0.2; } }
     else if (p.act === 'punch') { const t = Math.min(1, p.actT / 0.28), sw = t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6; a2 = -0.3 - 1.3 * sw; f2 = -1.4 + 1.2 * sw; }
     else if (p.act === 'hands' || p.act === 'cower') { a1 = a2 = -2.9; f1 = f2 = -0.2; }
+    else if (p.act === 'swim') { const t = p.actT * (p.moving ? 4.6 : 2.2); a1 = -Math.PI + (t % (2 * Math.PI)); a2 = -Math.PI + ((t + Math.PI) % (2 * Math.PI)); f1 = f2 = -0.2; }
     if (p.fall > 0) { const fk = Math.min(1, p.fall), fe = fk * fk * (3 - 2 * fk); tilt -= fe * (Math.PI / 2 - 0.06); baseY += fe * 0.1 - (p.sink || 0); l1 = l2 = k1 = k2 = 0; a1 = 0.2; a2 = -0.2; }
     const put = (mesh, j, ox, oy, oz, ax, sx = 1, syy = 1, sz = 1) => {
       const ct = Math.cos(tilt + lean), st = Math.sin(tilt + lean);

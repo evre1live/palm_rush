@@ -319,6 +319,21 @@ export class Buoys {
     for (const S of this.sets) { S.L.forEach((o, i) => { const ph = o.x * 0.13 + o.z * 0.07; e.set(Math.sin(t * 1.3 + ph) * BUOY.tilt, ph, Math.cos(t * 1.1 + ph) * BUOY.tilt); q.setFromEuler(e); M4.compose(p.set(o.x, WATER_Y + Math.sin(t * 1.6 + ph) * BUOY.bob, o.z), q, s); S.m.setMatrixAt(i, M4); }); S.m.instanceMatrix.needsUpdate = true; }
   }
 }
+// пена за кормой: лента, uv.x — от кормы (0) к хвосту (1), uv.y — поперёк (этап 11.10 «Такси»; катера героя — этап 8)
+export function wakeMaterial(k = 1, pw = 1.6) { // k — насколько густая пена, pw — как быстро тает к хвосту
+  return new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNight: U.uNight, uK: { value: k }, uP: { value: pw } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; uniform float uNight; uniform float uK; uniform float uP; varying vec2 vUv;
+float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + vec2(1.0, 1.0)), f.x), f.y); }
+void main(){
+  float e = 1.0 - abs(vUv.y * 2.0 - 1.0), n = vn(vec2(vUv.x * 22.0 - uTime * 1.4, vUv.y * 7.0)) * 0.6 + vn(vec2(vUv.x * 55.0 - uTime * 2.3, vUv.y * 15.0)) * 0.4;
+  float foam = (smoothstep(0.3, 0.0, e) * 0.6 * (1.0 - vUv.x) + smoothstep(0.45, 1.0, e) * (1.0 - vUv.x) * 0.95) * smoothstep(0.3, 0.72, n + 0.3 * (1.0 - vUv.x));
+  float a = min(0.95, foam * pow(1.0 - vUv.x, uP) * smoothstep(0.0, 0.06, vUv.x + 0.02) * 0.8 * uK);
+  gl_FragColor = vec4(mix(vec3(0.96, 0.98, 1.0), vec3(0.3, 0.34, 0.48), uNight), a);
+  #include <colorspace_fragment>
+}`, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+}
 export class Boats {
   constructor(scene, water) {
     this.scene = scene; this.uni = water.userData.uni.uWake.value; this.list = []; this.rings = []; this.t = 0;
@@ -349,18 +364,7 @@ export class Boats {
     const N = WAKE.n, nb = this.list.length, pos = new Float32Array(nb * (N + 1) * 2 * 3), uv = new Float32Array(nb * (N + 1) * 2 * 2), idx = [];
     for (let b = 0; b < nb; b++) for (let k = 0; k <= N; k++) { const o = (b * (N + 1) + k) * 2; uv.set([k / N, 0, k / N, 1], o * 2); if (k < N) idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
-    const wm = new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNight: U.uNight },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uTime; uniform float uNight; varying vec2 vUv;
-float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + vec2(1.0, 1.0)), f.x), f.y); }
-void main(){
-  float e = 1.0 - abs(vUv.y * 2.0 - 1.0), n = vn(vec2(vUv.x * 22.0 - uTime * 1.4, vUv.y * 7.0)) * 0.6 + vn(vec2(vUv.x * 55.0 - uTime * 2.3, vUv.y * 15.0)) * 0.4;
-  float foam = (smoothstep(0.3, 0.0, e) * 0.6 * (1.0 - vUv.x) + smoothstep(0.45, 1.0, e) * (1.0 - vUv.x) * 0.95) * smoothstep(0.3, 0.72, n + 0.3 * (1.0 - vUv.x));
-  float a = foam * pow(1.0 - vUv.x, 1.6) * smoothstep(0.0, 0.06, vUv.x + 0.02) * 0.8;
-  gl_FragColor = vec4(mix(vec3(0.96, 0.98, 1.0), vec3(0.3, 0.34, 0.48), uNight), a);
-  #include <colorspace_fragment>
-}`, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const wm = wakeMaterial();
     this.wake = new THREE.Mesh(g, wm); this.wake.frustumCulled = false; this.wake.renderOrder = 3; this.wake.name = 'wake'; scene.add(this.wake);
   }
   // точка дороги-«стадиона» в s метрах от начала: [x, z, куда смотрит dx, dz]
@@ -383,6 +387,8 @@ void main(){
     }
     return n;
   }
+  // кольцо волны на воде (катер героя, полиция): занимает следующее из четырёх мест
+  ring(x, z) { this.rings[this.k % 4] = { x, z, t: this.t }; this.k++; this.last = this.t; }
   update(dt) {
     this.t += dt;
     this.list.forEach((b, i) => {
