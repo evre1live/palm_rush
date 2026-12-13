@@ -6,6 +6,7 @@
 // Громкость каждой записи выровнена при сборке (tools/audio.py) и лежит в манифесте; здесь — только сведение между собой.
 // Пока записи грузятся или если браузер их не прочёл, звучит прежний синтез: мотор, сигналы, касса и музыка из кода.
 import MAN from '../../assets/audio/manifest.json';
+import { LANG } from './lang.js';
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const BASE = 'audio/';
 const MUS = 1.1; // громкость музыки при ползунке на 100 %
@@ -31,7 +32,7 @@ export class Sound {
     for (const k of FIRST) if (MAN.loops[k]) this.raw[k] = get(MAN.loops[k].file);
     // фоны ночи, моря и гаража — следом, чтобы не мешать старту; голоса (8 МБ) — когда пришли модели города (gate, этап 12.1)
     Promise.all(Object.values(this.raw)).then(() => { for (const [k, l] of Object.entries(MAN.loops)) if (!this.raw[k]) { this.raw[k] = get(l.file); if (this.ctx) this.decode(k); }
-      return this.gate; }).then(() => { if (MAN.voice && !this.raw.voice) { this.raw.voice = get(MAN.voice.file); this.raw.voice.then(buf => { if (buf) this.vbank = buf; }); } }); // голоса не раскодируются заранее — см. clip()
+      return this.gate; }).then(() => { const VM = this.vman(); if (VM && !this.raw.voice) { this.VM = VM; this.raw.voice = get(VM.file); this.raw.voice.then(buf => { if (buf) this.vbank = buf; }); } }); // голоса не раскодируются заранее — см. clip()
   }
   decode(k) {
     const c = this.ctx, p = this.raw[k]; if (!c || !p || p.done || k === 'voice') return; p.done = true;
@@ -64,6 +65,9 @@ export class Sound {
   // в раскодированном виде — это полторы сотни мегабайт: телефону столько держать незачем. Кусок начинается и кончается
   // в тишине между репликами, поэтому разница раскодировщиков (у каждого браузера свой сдвиг в начале) на слух не влияет.
   // Не раскодировался кусок — запасной путь: вся дорожка разом, как было до этапа 12.4.
+  // дорожка голосов на языке игры (этап 11.3): по-английски — voice-en.mp3, если она собрана; иначе — русская. Выбирается один раз, когда
+  // дорожка начинает качаться (this.VM): все места в манифесте дальше берутся из неё же. Смена языка перезапускает игру.
+  vman() { return this.VM || (LANG === 'en' && MAN.voice_en) || MAN.voice || null; }
   dec(buf) { const c = this.ctx; return new Promise((res, rej) => { const r = c.decodeAudioData(buf, res, rej); if (r && r.catch) r.catch(() => {}); }); }
   full() {
     if (!this.vfullP) this.vfullP = this.dec(this.vbank.slice(0)).then(ab => { // метка в начале дорожки показывает сдвиг раскодировщика
@@ -74,7 +78,7 @@ export class Sound {
   // проба раскодировщика (один раз): начало дорожки берётся таким же куском, и щелчок-метка в нём должен оказаться на своём месте.
   // Заодно меряется сдвиг этого браузера (cshift). Метки нет или она далеко — куски здесь раскодируются не так: вся дорожка, как раньше.
   probe() {
-    const H = MAN.voice.head;
+    const H = this.vman().head;
     return this.vprobeP || (this.vprobeP = (H ? this.dec(this.vbank.slice(H[0], H[1])) : Promise.reject(new Error('в манифесте нет пробы'))).then(ab => {
       const d = ab.getChannelData(0); let mi = 0, mv = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > mv) { mv = v; mi = i; } }
       const sh = mi / ab.sampleRate - H[2]; if (mv < 0.08 || Math.abs(sh) > 0.06) throw new Error('метка не на месте (' + sh.toFixed(3) + ' с, высота ' + mv.toFixed(2) + ')');
@@ -83,10 +87,10 @@ export class Sound {
   }
   // раскодированная реплика: { ab — звук, off — с какого места играть, dur — сколько (0 — до конца) }
   clip(id) {
-    const v = MAN.voice.lines[id], whole = () => this.full().then(ab => ({ ab, off: Math.max(0, v[0] + (this.vshift || 0)), dur: v[1] }));
+    const VM = this.vman(), v = VM.lines[id], whole = () => this.full().then(ab => ({ ab, off: Math.max(0, v[0] + (this.vshift || 0)), dur: v[1] }));
     if (this.vfull || v.length < 6) return whole();
     const hit = this.vclips.get(id); if (hit) { this.vclips.delete(id); this.vclips.set(id, hit); return hit; } // недавняя — уже раскодирована
-    const T = (v[4] - v[3]) / ((MAN.voice.kbps || 80) * 125); // длина куска по числу байт: поток постоянный
+    const T = (v[4] - v[3]) / ((VM.kbps || 80) * 125); // длина куска по числу байт: поток постоянный
     const p = this.probe().then(() => this.vfull ? whole() : this.dec(this.vbank.slice(v[3], v[4])).then(ab => {
       if (Math.abs(ab.duration - T) > 0.09) throw new Error('кусок раскодирован не целиком');
       return { ab, off: Math.max(0, v[5] + (this.cshift || 0) - 0.05), dur: 0 }; // за 50 мс до речи: там тишина, а запас покрывает разницу раскодировщиков
@@ -98,7 +102,7 @@ export class Sound {
   // delay — через сколько секунд начать (механик говорит, когда гайковёрт умолк).
   // Новая реплика обрывает прежнюю: двое разом не говорят.
   voice(id, vol = 1, delay = 0) {
-    const v = this.vbank && MAN.voice && MAN.voice.lines[id]; if (!v || !this.ctx) return false;
+    const VM = this.vbank && this.vman(), v = VM && VM.lines[id]; if (!v || !this.ctx) return false;
     const c = this.ctx, tok = ++this.vtok, at = c.currentTime + Math.max(0, delay), lv = v[2] == null ? 0.7 : v[2];
     if (this.vsrc) { try { this.vsrc.g.gain.setTargetAtTime(0, c.currentTime, 0.03); this.vsrc.s.stop(c.currentTime + 0.15); } catch (e) { /* уже доиграла */ } this.vsrc = null; }
     this.voiced = (this.voiced || 0) + 1; this.lastVoice = id;
@@ -111,7 +115,7 @@ export class Sound {
     return true;
   }
   // раскодировать реплику заранее (герой подходит к заказчику, дело идёт к концу): потом она зазвучит сразу (этап 10)
-  prep(id) { if (!(this.vbank && this.ctx && MAN.voice && MAN.voice.lines[id])) return false; this.clip(id).catch(() => {}); return true; }
+  prep(id) { const VM = this.vbank && this.vman(); if (!(VM && this.ctx && VM.lines[id])) return false; this.clip(id).catch(() => {}); return true; }
   // замолчать: заказчик не договорил, а дело отложили (этап 10)
   hush() { this.vtok++; if (this.vsrc && this.ctx) { try { this.vsrc.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); this.vsrc.s.stop(this.ctx.currentTime + 0.15); } catch (e) { /* уже доиграла */ } this.vsrc = null; } }
   // фон: город днём и ночью, море рядом, гараж. night 0…1, sea 0…1, place: 'city' | 'garage' | 'shop'

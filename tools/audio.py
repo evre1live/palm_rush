@@ -277,14 +277,16 @@ def build():
     print(f"  sfx.mp3: {len(man['sfx'])} звуков, {sum(len(v) for v in man['sfx'].values())} записей, {len(tr) / SR:.1f} с, {n // 1024} КБ")
     if '-v' in sys.argv: print('\n'.join(rows))
     # ---- голоса пассажиров: своя дорожка (игра качает её после старта), в начале та же метка
+    # с этапа 11.3 — и английская дорожка: art/audio/voice-en.json → voice-en.mp3 (записи ve_*), в манифесте voice_en
     vc = cfg.get('voice')
-    if vc and os.path.exists(os.path.join(A, 'voice.json')):
-        lines = json.load(open(os.path.join(A, 'voice.json'), encoding='utf8'))['lines']
+    for vlist, vfile, vpre, vkey in (('voice.json', 'voice.mp3', 'v_', 'voice'), ('voice-en.json', 'voice-en.mp3', 've_', 'voice_en')):
+      if vc and os.path.exists(os.path.join(A, vlist)):
+        lines = json.load(open(os.path.join(A, vlist), encoding='utf8'))['lines']
         vt = [track[0].copy()]; pos = len(vt[0]); vman = {}; rows = []
         vgap = int(vc.get('gap', 0.30) * SR)  # пауза между репликами: в ней начинается и кончается кусок, который игра раскодирует отдельно
         for l in lines:
-            files = takes('v_' + l['id'])
-            if not files: print(f"  голос {l['id']}: нет записи"); continue
+            files = takes(vpre + l['id'])
+            if not files: print(f"  голос {vpre}{l['id']}: нет записи"); continue
             x = decode(os.path.join(raw_dir(), files[0]), 1)
             a, b = active(x[:, 0], vc.get('trim', -46))
             a = max(0, a - int(0.012 * SR)); b = min(len(x), b + int(vc.get('tail', 0.09) * SR))
@@ -305,14 +307,14 @@ def build():
             vman[l['id']] = [round(pos / SR, 4), round(len(x) / SR, 4), round(float(g), 3)]; pos += len(x) + vgap
             rows.append(f"    {l['id']:15s} {len(x) / SR:4.2f} с  в дорожке {lk:6.1f} LUFS → усиление {g:4.2f}" + (f'  пик скруглён ×{drive:.1f}' if drive > 1 else '') + ('  рупор' if l.get('fx') else ''))
         if vman:
-            vtr = np.concatenate(vt); n = encode(vtr, os.path.join(OUT, 'voice.mp3'), vc.get('kbps', 80))
-            fr = mp3_frames(open(os.path.join(OUT, 'voice.mp3'), 'rb').read())
+            vtr = np.concatenate(vt); n = encode(vtr, os.path.join(OUT, vfile), vc.get('kbps', 80))
+            fr = mp3_frames(open(os.path.join(OUT, vfile), 'rb').read())
             for k, (o, du, g) in vman.items():  # кусок реплики: [.., байт начала, байт конца, место начала речи в раскодированном куске, с]
                 fa = max(0, (int(round(o * SR)) + MP3_DELAY) // 1152 - VPRE); fb = min(len(fr) - 1, (int(round((o + du) * SR)) + MP3_DELAY) // 1152 + VPOST)
                 vman[k] = [o, du, g, fr[fa][0], fr[fb][0] + fr[fb][1], round((o * SR + MP3_DELAY - fa * 1152) / SR, 4)]
             # head — проба раскодировщика: кусок с началом дорожки [байт начала, байт конца, где в нём должен оказаться щелчок-метка, с]
-            man['voice'] = {'file': 'voice.mp3', 'kbps': vc.get('kbps', 80), 'head': [fr[0][0], fr[13][0] + fr[13][1], round((man['sync'] * SR + MP3_DELAY) / SR, 4)], 'lines': vman}
-            print(f"  voice.mp3: {len(vman)} реплик, {len(vtr) / SR:.1f} с, {n // 1024} КБ")
+            man[vkey] = {'file': vfile, 'kbps': vc.get('kbps', 80), 'head': [fr[0][0], fr[13][0] + fr[13][1], round((man['sync'] * SR + MP3_DELAY) / SR, 4)], 'lines': vman}
+            print(f"  {vfile}: {len(vman)} реплик, {len(vtr) / SR:.1f} с, {n // 1024} КБ")
             if '-v' in sys.argv: print('\n'.join(rows))
     # ---- петли: нужный отрезок записи, чистка, шов без щелчка, по краям запас из другого конца петли
     pad = int(0.25 * SR)
@@ -400,27 +402,29 @@ def check():
         big = np.percentile(np.abs(np.diff(body)), 99.5)
         ok = jump <= typ * 1.5 and step <= max(big, 3.0)
         print(f"  петля {n:12s} {len(y) / SR:5.2f} с: скачок на шве {jump / max(typ, 1e-9):.2f} от обычного наибольшего, ступенька громкости {step:.1f} дБ (в самой записи обычно до {typ_step:.1f}, изредка до {big:.1f}) — {'норма' if ok else 'ПРОВЕРИТЬ'}"); bad += not ok
-    if man.get('voice'):
-        v = decode(os.path.join(OUT, man['voice']['file']), 1)[:, 0]
+    for vkey in ('voice', 'voice_en'):
+      if man.get(vkey):
+        VM = man[vkey]
+        v = decode(os.path.join(OUT, VM['file']), 1)[:, 0]
         mk = int(np.argmax(np.abs(v[: int(0.3 * SR)]))); d = mk / SR - man['sync']
-        sp = sorted((q[0], q[0] + q[1], n) for n, q in man['voice']['lines'].items()); wg = -200.0; low = []
+        sp = sorted((q[0], q[0] + q[1], n) for n, q in VM['lines'].items()); wg = -200.0; low = []
         for i, (a, b, n) in enumerate(sp):
             pk = db(np.abs(v[int(a * SR): int(b * SR)]).max())
             if pk < -4 or pk > 1.5: low.append(f'{n} {pk:.1f}')
             nxt = sp[i + 1][0] if i + 1 < len(sp) else len(v) / SR
             g = v[int((b + 0.03) * SR): int((nxt - 0.02) * SR)]
             if len(g): wg = max(wg, db(np.abs(g).max()))
-        print(f"  голоса: {len(sp)} реплик, метка со сдвигом {d * 1000:+.1f} мс; самый громкий остаток между ними {wg:.0f} дБ; пики вне нормы: {low or 'нет'}"); bad += abs(d) > 0.004 or wg > -45 or bool(low)
+        print(f"  {VM['file']}: {len(sp)} реплик, метка со сдвигом {d * 1000:+.1f} мс; самый громкий остаток между ними {wg:.0f} дБ; пики вне нормы: {low or 'нет'}"); bad += abs(d) > 0.004 or wg > -45 or bool(low)
         # куски: каждая реплика, раскодированная отдельно, должна совпасть с собой же в целой дорожке и лежать в тишине с обеих сторон
-        raw = open(os.path.join(OUT, man['voice']['file']), 'rb').read(); sh = []; worst = []; kb = man['voice'].get('kbps', 80)
-        hd = man['voice'].get('head')
+        raw = open(os.path.join(OUT, VM['file']), 'rb').read(); sh = []; worst = []; kb = VM.get('kbps', 80)
+        hd = VM.get('head')
         if hd:
             r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'mp3', '-i', 'pipe:0', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], input=raw[hd[0]:hd[1]], capture_output=True)
             y = np.frombuffer(r.stdout, np.float32); mk2 = int(np.argmax(np.abs(y))) if len(y) else 0
             okh = len(y) > 0 and abs(mk2 / SR - hd[2]) < 0.004 and np.abs(y[mk2]) > 0.3
             print(f"  проба раскодировщика: метка в куске на {mk2 / SR:.4f} с (ждали {hd[2]:.4f}), высота {np.abs(y[mk2]) if len(y) else 0:.2f} — {'норма' if okh else 'НЕ НА МЕСТЕ'}"); bad += not okh
         else: print('  проба раскодировщика: в манифесте нет'); bad += 1
-        for n, q in man['voice']['lines'].items():
+        for n, q in VM['lines'].items():
             if len(q) < 6: worst.append(f'{n}: нет границ куска'); continue
             o, du, _g, b0, b1, pre = q
             r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'mp3', '-i', 'pipe:0', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], input=raw[b0:b1], capture_output=True)
@@ -439,7 +443,7 @@ def check():
             if tail > -50: why.append(f'после реплики не тишина ({tail:.0f} дБ)')
             if len(y) / SR - (pre + du) < 0.05: why.append('мал запас после реплики')
             if why: worst.append(n + ': ' + ', '.join(why))
-        if sh: print(f"  куски: {len(sh)} реплик раскодированы по одной, сдвиг начала речи {min(sh) * 1000:+.1f}…{max(sh) * 1000:+.1f} мс; замечания: {worst[:6] or 'нет'}" + (f' и ещё {len(worst) - 6}' if len(worst) > 6 else ''))
+        if sh: print(f"  {VM['file']}, куски: {len(sh)} реплик раскодированы по одной, сдвиг начала речи {min(sh) * 1000:+.1f}…{max(sh) * 1000:+.1f} мс; замечания: {worst[:6] or 'нет'}" + (f' и ещё {len(worst) - 6}' if len(worst) > 6 else ''))
         else: print('  куски:', worst[:6])
         bad += bool(worst)
     for n, m in man['music'].items():

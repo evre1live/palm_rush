@@ -1091,6 +1091,12 @@ await run('английский', `
   eq(T('Скорая: смена окончена — вышли из машины. 2 больных, $300') === 'Ambulance: shift over — you got out of the car. 2 patients, $300', 'обрывок фразы после тире');
   eq(T('0,0 км') === '0.0 km' && T('8 %') === '8%' && T('Гонка: 2-е место · точка 1 из 4 · 0:12') === 'Race: place 2 · checkpoint 1 of 4 · 0:12', 'числа: точка вместо запятой, проценты, место в гонке');
   eq(T('З') === 'B' && T('УЧАСТОК № 1') === 'PRECINCT #1' && T('ФРУКТЫ') === 'FRUIT', 'буквы радара и вывески');
+  { const snd = d.sound, M = snd.manifest(), VE = M.voice_en, ids = d.STORY.MISSIONS.flatMap(m => ['_in', '_re', '_out'].map(k => m.id + k));
+    const nu = Object.create(Object.getPrototypeOf(snd)); // звук без начатой дорожки: её выбирает язык
+    eq(!!VE && VE.file === 'voice-en.mp3' && ids.every(id => VE.lines[id]) && nu.vman() === VE && snd.vman() === M.voice, 'голоса: английская дорожка — ' + (VE ? Object.keys(VE.lines).length : 0) + ' реплик из ' + ids.length + ', по-английски берётся она; уже начатая русская не подменяется');
+    if (VE && snd.ctx) { const t = Object.create(Object.getPrototypeOf(snd)); t.ctx = snd.ctx; t.VM = VE; t.vclips = new Map(); t.vbank = await (await fetch('audio/voice-en.mp3')).arrayBuffer();
+      const got = []; for (const id of ['m1_in', 'm7_out', 'm20_re']) { const k = await t.clip(id); got.push(id + ' ' + (k.dur || (k.ab.duration - k.off)).toFixed(2) + '/' + VE.lines[id][1].toFixed(2)); }
+      eq(!t.vfull && got.every(g => { const [a, b] = g.split(' ')[1].split('/').map(Number); return a >= b - 0.02; }), 'английские реплики раскодируются по одной: ' + got.join(', ')); } }
   { const mo = Lg.watch(d.ui.root); const el = d.ui.el('hint'); el.textContent = 'E — угнать: Корал'; await Promise.resolve(); await new Promise(r => setTimeout(r, 0)); const a = el.textContent;
     d.ui.toast('Вы оторвались от погони', 1); await new Promise(r => setTimeout(r, 0)); const b = d.ui.el('toasts').textContent;
     eq(a === 'E — steal: Coral' && b.includes('You lost the chase'), 'интерфейс переводится на лету: «' + a + '», тост «' + b.slice(-30) + '»'); if (mo) mo.disconnect(); }

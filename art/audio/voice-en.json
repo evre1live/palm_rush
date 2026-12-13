@@ -1,0 +1,486 @@
+{
+ "model": "eleven_v3",
+ "note": "Голоса сюжета по-английски (этап 11.3): те же реплики, что в voice.json, — текст тот же, что на экране по-английски (lang-en.js). Свои голоса из библиотеки ElevenLabs, англоязычные. Записи — art/audio/raw/ve_<id>-1.mp3; холст ElevenLabs «PALM RUSH — голоса сюжета EN (этап 11.3)» ueTPxrE9l6clFUXa4h0b.",
+ "lines": [
+  {
+   "id": "m1_in",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] Rico, my nephew! Welcome to Neon Bay. Without wheels you’re nobody here. Get any ride you can and come see me at the Palm Rush garage on Flamingo Island.",
+   "text": "Rico, my nephew! Welcome to Neon Bay. Without wheels you’re nobody here. Get any ride you can and come see me at the Palm Rush garage on Flamingo Island."
+  },
+  {
+   "id": "m1_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[cheerful] On my way, uncle.",
+   "text": "On my way, uncle."
+  },
+  {
+   "id": "m1_out",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] The hands remember the trade. Take this gun — in this town you need it more than an umbrella. And one more thing: I owe Victor Sol. A lot.",
+   "text": "The hands remember the trade. Take this gun — in this town you need it more than an umbrella. And one more thing: I owe Victor Sol. A lot."
+  },
+  {
+   "id": "m2_in",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] Aunt Rosa from the Havana market is an old friend of mine. A Cobras courier stole her briefcase and is hiding in the market lane. Get the briefcase — and run for it: the precinct is right around the corner.",
+   "text": "Aunt Rosa from the Havana market is an old friend of mine. A Cobras courier stole her briefcase and is hiding in the market lane. Get the briefcase — and run for it: the precinct is right around the corner."
+  },
+  {
+   "id": "m2_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] A briefcase it is.",
+   "text": "A briefcase it is."
+  },
+  {
+   "id": "m2_out",
+   "who": "rosa",
+   "voice": "Paola - Professional Latina Engineer",
+   "voice_id": "x2TfpsiXJU4OwESPROUq",
+   "prompt": "[sly] So you’re Miguel’s nephew? The briefcase is safe and the cops got nothing. Drop by my market — I’ll have work for you.",
+   "text": "So you’re Miguel’s nephew? The briefcase is safe and the cops got nothing. Drop by my market — I’ll have work for you."
+  },
+  {
+   "id": "m3_in",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] There’s a pink coupe outside the Ocean dealership on Beach Island. It’s worth half my debt. Bring it to the garage — and try not to dent it.",
+   "text": "There’s a pink coupe outside the Ocean dealership on Beach Island. It’s worth half my debt. Bring it to the garage — and try not to dent it."
+  },
+  {
+   "id": "m3_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[smirks] I won’t. Probably.",
+   "text": "I won’t. Probably."
+  },
+  {
+   "id": "m3_out",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] A beauty. No, selling this one would be a sin. Drive it yourself, we’ll pay the debt some other way. It’ll be waiting for you at the Solana.",
+   "text": "A beauty. No, selling this one would be a sin. Drive it yourself, we’ll pay the debt some other way. It’ll be waiting for you at the Solana."
+  },
+  {
+   "id": "m4_in",
+   "who": "rosa",
+   "voice": "Paola - Professional Latina Engineer",
+   "voice_id": "x2TfpsiXJU4OwESPROUq",
+   "prompt": "[sly] The Cobras are demanding protection money from my traders. Their thugs hang around the market and scare off customers. Explain to them that the Havana market is under protection.",
+   "text": "The Cobras are demanding protection money from my traders. Their thugs hang around the market and scare off customers. Explain to them that the Havana market is under protection."
+  },
+  {
+   "id": "m4_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] I’ll explain it clearly.",
+   "text": "I’ll explain it clearly."
+  },
+  {
+   "id": "m4_out",
+   "who": "rosa",
+   "voice": "Paola - Professional Latina Engineer",
+   "voice_id": "x2TfpsiXJU4OwESPROUq",
+   "prompt": "[sly] Now my traders sleep soundly. But the Cobras will remember your face, so watch your back.",
+   "text": "Now my traders sleep soundly. But the Cobras will remember your face, so watch your back."
+  },
+  {
+   "id": "m5_in",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] A buyer at the port wants a police car — a real one, with a light bar. There’s always one parked at the precinct on the mainland. Steal it and bring it to the Cargo warehouse.",
+   "text": "A buyer at the port wants a police car — a real one, with a light bar. There’s always one parked at the precinct on the mainland. Steal it and bring it to the Cargo warehouse."
+  },
+  {
+   "id": "m5_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] Steal from the cops? Easy.",
+   "text": "Steal from the cops? Easy."
+  },
+  {
+   "id": "m5_out",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] The buyer is happy and I have the money. One more job — and we’re done with Sol’s debt.",
+   "text": "The buyer is happy and I have the money. One more job — and we’re done with Sol’s debt."
+  },
+  {
+   "id": "m6_in",
+   "who": "rosa",
+   "voice": "Paola - Professional Latina Engineer",
+   "voice_id": "x2TfpsiXJU4OwESPROUq",
+   "prompt": "[sly] The Diamond jewelry house on Ocean Drive. I’ll fence the stones — there’s a buyer. You’ll need a gun and steady nerves. Take all you can and lose the chase.",
+   "text": "The Diamond jewelry house on Ocean Drive. I’ll fence the stones — there’s a buyer. You’ll need a gun and steady nerves. Take all you can and lose the chase."
+  },
+  {
+   "id": "m6_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] I’ve got the nerves. And the gun.",
+   "text": "I’ve got the nerves. And the gun."
+  },
+  {
+   "id": "m6_out",
+   "who": "rosa",
+   "voice": "Paola - Professional Latina Engineer",
+   "voice_id": "x2TfpsiXJU4OwESPROUq",
+   "prompt": "[sly] Flawless stones. Half goes to Miguel’s debt. All of Ocean Drive knows your face now: wear shades.",
+   "text": "Flawless stones. Half goes to Miguel’s debt. All of Ocean Drive knows your face now: wear shades."
+  },
+  {
+   "id": "m7_in",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[worried] This is everything I owe Victor Sol. Take the bag to the Fortuna casino and hand it to him personally. And keep your eyes open: his Sharks like to greet guests.",
+   "text": "This is everything I owe Victor Sol. Take the bag to the Fortuna casino and hand it to him personally. And keep your eyes open: his Sharks like to greet guests."
+  },
+  {
+   "id": "m7_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] I’ll hand it over. And come back.",
+   "text": "I’ll hand it over. And come back."
+  },
+  {
+   "id": "m7_out",
+   "who": "victor",
+   "voice": "Silas - Weathered Villain",
+   "voice_id": "WzVKtqQpTUUQ2JNx8YxI",
+   "prompt": "[menacing] The debt is paid, Valdez. But my boys see it differently. Let’s see how long you last in my town.",
+   "text": "The debt is paid, Valdez. But my boys see it differently. Let’s see how long you last in my town."
+  },
+  {
+   "id": "m8_in",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[playfully] So this is Rico. There’s a van with my goods outside the club, and the cops already know about it. Get it to the Cargo warehouse at the port. Three minutes — and don’t drown the cargo.",
+   "text": "So this is Rico. There’s a van with my goods outside the club, and the cops already know about it. Get it to the Cargo warehouse at the port. Three minutes — and don’t drown the cargo."
+  },
+  {
+   "id": "m8_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] Three minutes? Two will do.",
+   "text": "Three minutes? Two will do."
+  },
+  {
+   "id": "m8_out",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[playfully] The cargo is in. They say you took Sunset Boulevard sideways. Too bad I didn’t see it.",
+   "text": "The cargo is in. They say you took Sunset Boulevard sideways. Too bad I didn’t see it."
+  },
+  {
+   "id": "m9_in",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[playfully] Quick Tony from the Sharks bet you can’t beat him to the lighthouse. I put five grand on you. Through Flamingo and back, finish at the lighthouse. Don’t let me down.",
+   "text": "Quick Tony from the Sharks bet you can’t beat him to the lighthouse. I put five grand on you. Through Flamingo and back, finish at the lighthouse. Don’t let me down."
+  },
+  {
+   "id": "m9_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[laughs] Tony had better start saving for a new ride.",
+   "text": "Tony had better start saving for a new ride."
+  },
+  {
+   "id": "m9_out",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[playfully] Tony is crying in his garage and I’m counting money. I like you more and more.",
+   "text": "Tony is crying in his garage and I’m counting money. I like you more and more."
+  },
+  {
+   "id": "m10_in",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[playfully] My cargo is at the Cargo warehouse, but the cops surrounded the port and blocked the bridges. There’s one way out — the ramp by the cranes. Speed along the pier and jump the canal. Fall short — and you’ll take a swim.",
+   "text": "My cargo is at the Cargo warehouse, but the cops surrounded the port and blocked the bridges. There’s one way out — the ramp by the cranes. Speed along the pier and jump the canal. Fall short — and you’ll take a swim."
+  },
+  {
+   "id": "m10_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] I always wanted to fly.",
+   "text": "I always wanted to fly."
+  },
+  {
+   "id": "m10_out",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[playfully] You flew prettier than a pelican. Captain Burke wants to talk to you. Don’t worry, he’s one of ours.",
+   "text": "You flew prettier than a pelican. Captain Burke wants to talk to you. Don’t worry, he’s one of ours."
+  },
+  {
+   "id": "m11_in",
+   "who": "burke",
+   "voice": "Dale Brinley",
+   "voice_id": "NzL0Nzp5JruPWxWAtLx8",
+   "prompt": "[gruffly] Easy, Valdez, I’m not here for you. Every evening a Sharks van hauls goods out of the Docks. Find out where it goes — just don’t get close. And then torch it.",
+   "text": "Easy, Valdez, I’m not here for you. Every evening a Sharks van hauls goods out of the Docks. Find out where it goes — just don’t get close. And then torch it."
+  },
+  {
+   "id": "m11_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[skeptical] Quiet tailing isn’t my style. But I’ll try.",
+   "text": "Quiet tailing isn’t my style. But I’ll try."
+  },
+  {
+   "id": "m11_out",
+   "who": "burke",
+   "voice": "Dale Brinley",
+   "voice_id": "NzL0Nzp5JruPWxWAtLx8",
+   "prompt": "[gruffly] Clean work. A couple of your photos will accidentally get lost in the archive.",
+   "text": "Clean work. A couple of your photos will accidentally get lost in the archive."
+  },
+  {
+   "id": "m12_in",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[playfully] My cargo was dropped off the yacht “Siren” — a crate is floating in the bay near Flamingo. Take the pink boat at the marina, fish out the cargo and race it by sea to the freighter by the Cargo warehouse. The coast guard is already out.",
+   "text": "My cargo was dropped off the yacht “Siren” — a crate is floating in the bay near Flamingo. Take the pink boat at the marina, fish out the cargo and race it by sea to the freighter by the Cargo warehouse. The coast guard is already out."
+  },
+  {
+   "id": "m12_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] I love a boat trip.",
+   "text": "I love a boat trip."
+  },
+  {
+   "id": "m12_out",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[playfully] The cargo is dry and the boat is almost in one piece. In this town even the water works for you.",
+   "text": "The cargo is dry and the boat is almost in one piece. In this town even the water works for you."
+  },
+  {
+   "id": "m13_in",
+   "who": "burke",
+   "voice": "Dale Brinley",
+   "voice_id": "NzL0Nzp5JruPWxWAtLx8",
+   "prompt": "[nervous] The feds are digging into me. Detective Hayes is driving a folder of evidence to their office by the casino. Stop his car before he gets there and take the folder.",
+   "text": "The feds are digging into me. Detective Hayes is driving a folder of evidence to their office by the casino. Stop his car before he gets there and take the folder."
+  },
+  {
+   "id": "m13_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] A folder it is.",
+   "text": "A folder it is."
+  },
+  {
+   "id": "m13_out",
+   "who": "burke",
+   "voice": "Dale Brinley",
+   "voice_id": "NzL0Nzp5JruPWxWAtLx8",
+   "prompt": "[gruffly] No folder — no case. You saved my pension, Valdez. I won’t forget it.",
+   "text": "No folder — no case. You saved my pension, Valdez. I won’t forget it."
+  },
+  {
+   "id": "m14_in",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[tense] The Sharks decided my club belongs to them now. Six of them are already on their way. Meet them at the door, Rico. Then I’ll pour you my best rum.",
+   "text": "The Sharks decided my club belongs to them now. Six of them are already on their way. Meet them at the door, Rico. Then I’ll pour you my best rum."
+  },
+  {
+   "id": "m14_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] The rum can wait. The Sharks can’t.",
+   "text": "The rum can wait. The Sharks can’t."
+  },
+  {
+   "id": "m14_out",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[playfully] The club is intact, and the Sharks will be licking their wounds for a long time. But Victor Sol won’t forgive you for this.",
+   "text": "The club is intact, and the Sharks will be licking their wounds for a long time. But Victor Sol won’t forgive you for this."
+  },
+  {
+   "id": "m15_in",
+   "who": "rosa",
+   "voice": "Paola - Professional Latina Engineer",
+   "voice_id": "x2TfpsiXJU4OwESPROUq",
+   "prompt": "[panicked] Rico, trouble! Sol’s men wrecked the garage and took Miguel to the Docks. They’re holding him by the Sharks’ warehouses. Get him out before it’s too late!",
+   "text": "Rico, trouble! Sol’s men wrecked the garage and took Miguel to the Docks. They’re holding him by the Sharks’ warehouses. Get him out before it’s too late!"
+  },
+  {
+   "id": "m15_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[determined] Hang on, uncle. I’m coming.",
+   "text": "Hang on, uncle. I’m coming."
+  },
+  {
+   "id": "m15_out",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[tired] A little longer and Sol would have… Never mind, nephew. Time to show that peacock whose town this is.",
+   "text": "A little longer and Sol would have… Never mind, nephew. Time to show that peacock whose town this is."
+  },
+  {
+   "id": "m16_in",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] The Fortuna casino is Sol’s heart. Strike at the heart: the cash desk, the guards, the alarm — everything you love. The money will fix up the garage.",
+   "text": "The Fortuna casino is Sol’s heart. Strike at the heart: the cash desk, the guards, the alarm — everything you love. The money will fix up the garage."
+  },
+  {
+   "id": "m16_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] I’ll break the bank.",
+   "text": "I’ll break the bank."
+  },
+  {
+   "id": "m16_out",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] Sol is raging. That means we’re on the right track.",
+   "text": "Sol is raging. That means we’re on the right track."
+  },
+  {
+   "id": "m17_in",
+   "who": "burke",
+   "voice": "Dale Brinley",
+   "voice_id": "NzL0Nzp5JruPWxWAtLx8",
+   "prompt": "[gruffly] Sol is moving his last money in an armored truck. It goes over the north bridge to the bank on the mainland. Wreck it on the way — whatever falls out is yours. I’ll look the other way.",
+   "text": "Sol is moving his last money in an armored truck. It goes over the north bridge to the bank on the mainland. Wreck it on the way — whatever falls out is yours. I’ll look the other way."
+  },
+  {
+   "id": "m17_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] An armored truck? Even better.",
+   "text": "An armored truck? Even better."
+  },
+  {
+   "id": "m17_out",
+   "who": "burke",
+   "voice": "Dale Brinley",
+   "voice_id": "NzL0Nzp5JruPWxWAtLx8",
+   "prompt": "[gruffly] All Sol has left is the bank. And I think you know what to do with it.",
+   "text": "All Sol has left is the bank. And I think you know what to do with it."
+  },
+  {
+   "id": "m18_in",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] What’s left is the Bay Trust bank downtown — that’s where Sol’s last money is. Take the bank, then over the bay bridge — home to the Solana. The whole city will be on your tail.",
+   "text": "What’s left is the Bay Trust bank downtown — that’s where Sol’s last money is. Take the bank, then over the bay bridge — home to the Solana. The whole city will be on your tail."
+  },
+  {
+   "id": "m18_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[confident] Let them come. I’m faster.",
+   "text": "Let them come. I’m faster."
+  },
+  {
+   "id": "m18_out",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[warmly] Sol is broke. They say he’s gathering the Sharks at the Docks and getting a boat ready.",
+   "text": "Sol is broke. They say he’s gathering the Sharks at the Docks and getting a boat ready."
+  },
+  {
+   "id": "m19_in",
+   "who": "rosa",
+   "voice": "Paola - Professional Latina Engineer",
+   "voice_id": "x2TfpsiXJU4OwESPROUq",
+   "prompt": "[sly] As long as the Sharks hold the Docks, Sol won’t give up. Break up all three of their packs — and the Docks will be ours again.",
+   "text": "As long as the Sharks hold the Docks, Sol won’t give up. Break up all three of their packs — and the Docks will be ours again."
+  },
+  {
+   "id": "m19_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[determined] Three packs. One gun. Let’s go.",
+   "text": "Three packs. One gun. Let’s go."
+  },
+  {
+   "id": "m19_out",
+   "who": "rosa",
+   "voice": "Paola - Professional Latina Engineer",
+   "voice_id": "x2TfpsiXJU4OwESPROUq",
+   "prompt": "[sly] The Docks are free. Sol ran to his lighthouse: he has no one left but his guards.",
+   "text": "The Docks are free. Sol ran to his lighthouse: he has no one left but his guards."
+  },
+  {
+   "id": "m20_in",
+   "who": "lola",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94",
+   "prompt": "[serious] Sol is holed up at the lighthouse with his last men. My boat is waiting for you at the marina — or get there any way you like. Finish this, Rico. For Miguel. For all of us.",
+   "text": "Sol is holed up at the lighthouse with his last men. My boat is waiting for you at the marina — or get there any way you like. Finish this, Rico. For Miguel. For all of us."
+  },
+  {
+   "id": "m20_re",
+   "who": "rico",
+   "voice": "Cesar voice",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl",
+   "prompt": "[determined] For all of us.",
+   "text": "For all of us."
+  },
+  {
+   "id": "m20_out",
+   "who": "miguel",
+   "voice": "Sebastian - English, Spanish Accent",
+   "voice_id": "KcKr4ICZEt7dUvSeC7gx",
+   "prompt": "[proudly] You did it, nephew. Neon Bay is yours. Take a rest — the whole city is open now.",
+   "text": "You did it, nephew. Neon Bay is yours. Take a rest — the whole city is open now."
+  }
+ ]
+}
