@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CAM, CF, CR } from './config.js';
 import { U, addKeepA } from './gfx.js';
 import { rng } from './geom.js';
-import { surface, surfaceR, groundY, seaAt, pushOut, queryColliders, rayHit, districtAt, curbPoi, routeTo, landAt, LANDS, MAIN, STAR, EAST, HZ, VX, VT, HT, RT, BEACH, PORT, DOCK, blocks, BRIDGES } from './map.js';
+import { surface, surfaceR, groundY, seaAt, pushOut, queryColliders, rayHit, districtAt, curbPoi, routeTo, landAt, LANDS, MAIN, STAR, EAST, HZ, VX, VT, HT, RT, BEACH, PORT, DOCK, blocks, BRIDGES, CURB } from './map.js';
 import { Traffic } from './traffic.js';
 import { Peds } from './peds.js';
 import { Vehicles, Car } from './cars.js';
@@ -22,11 +22,11 @@ import { Places, KIND_NAME } from './places.js';
 import { Missions } from './missions.js';
 import { WEAPONS, WORDER, ARMOR_PRICE, rayCircle, rayCar, Fx, Pickups } from './combat.js';
 import { DriveFx } from './drivefx.js';
-import { Knock, Crates, KNOCK } from './wreck.js';
+import { Knock, Crates, KNOCK, POT_BITS } from './wreck.js';
 import { RouteFx, Boats, Buoys } from './fx.js';
 import { Weather, makeRain } from './weather.js';
 import { Atmos, mistAt, raysAt } from './atmos.js';
-import { PLACES, placeById } from './plan.js';
+import { PLACES, placeById, VENDORS } from './plan.js';
 import { pruneDress } from './dress.js';
 import { Halls } from './halls.js';
 import { Fleet, BOAT, hullDist } from './boats.js';
@@ -179,6 +179,7 @@ export class Game {
     for (const p of PLACES) avoid.push([p.x, p.z, 7]);
     for (const s of this.vehicles.spots) avoid.push([s.x, s.z, 5.5]);
     for (const it of this.pickups.list) avoid.push([it.x, it.z, 2.5]);
+    for (const v of VENDORS) avoid.push([v.x, v.z, 0.9]); // ящики не встают на место продавца (этап 12)
     this.knock = new Knock(scene, sprops); this.crates = new Crates(scene); this.crates.build(avoid);
     this.citizens.init(sprops); // телефонные будки и туристы с фотоаппаратами (этап 9)
   }
@@ -205,8 +206,15 @@ export class Game {
   }
   knocked(tag, x, z, v, mine) {
     this.say(KNOCK[tag].snd, x, z, clamp(0.4 + v / 14, 0.4, 1)); if (tag === 'booth') this.fx.glass(x, 1.3, z, 0, 0, 14); if (tag === 'hyd') this.say('gush', x, z, 1);
+    if (tag === 'pot') this.potBurst(this.knock.lastSmash, x, z); // вазон: черепки, земля, листья и цветы (этап 12)
+    if (tag === 'scooter' && v > 6) { const K = this.knock.fly[this.knock.fly.length - 1]; this.fx.crateBurst(x, CURB, z, (K ? K.vx : 0), (K ? K.vz : 0), { bits: [7, 0x2a2a30] }); this.say('glass', x, z, 0.4); } // на скорости — осколки фары и пластик
     this.fx.dust(x, z, 0.8); if (mine) this.shake = Math.max(this.shake, clamp(v / 40, 0.08, 0.3));
     this.peds.scare(x, z, 9, 1); this.S.stats.knocks = (this.S.stats.knocks || 0) + 1;
+  }
+  potBurst(L, x, z) {
+    const vx = L ? L.vx : 0, vz = L ? L.vz : 0, col = L ? L.col : POT_BITS.flower, B = POT_BITS;
+    this.fx.crateBurst(x, CURB, z, vx, vz, { planks: [B.shards[0], B.shards[1]], bits: B.soil });
+    this.fx.crateBurst(x, CURB + 0.3, z, vx * 0.6, vz * 0.6, { balls: [B.petals, col, 0.12], bits: B.leaves });
   }
   smashed(it, mine) {
     this.say('wood', it.x, it.z, 0.9); if (it.K.juice != null) this.say('squish', it.x, it.z, 0.8);
@@ -217,7 +225,7 @@ export class Game {
   lowHit(ox, oz, dx, dz, best) {
     let hit = null;
     for (const o of queryColliders(ox + dx * best / 2, oz + dz * best / 2, best / 2 + 2, _cq)) {
-      if (!o.kn || o.dead || o.t !== 1 || !(o.kn.crate || o.kn.tag === 'hyd')) continue;
+      if (!o.kn || o.dead || o.t !== 1 || !(o.kn.crate || o.kn.tag === 'hyd' || o.kn.tag === 'pot')) continue;
       const t = rayCircle(ox, oz, dx, dz, o.x, o.z, o.r); if (t >= 0 && t < best) { best = t; hit = o; }
     }
     return hit ? { o: hit, t: best } : null;
@@ -226,6 +234,7 @@ export class Game {
   propShot(o, hx, hz, dx, dz) {
     const kn = o.kn;
     if (kn.crate) { if (this.crates.smash(kn.crate, dx * 5, dz * 5, this.fx)) this.smashed(kn.crate, false); return; }
+    if (kn.tag === 'pot') { if (this.knock && this.knock.hit(o, dx * 4, dz * 4, true)) this.knocked('pot', o.x, o.z, 4, false); return; } // пуля бьёт вазон (этап 12)
     this.fx.impact(hx, 0.7, hz, -dx, -dz, true); if (this.R() < 0.5) this.say('ping', hx, hz, 0.6);
     if (this.knock && this.knock.burst(o)) this.say('gush', o.x, o.z, 1);
   }
@@ -350,7 +359,7 @@ export class Game {
     for (const it of [...this.pickups.list]) if (!it.respawn && it.kind !== 'flam') this.pickups.remove(it);
     for (const it of this.pickups.list) if (it.kind === 'flam' && this.S.flam[it.id]) this.pickups.remove(it);
     this.myCar = null; this.mug = null; this.deadT = 0; this.route = null; this.wp = null; this.stopT = 0; this.slowT = 0; this.shopGlass = {};
-    if (this.knock) { this.knock.reset(); this.crates.reset(); } this.fx.chunks.clear();
+    if (this.knock) { this.knock.reset(); this.crates.reset(); } this.fx.chunks.clear(); this.peds.resetVendors(); // продавцы — у своих прилавков (этап 12)
     this.spawnHero(true);
   }
   // ---------- розыск ----------

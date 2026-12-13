@@ -179,6 +179,7 @@ async function boot() {
   if (Q.get('rain') != null && Q.get('rain') !== '') game.weather.force = clamp(+Q.get('rain') || 0, 0, 1);
   const sprops = new StreetProps(engine.scene); game.initWreck(sprops);
   const dress = new StreetProps(engine.scene, DRESS, 'dressProps'); // вазоны, мотороллеры, фрукты, доски (этап 6)
+  game.knock.addProps(dress); // с этапа 12 вазоны и мотороллеры тоже сбиваются
   const birds = game.birds = new Birds(engine.scene); // пеликаны, чайки, голуби (этап 6)
   mini = new Minimap(ui.el('minimap')); mini.resize(Math.round((ui.touch ? 150 : 176) * ui.hs));
   ui.loading(0.95, 'Рисуем карту…'); await frame();

@@ -1074,6 +1074,49 @@ await run('клавиши и фото', `
     d.H.resume(); I.on.photo(); eq(d.G.state === 'photo', 'клавиша фоторежима (K) — прямо из игры'); I.on.photo(); eq(d.G.state === 'pause', 'K ещё раз — выход'); d.H.resume(); free(); }
 `);
 
+// этап 12.1: доделки — продавцы на рынке; вазоны бьются, мотороллеры падают
+await run('доделки', `
+  await d.G.all; fresh(); g.police.off = true; g.god = true; d.sim(0.1);
+  const P = g.peds, VS = P.vendors, M = d.MAP, K = g.knock, V = g.vehicles;
+  const inStall = (x, z) => M.colliders.rects.some(r => r.tag === 'stall' && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
+  eq(VS.length === 12 && VS.every(w => w.st === 'post' && Math.hypot(w.p.x - w.post.x, w.p.z - w.post.z) < 0.1), 'продавцов на рынке ' + VS.length + ': все у своих прилавков');
+  const N = VS.filter(w => Math.cos(w.post.a) > 0), SR = VS.filter(w => Math.cos(w.post.a) < 0);
+  eq(N.length === 6 && SR.length === 6 && N.every(w => !inStall(w.post.x, w.post.z)) && SR.every(w => inStall(w.post.x, w.post.z)), 'северный ряд — у прилавка со стороны улочки (навес их не прячет), южный — за прилавком');
+  eq(g.crates.items.every(it => VS.every(w => Math.hypot(it.x - w.post.x, it.z - w.post.z) > it.K.r + 0.3)), 'ящики с фруктами не стоят на месте продавцов');
+  const w0 = N[1]; tp(w0.post.x + 1.5, w0.post.z + 3, Math.PI); let waved = false; for (let t = 0; t < 16; t += 0.1) { d.sim(0.1); if (w0.p.wave) waved = true; }
+  const fa = Math.atan2(h.x - w0.p.x, h.z - w0.p.z), da = Math.abs(Math.atan2(Math.sin(w0.p.a - fa), Math.cos(w0.p.a - fa)));
+  eq(waved && da < 0.3, 'продавец поворачивается к герою и машет рукой — зовёт к прилавку');
+  P.scare(w0.p.x + 1, w0.p.z + 1.5, 25, 1); d.sim(1.5);
+  const hid = VS.filter(w => w.st === 'hide'), ran = VS.filter(w => w.st === 'flee');
+  eq(hid.length >= 6 && ran.includes(w0) && hid.every(w => w.p.act === 'cower'), 'выстрел на улочке: за прилавок прячутся ' + hid.length + ', убегает ' + ran.length + ' — тот, что совсем рядом');
+  eq(N.filter(w => w.st === 'hide').every(w => inStall(w.p.x, w.p.z)), 'спрятавшиеся из северного ряда — за прилавком, под навесом');
+  d.sim(25); eq(VS.every(w => w.st === 'post' && Math.hypot(w.p.x - w.post.x, w.p.z - w.post.z) < 0.2), 'стало тихо — все снова у своих прилавков');
+  P.hurt(w0, 100, w0.p.x + 1, w0.p.z, 'shot'); d.sim(0.2); const down = w0.st === 'down'; tp(w0.post.x + 200, w0.post.z); for (let t = 0; t < 120 && w0.st !== 'post'; t += 2) d.sim(2); // скорая может увезти — потом он снова в городе
+  eq(down && w0.st === 'post' && Math.hypot(w0.p.x - w0.post.x, w0.p.z - w0.post.z) < 0.1, 'убитый продавец потом, когда героя нет рядом, снова стоит у своего прилавка');
+  // вазоны и мотороллеры
+  K.link(); const pots = M.colliders.circles.filter(o => o.tag === 'pot' && o.kn), scs = M.colliders.circles.filter(o => o.tag === 'scooter');
+  eq(K.ready && pots.length > 400 && scs.length > 30 && scs.every(o => o.kn), 'сбиваемых вазонов ' + pots.length + ', мотороллеров ' + scs.length + ' — все привязаны к своим моделям');
+  const runway = o => { for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let ok = true; for (let s = 1.5; s < 15; s += 1.5) { const x = o.x - ax * s, z = o.z - az * s, q = { x, z }; M.pushOut(q, 1.3); if (Math.hypot(q.x - x, q.z - z) > 0.01 || M.surface(x, z) === 'water') { ok = false; break; } } if (ok) return [ax, az]; } return null; };
+  const ram = (o, dist, thr, T) => { const [ax, az] = runway(o); const c = V.spawn('sedan', null, o.x - ax * dist, o.z - az * dist, Math.atan2(ax, az), {}); tp(c.x + az * 1.6, c.z - ax * 1.6); g.enter(); drive(thr); let t = 0, v = 0; while (!o.dead && t < T) { v = Math.max(v, c.speed); d.sim(0.02); t += 0.02; } return [c, v]; };
+  const near = (L) => L.sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z));
+  tp(-40, 20); d.sim(0.2);
+  const road = o => { const r = runway(o); return r && M.surface(o.x - r[0] * 7, o.z - r[1] * 7) === 'road' && M.surface(o.x - r[0] * 12, o.z - r[1] * 12) === 'road'; };
+  const pot = near(pots.filter(o => !o.dead && road(o)))[0], PS = pot.kn.S, pi = pot.kn.i;
+  const [c0, v0] = ram(pot, 3.2, 0.25, 1.6); eq(!pot.dead && PS.gone[pi] === 0, 'на малой скорости (' + (v0 * 3.6).toFixed(0) + ' км/ч) вазон стоит');
+  g.leaveCar(true); V.remove(c0); d.sim(0.3);
+  const ch0 = g.fx.chunks.count, fl0 = K.fly.length; const [c1, v1] = ram(pot, 13, 1, 6); d.sim(0.1);
+  eq(pot.dead && PS.gone[pi] === 1 && g.fx.chunks.count - ch0 >= 25 && K.fly.length === fl0 && c1.speed > v1 * 0.7, 'на скорости ' + (v1 * 3.6).toFixed(0) + ' км/ч вазон разбит: черепков, земли и цветов ' + (g.fx.chunks.count - ch0) + ', препятствия нет, машина едет дальше (' + (c1.speed * 3.6).toFixed(0) + ' км/ч)');
+  g.leaveCar(true); V.remove(c1); d.sim(0.3);
+  const pot2 = near(pots.filter(o => !o.dead && o !== pot))[0]; const lh = g.lowHit(pot2.x - 6, pot2.z, 1, 0, 12); g.propShot(pot2, pot2.x, pot2.z, 1, 0);
+  eq(lh && lh.o === pot2 && pot2.dead, 'вазон на линии огня ловит пулю и бьётся');
+  const sc = near(scs.filter(o => !o.dead && runway(o)))[0]; const [c2, v2] = ram(sc, 13, 1, 6); drive(-1); d.sim(2.5); drive(0); d.sim(1.5);
+  const f = K.fly.find(q => q.o === sc);
+  eq(sc.dead && f && f.rest > 0 && Math.abs(Math.sin(f.tilt)) > 0.99, 'мотороллер от удара (' + (v2 * 3.6).toFixed(0) + ' км/ч) падает и лежит на боку');
+  g.leaveCar(true); V.remove(c2); tp(pot.x + 300, pot.z); K.update(60, h.x, h.z, null, null, null);
+  const back = o => M.colliders.circles.find(q => q.tag === o.tag && Math.hypot(q.x - o.x, q.z - o.z) < 0.01 && q.kn && !q.dead);
+  eq(back(pot) && back(pot2) && back(sc) && PS.gone[pi] === 0 && !K.fly.some(q => q.o === sc), 'через минуту, когда героя нет рядом, вазоны и мотороллер снова на местах');
+`);
+
 // этап 11.3: английский — словарь, шаблоны, кавычки, числа, перевод интерфейса на лету (группа последняя: включает английский)
 await run('английский', `
   fresh(); const Lg = d.lang;

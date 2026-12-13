@@ -18,6 +18,9 @@ export const PLACES = [];
 export const placeById = id => PLACES.find(p => p.id === id);
 // места моделей улицы (этап 6, dress.js): фрукты у прилавков рынка и доски у сёрф-лавки — { x, z, ry }
 export const FRUIT = [], SURF = [];
+// продавцы рынка (этап 12): в северном ряду стоят у прилавка со стороны улочки — иначе их закрывает навес, в южном — за прилавком; x, z, a — место и куда смотрит,
+// hx, hz — куда прячутся при стрельбе (за прилавок, под навес)
+export const VENDORS = [];
 function addPlace(o) { if (!o.id) o.id = o.kind + PLACES.filter(p => p.kind === o.kind).length; PLACES.push(o); return o; }
 
 let ART = null;
@@ -86,8 +89,8 @@ function marketBlock(world, blk, R) {
     const sx = x0 + 5 + k * ((x1 - x0 - 10) / 6);
     if (Math.abs(sx - cx) > hw + 1.4 && k % 3 !== 1) for (const u of [-2.65, 2.65]) FRUIT.push({ x: sx + u, z: zc - lane + 1.7, ry: Math.PI / 2 }); // ящики с фруктами по бокам фруктового прилавка (этап 6)
     if (k < 6) for (const u of [-2.55, 2.55]) if ((k + (u > 0 ? 1 : 0)) % 2 === 0) FRUIT.push({ x: sx + 4.4 + u, z: zc + lane - 1.7, ry: -Math.PI / 2 });
-    if (Math.abs(sx - cx) > hw + 1.4) { marketStall(world.at(sx, zc - lane + 1), frameS(sx, zc - lane + 0.6), 3.6, R, cols[k % 5][0], cols[k % 5][1], k % 3 === 1 ? 'fish' : 'fruit'); addRect(sx - 1.8, zc - lane + 0.5, sx + 1.8, zc - lane + 2.4, 'stall'); world.person(sx + 0.2, zc - lane + 1.1, 0.2, { y: CURB + 0.02, apron: 0xfff6ea, top: R.pick([0xfff6ea, 0xff8fa8, 0x8fd9bb]) }); }
-    if (k < 6) { const tx = sx + 4.4; marketStall(world.at(tx, zc + lane - 1), frameDiag(tx, zc + lane - 0.6, Math.PI), 3.4, R, cols[(k + 2) % 5][0], cols[(k + 2) % 5][1], 'fruit'); addRect(tx - 1.7, zc + lane - 2.4, tx + 1.7, zc + lane - 0.5, 'stall'); world.person(tx - 0.2, zc + lane - 1.1, Math.PI + 0.2, { y: CURB + 0.02, apron: 0xfff6ea, hat: 'straw' }); }
+    if (Math.abs(sx - cx) > hw + 1.4) { marketStall(world.at(sx, zc - lane + 1), frameS(sx, zc - lane + 0.6), 3.6, R, cols[k % 5][0], cols[k % 5][1], k % 3 === 1 ? 'fish' : 'fruit'); addRect(sx - 1.8, zc - lane + 0.5, sx + 1.8, zc - lane + 2.4, 'stall'); VENDORS.push({ x: sx - 0.9, z: zc - lane + 2.95, a: 0.15, hx: sx - 0.4, hz: zc - lane + 1.2, y: CURB + 0.02, top: R.pick([0xfff6ea, 0xff8fa8, 0x8fd9bb]), hat: null }); }
+    if (k < 6) { const tx = sx + 4.4; marketStall(world.at(tx, zc + lane - 1), frameDiag(tx, zc + lane - 0.6, Math.PI), 3.4, R, cols[(k + 2) % 5][0], cols[(k + 2) % 5][1], 'fruit'); addRect(tx - 1.7, zc + lane - 2.4, tx + 1.7, zc + lane - 0.5, 'stall'); VENDORS.push({ x: tx - 0.2, z: zc + lane - 1.1, a: Math.PI + 0.2, hx: tx - 0.1, hz: zc + lane - 0.95, y: CURB + 0.02, top: null, hat: 'straw' }); } // южный ряд: камера смотрит с юга — продавца видно за прилавком
   }
   // гирлянды поперёк улочки, ящики, вазоны, покупатели
   for (let k = 0; k < 4; k++) { const gx = x0 + 9 + k * ((x1 - x0 - 18) / 3); stringLights(world.at(gx, zc), gx, zc - lane + 0.3, gx + 2.5, zc + lane - 0.3, CURB + 4.6, R); }

@@ -4,7 +4,7 @@
 import { blocks, CURB, ISLANDS, BRIDGES, BEACH, PW, VX, HZ, RT, VT, HT, BW, nodes, surface, groundY, pushOut, sandY } from './map.js';
 import { rng } from './geom.js';
 import { randomLook } from './people.js';
-import { PLACES } from './plan.js';
+import { PLACES, VENDORS } from './plan.js';
 
 const O = 2.5;
 const RUN = 4.6;
@@ -18,6 +18,21 @@ export class Peds {
     // неподвижные люди из мира: сидят в кафе, загорают, торгуют
     this.statics = [];
     for (const s of world.statics) { const p = people.add({ ...s, static: true, y: s.y !== undefined ? s.y : CURB, seed: Math.floor(Math.abs(s.x * 131 + s.z * 17)) + 3 }); if (p) this.statics.push(p); }
+    // продавцы рынка (этап 12): такие же прохожие, но стоят у своего прилавка (st 'post'), зовут покупателей, при стрельбе прячутся
+    // за прилавок (st 'hide'), а когда стреляют совсем рядом — убегают и потом возвращаются на место
+    this.vendors = [];
+    for (const v of VENDORS) this.addVendor(v);
+  }
+  addVendor(v) {
+    const o = { x: v.x, z: v.z, a: v.a, y: v.y, apron: 0xfff6ea, seed: Math.floor(Math.abs(v.x * 131 + v.z * 17)) + 5 }; if (v.top != null) o.top = v.top; if (v.hat) o.hat = v.hat;
+    const pr = this.people.add(o); if (!pr) return null;
+    pr.moving = false; pr.static = false;
+    // путь продавца — точка у прилавка: «вернуться на путь» значит вернуться на место
+    const path = { vendor: true, closed: false, pts: [[v.x, v.z], [v.x + 0.001, v.z]], len: 0.001, y: v.y, links: [] };
+    const w = { p: pr, path, s: 0, dir: 1, sp: 1.1, lat: 0, st: 'post', t: 0, ox: 0, oz: 0, cool: 0, link: null, k: 0, hp: 30, cash: this.R.int(20, 90), cop: false,
+      fem: !!(pr.look.hairLong || pr.look.legs === 'skirt' || pr.look.legs === 'dress'), brave: false, mugT: 0, mugged: false, id: this.walkers.length, post: v, callT: 2 + this.R() * 6, waveT: 0, scareT: -99 };
+    pr.agent = w; this.walkers.push(w); this.vendors.push(w);
+    return w;
   }
   build(world) {
     const P = this.paths, R = this.R;
@@ -108,6 +123,12 @@ export class Peds {
       if (w.st === 'down' || w.st === 'knock' || w.held) continue;
       const dx = w.p.x - x, dz = w.p.z - z, d2 = dx * dx + dz * dz; if (d2 > r2) continue;
       if (w.cop) { w.alert = 6; continue; }
+      if (w.post && w.st !== 'flee' && w.st !== 'cower') { // продавец: рядом — бежит, дальше — прячется за прилавок
+        w.scareT = this.time; w.p.wave = 0; w.waveT = 0;
+        if (d2 < (power >= 2 ? 36 : 12)) this.flee(w, x, z, 5 + this.R() * 4);
+        else if (w.st !== 'hide') { w.st = 'hide'; w.t = 0; w.p.act = null; }
+        continue;
+      }
       if (w.st === 'fight' && power < 2) continue;
       if ((w.st === 'film' || w.st === 'call' || w.st === 'calling') && (power < 2 || d2 > 100)) continue; // снимает на камеру или бежит звонить — пугается, только если стреляют совсем рядом (этап 9)
       if (w.st === 'cower' && w.mugT > 0 && power < 2) continue;
@@ -184,7 +205,23 @@ export class Peds {
           if (w.t > 1.25) { w.st = w.st0 || 'walk'; w.t = 0; p.moving = true; }
           break;
         }
+        case 'post': { // продавец у прилавка: смотрит на героя, если тот рядом пешком, иначе — на улочку; время от времени зовёт покупателей
+          const v = w.post, k = Math.min(1, dt * 6); p.moving = false; p.speed = 0; p.act = null; p.x += (v.x - p.x) * k; p.z += (v.z - p.z) * k; p.y = v.y;
+          const near = hd2 < 81 && hero.foot && !hero.down;
+          p.a = turn(p.a, near ? Math.atan2(-hx, -hz) : v.a, dt * 4);
+          if ((w.callT -= dt) <= 0) { w.callT = 6 + R() * 8; if (hd2 < 196 || this.someoneNear(p.x, p.z, 6, w)) { p.wave = 1; w.waveT = 1.6 + R() * 0.8; } }
+          if (w.waveT > 0) { w.waveT -= dt; if (w.waveT <= 0) p.wave = 0; }
+          break;
+        }
+        case 'hide': { // за прилавок, под навес: пригнулся и закрыл голову руками; тихо 7 секунд — выходит обратно
+          const v = w.post, dx = v.hx - p.x, dz = v.hz - p.z, d = Math.hypot(dx, dz);
+          if (d > 0.06) { const st = Math.min(d, 3.4 * dt); p.x += dx / d * st; p.z += dz / d * st; p.moving = true; p.speed = 3.4; p.a = turn(p.a, Math.atan2(dx, dz), dt * 10); }
+          else { p.moving = false; p.speed = 0; if (p.act !== 'cower') { p.act = 'cower'; p.actT = 0; } p.a = turn(p.a, v.a, dt * 6); }
+          if (this.time - w.scareT > 7 && w.t > 3) { p.act = null; w.st = 'return'; w.t = 0; w.rs = 0; }
+          break;
+        }
         case 'walk': {
+          if (w.path.vendor) { w.st = 'post'; w.t = 0; p.moving = false; break; } // продавец вернулся к прилавку
           const dec = Math.exp(-dt * 1.4); w.ox *= dec; w.oz *= dec;
           const s0 = w.s; w.s += w.dir * w.sp * dt;
           const path = w.path;
@@ -226,6 +263,10 @@ export class Peds {
           break;
         }
         case 'return': {
+          if (w.post) { // продавец у своего прилавка: последние шаги — напрямую (место за прилавком — внутри его препятствия)
+            const v = w.post, dx = v.x - p.x, dz = v.z - p.z, d = Math.hypot(dx, dz);
+            if (d < 4) { if (d < 0.08) { w.st = 'post'; w.t = 0; p.moving = false; } else { const st = Math.min(d, 1.7 * dt); p.x += dx / d * st; p.z += dz / d * st; p.y = v.y; p.moving = true; p.speed = 1.7; p.a = turn(p.a, Math.atan2(dx, dz), dt * 8); } break; }
+          }
           this.at(w.path, w.rs, o);
           const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
           if (d < 0.5 || w.t > 25) { w.s = w.rs; w.st = 'walk'; w.ox = 0; w.oz = 0; w.cool = 6; p.y = w.path.y !== undefined ? w.path.y : CURB; }
@@ -284,6 +325,10 @@ export class Peds {
   // убитый возвращается в город новым человеком — подальше от героя
   respawn(w, hero) {
     const R = this.R, p = w.p;
+    if (w.post) { // продавец снова у своего прилавка
+      const v = w.post; p.x = v.x; p.z = v.z; p.a = v.a; p.y = v.y; w.st = 'post'; w.t = 0; w.hp = 30; w.mugged = false; w.mugT = 0; w.held = false; w.alert = 0; w.scareT = -99;
+      p.fall = 0; p.sink = 0; p.act = null; p.gun = 0; p.wpn = null; p.moving = false; p.vis = true; p.wave = 0; w.booth = null; w.report = null; w.called = false; return;
+    }
     let path = w.path, s = 0;
     for (let i = 0; i < 12; i++) { const q = this.paths[R.int(0, this.paths.length - 1)]; if (q.busy && R() < 0.6) continue; const ss = R() * q.len; this.at(q, ss, _o); if (Math.hypot(_o.x - hero.x, _o.z - hero.z) > 75) { path = q; s = ss; break; } }
     w.path = path; w.s = s; w.st = 'walk'; w.t = 0; w.hp = 30; w.cash = R.int(4, 46); w.mugged = false; w.mugT = 0; w.ox = w.oz = 0; w.link = null; w.held = false; w.alert = 0;
@@ -292,6 +337,10 @@ export class Peds {
     p.look = randomLook(R, { cop: w.cop, beach: !!path.beach && !w.cop, legs: path.beach ? 'shorts' : undefined }); this.people.colors(p);
     w.fem = !!(p.look.hairLong || p.look.legs === 'skirt' || p.look.legs === 'dress');
   }
+  // новая игра: все продавцы снова у своих прилавков
+  resetVendors() { for (const w of this.vendors) this.respawn(w, null); }
+  // есть ли кто-то из прохожих (кроме me) ближе r к точке — продавцу есть кого звать
+  someoneNear(x, z, r, me) { for (const w of this.walkers) { if (w === me || w.post || w.st === 'down') continue; const dx = w.p.x - x, dz = w.p.z - z; if (dx * dx + dz * dz < r * r) return true; } return false; }
   // есть ли пешеход на переходе рядом с точкой (для машин)
   crossingNear(x, z, r) {
     for (const w of this.walkers) if (w.st === 'cross' || w.st === 'dodge') { const dx = w.p.x - x, dz = w.p.z - z; if (dx * dx + dz * dz < r * r) return true; }

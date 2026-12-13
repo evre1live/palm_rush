@@ -88,32 +88,48 @@ export const KNOCK = {
   news: { k: 'news', light: true, hw: 0.24, v0: 1.8, snd: 'clang' },
   bench: { k: 'bench', light: false, hw: 0.3, v0: 3.2, snd: 'wood' },
   booth: { k: 'booth', light: false, hw: 0.45, v0: 5.5, snd: 'glass' },
+  // этап 12: вазоны с бугенвиллеей и мотороллеры (dress.js). Вазон не летит целым — бьётся (smash): черепки, земля, листья и цветы
+  pot: { k: 'planter', light: false, hw: 0.4, v0: 2.4, snd: 'pot', smash: true },
+  scooter: { k: 'scooter', light: false, hw: 0.36, v0: 2.0, snd: 'clang' },
 };
+// что летит из разбитого вазона: черепки и земля, листья и цветы (цвет цветов — перекраска вазона)
+export const POT_BITS = { shards: [11, 0xc4693e], soil: [9, 0x5c3b26], leaves: [12, 0x3f8f3c], flower: 0xff4f9a, petals: 16 };
 // сколько секунд бьёт фонтан из сбитого гидранта; через сколько предмет возвращается на место (если герой дальше BACK_R)
 export const JET_T = 16, BACK_T = 55, BACK_R = 60;
 
 export class Knock {
-  constructor(scene, sprops) { this.scene = scene; this.sp = sprops; this.ready = false; this.fly = []; this.jets = []; this.gone = []; this.count = 0; this.linked = 0; }
-  // связать препятствия с копиями моделей: у каждого гидранта, урны и скамейки — свой круг в карте (street.js, city.js)
+  // sprops — мелочи улиц (streetprops.js); с этапа 12 к ним добавляется второй набор — вазоны и мотороллеры (addProps)
+  constructor(scene, sprops) { this.scene = scene; this.sps = [sprops]; this.ready = false; this.fly = []; this.jets = []; this.gone = []; this.count = 0; this.linked = 0; this.lastSmash = null; }
+  addProps(sp) { if (sp && !this.sps.includes(sp)) { this.sps.push(sp); this.ready = false; } }
+  // связать препятствия с копиями моделей: у каждого гидранта, урны, скамейки, вазона — свой круг в карте (street.js, city.js, dress.js).
+  // Наборы связываются по мере того, как приходят их модели; ready — связаны все
   link() {
-    if (this.ready || !this.sp.on) return this.ready;
-    for (const S of this.sp.sets) {
-      const tag = Object.keys(KNOCK).find(t => KNOCK[t].k === S.k); if (!tag) continue;
-      S.gone = new Uint8Array(S.n);
-      for (let i = 0; i < S.n; i++) {
-        let best = null, bd = 0.6;
-        for (const o of queryColliders(S.xs[i], S.zs[i], 1, _cq)) { if (o.t !== 1 || o.tag !== tag || o.kn) continue; const d = Math.hypot(o.x - S.xs[i], o.z - S.zs[i]); if (d < bd) { bd = d; best = o; } }
-        if (best) { best.kn = { S, i, tag }; this.linked++; }
+    if (this.ready) return true;
+    for (const sp of this.sps) {
+      if (!sp.on || sp.linked) continue;
+      for (const S of sp.sets) {
+        const tag = Object.keys(KNOCK).find(t => KNOCK[t].k === S.k); if (!tag) continue;
+        S.gone = new Uint8Array(S.n);
+        for (let i = 0; i < S.n; i++) {
+          let best = null, bd = 0.6;
+          for (const o of queryColliders(S.xs[i], S.zs[i], 1, _cq)) { if (o.t !== 1 || o.tag !== tag || o.kn) continue; const d = Math.hypot(o.x - S.xs[i], o.z - S.zs[i]); if (d < bd) { bd = d; best = o; } }
+          if (best) { best.kn = { S, i, tag, sp }; this.linked++; }
+        }
       }
+      sp.linked = true;
     }
-    this.ready = true; return true;
+    this.ready = this.sps.every(sp => sp.linked); return this.ready;
   }
   // сбить предмет: o — его круг-препятствие, (vx, vz) — скорость того, кто сбил; force — сбить при любой скорости (взрыв, пуля).
   // Возвращает вид предмета ('hyd', 'bin'…), если он полетел
   hit(o, vx, vz, force = false) {
     const K = o.kn; if (!K || !K.S || o.dead) return null;
     const T = KNOCK[K.tag], v = Math.hypot(vx, vz); if (!force && v < T.v0) return null;
-    const { S, i } = K; S.gone[i] = 1; this.sp.last = null; removeCollider(o);
+    const { S, i } = K; S.gone[i] = 1; K.sp.last = null; removeCollider(o);
+    if (T.smash) { // вазон бьётся на месте: черепки и цветы пускает game.knocked (lastSmash — откуда и куда)
+      this.lastSmash = { x: o.x, z: o.z, vx, vz, col: S.col != null ? S.col : POT_BITS.flower }; this.gone.push({ o, K, t: 0, f: null }); this.count++;
+      return K.tag;
+    }
     const mesh = new THREE.Mesh(S.mesh.geometry, S.mesh.material); mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false;
     const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3(); _m.fromArray(S.mats, i * 16).decompose(p0, q0, s0);
     const nx = v > 0.1 ? vx / v : 1, nz = v > 0.1 ? vz / v : 0, k = Math.min(1, v / 14), kv = T.light ? 0.85 : 0.45;
@@ -178,14 +194,14 @@ export class Knock {
       const g = this.gone[i]; g.t += dt;
       if (g.t < BACK_T || Math.hypot(g.o.x - hx, g.o.z - hz) < BACK_R) continue;
       if (g.f && !g.f.done) this.drop(g.f);
-      g.K.S.gone[g.K.i] = 0; this.sp.last = null; addCircle(g.o.x, g.o.z, g.o.r, g.o.tag).kn = g.K; this.gone.splice(i, 1);
+      g.K.S.gone[g.K.i] = 0; g.K.sp.last = null; addCircle(g.o.x, g.o.z, g.o.r, g.o.tag, g.o.y0, g.o.y1).kn = g.K; this.gone.splice(i, 1);
     }
   }
   // всё на места (новая игра)
   reset() {
     for (const f of [...this.fly]) this.drop(f);
-    for (const g of this.gone) { g.K.S.gone[g.K.i] = 0; addCircle(g.o.x, g.o.z, g.o.r, g.o.tag).kn = g.K; }
-    this.gone.length = 0; this.jets.length = 0; this.sp.last = null;
+    for (const g of this.gone) { g.K.S.gone[g.K.i] = 0; g.K.sp.last = null; addCircle(g.o.x, g.o.z, g.o.r, g.o.tag, g.o.y0, g.o.y1).kn = g.K; }
+    this.gone.length = 0; this.jets.length = 0;
   }
 }
 
@@ -228,15 +244,16 @@ export class Crates {
       for (const a of avoid) if (Math.hypot(a[0] - x, a[1] - z) < a[2] + r) return false;
       for (const s of spots) if (Math.hypot(s.x - x, s.z - z) < gap) return false;
       // разбег и приземление трамплинов — свободны
-      for (const q of RAMPS) { const dx = x - q.x, dz = z - q.z, f = dx * q.fx + dz * q.fz, l = dx * q.fz - dz * q.fx; if (Math.abs(l) < 6 && f > -70 && f < 80) return false; }
+      for (const q of RAMPS) { const dx = x - q.x, dz = z - q.z, f = dx * q.fx + dz * q.fz, l = dx * q.fz - dz * q.fx; if (Math.abs(l) < 6 && f > -95 && f < 80) return false; } // разбег — 95 м (этап 12: раньше 70 — ящик мог встать в начале разбега)
       return true;
     };
     // рынок: по обе стороны улочки, перед прилавками; середина свободна — там ходят люди
     for (const b of blocks) {
       if (!b.lane) continue; const L = b.lane; let k = 0;
       for (let x = L.x0 + 7.5; x < L.x1 - 7; x += 3.1 + R() * 1.2, k++) {
-        const side = k % 2 ? 1 : -1, z = L.z + side * (2.15 + R() * 0.95);
-        if (clear(x, z, 0.6)) spots.push({ kind: MARKET[k % MARKET.length], x, z, a: R() * 0.5 - 0.25 + (side > 0 ? Math.PI : 0) });
+        const side = k % 2 ? 1 : -1, z = L.z + side * (2.15 + R() * 0.95), a = R() * 0.5 - 0.25 + (side > 0 ? Math.PI : 0);
+        const dx = [0, 1.3, -1.3].find(u => clear(x + u, z, 0.6)); // место занято (продавец, этап 12) — ящик чуть в сторону
+        if (dx !== undefined) spots.push({ kind: MARKET[k % MARKET.length], x: x + dx, z, a });
       }
     }
     // порт и причал: груз стоит кучками по два-четыре места там, где свободно

@@ -72,7 +72,7 @@ export class StreetProps {
         list.forEach((o, i) => { e.set(0, o.ry + (T.turn || 0), 0); q.setFromEuler(e); M4.compose(p.set(o.x, o.y - y0, o.z), q, s.set(k3[0] * o.sc, k3[1] * o.sc, k3[2] * o.sc)); M4.toArray(mats, i * 16); xs[i] = o.x; zs[i] = o.z; });
         const n = Math.min(SPR.max, list.length), mesh = new THREE.InstancedMesh(m.geo, mat, n);
         mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; mesh.name = 'sprop:' + k;
-        this.group.add(mesh); this.sets.push({ k, mesh, mats, xs, zs, n: list.length });
+        this.group.add(mesh); this.sets.push({ k, v, col, mesh, mats, xs, zs, n: list.length }); // v, col — номер и цвет перекраски (этап 12: цветы разбитого вазона)
       }
     }
     this.on = true; this.last = null;

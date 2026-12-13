@@ -516,6 +516,7 @@ export class Sound {
       case 'clang': this.noise(t, 0.05, 0.3 * k, 'bandpass', 2400, 2, out); for (const f of [523, 811, 1370]) this.tone('square', f * (0.95 + Math.random() * 0.1), f * 0.97, t, 0.22, 0.045 * k, out); this.tone('sine', 150, 70, t, 0.1, 0.25 * k, out); break;
       case 'gush': this.noise(t, 0.5, 0.16 * k, 'bandpass', 2600, 0.5, out); this.noise(t, 0.5, 0.1 * k, 'lowpass', 500, 0.7, out); break;
       case 'squish': this.noise(t, 0.1, 0.25 * k, 'lowpass', 900, 1.2, out); this.tone('sine', 260, 90, t, 0.1, 0.16 * k, out); break;
+      case 'pot': this.noise(t, 0.07, 0.4 * k, 'bandpass', 1900, 0.9, out); this.tone('sine', 150, 60, t, 0.1, 0.26 * k, out); for (let i = 0; i < 5; i++) this.tone('triangle', 900 + Math.random() * 1500, 640, t + 0.02 + Math.random() * 0.22, 0.05, 0.05 * k, out); this.noise(t + 0.05, 0.25, 0.1 * k, 'lowpass', 700, 0.7, out); break; // глиняный вазон бьётся (этап 12)
       case 'radio': this.noise(t, 0.3, 0.07, 'bandpass', 1800, 3); this.tone('square', 1200, 1200, t, 0.05, 0.03); this.tone('square', 900, 900, t + 0.26, 0.05, 0.03); break;
       case 'bag': this.noise(t, 0.1, 0.12, 'bandpass', 1200, 1); this.tone('sine', 1568, 1568, t + 0.04, 0.2, 0.1); break;
       case 'step': this.noise(t, 0.03, 0.05 * k, 'lowpass', 500, 0.7); break;
