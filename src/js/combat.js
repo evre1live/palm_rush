@@ -182,9 +182,9 @@ export class Fx {
     for (const r of this.rings) if (r.m.visible) { r.t += dt; const q = r.t / 0.55; if (q >= 1) r.m.visible = false; else { const e = 1 - (1 - q) * (1 - q); r.m.scale.setScalar((1.4 + 11 * e) * r.k); r.m.material.opacity = (1 - q) * (1 - q) * 0.55 * (0.6 + 0.4 * U.uHdr.value); } }
     for (const G of this.glows) if (G.m.visible) { G.t += dt; const q = G.t / G.life; if (q >= 1) G.m.visible = false; else G.m.material.opacity = G.a * (1 - q) * (0.7 + 0.3 * U.uHdr.value); }
     this.chunks.update(dt, this);
-    const cam = engine.camera, Hp = (engine.viewport ? engine.viewport.h : engine.height) * engine.pixelRatio;
-    const px = Hp / Math.max(1e-3, cam.top - cam.bottom);
-    this.smoke.flush(t, px, 1 - 0.4 * night, false); this.fire.flush(t, px, 1, false); this.water.flush(t, px, 1 - 0.45 * night, false); this.holes.flush(t, px, 1 - 0.3 * night, false);
+    const cam = engine.camera, Hp = (engine.viewport ? engine.viewport.h : engine.height) * engine.pixelRatio, ps = !cam.isOrthographicCamera;
+    const px = ps ? Hp * cam.projectionMatrix.elements[5] / 2 : Hp / Math.max(1e-3, cam.top - cam.bottom); // с перспективой (виды этапа 13) — точек на метр в 1 м от камеры: дым, огонь, брызги и следы пуль иначе пропадали
+    this.smoke.flush(t, px, 1 - 0.4 * night, ps); this.fire.flush(t, px, 1, ps); this.water.flush(t, px, 1 - 0.45 * night, ps); this.holes.flush(t, px, 1 - 0.3 * night, ps);
   }
 }
 
@@ -235,14 +235,14 @@ export class Pickups {
   remove(it) { const i = this.list.indexOf(it); if (i >= 0) this.list.splice(i, 1); this.scene.remove(it.sp, it.glow); it.glow.material.dispose(); it.gone = true; }
   // (x, z) — герой; take(it) → true, если взял
   update(dt, x, z, r, take) {
-    this.t += dt; const t = this.t, k = 0.75 + (U.uHdr.value - 1) * 0.12;
+    this.t += dt; const t = this.t, k = 0.75 + (U.uHdr.value - 1) * 0.12, cm = this.eng && this.eng.camera, cp = cm && !cm.isOrthographicCamera ? cm.position : null; // от третьего лица значок у самой камеры не заслоняет экран (этап 13.2)
     for (let i = this.list.length - 1; i >= 0; i--) {
       const it = this.list[i];
       if (it.off > 0) { it.off -= dt; if (it.off <= 0) { it.sp.visible = it.glow.visible = true; } continue; }
       const age = t - it.t0;
       if (it.life && age > it.life) { this.remove(it); continue; }
       const blink = it.life && age > it.life - 4 ? (Math.sin(t * 16) > 0 ? 1 : 0.25) : 1;
-      it.sp.position.set(it.x, it.y + 0.75 + Math.sin(t * 2.6 + it.ph) * 0.12, it.z); it.sp.material.opacity = 1; it.sp.visible = blink > 0.5 || !it.life;
+      it.sp.position.set(it.x, it.y + 0.75 + Math.sin(t * 2.6 + it.ph) * 0.12, it.z); it.sp.material.opacity = 1; it.sp.visible = (blink > 0.5 || !it.life) && !(cp && (it.x - cp.x) ** 2 + (it.y + 0.75 - cp.y) ** 2 + (it.z - cp.z) ** 2 < 17.6);
       it.glow.material.opacity = (0.5 + 0.3 * Math.sin(t * 3 + it.ph)) * k * blink;
       const dx = it.x - x, dz = it.z - z;
       if (age > 0.35 && dx * dx + dz * dz < r * r && take(it)) { if (it.respawn) { it.off = it.respawn; it.sp.visible = it.glow.visible = false; } else this.remove(it); }

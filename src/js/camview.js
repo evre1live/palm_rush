@@ -18,6 +18,9 @@ export const CAMV = {
   // как быстро камера разворачивается за машиной (за катером, за героем); задним ходом — почти не разворачивается
   turn: { car: 3.4, carF: 2.4, boat: 2.8, foot: 2.4, rev: 0.12 },
   wall: { b: 1, cont: 1, wall: 1, tower: 1, ship: 1, crane: 1 }, // во что камера «Сзади» не залезает
+  // поворот камеры мышью и пальцем (этап 13.2): радиан на точку экрана (×чувствительность из настроек); наклон — от низа
+  // (камера ниже плеча, смотрит вверх) до верха (сверху на героя); в машине и на катере через hold с камера плавно встаёт за ними
+  look: { k: 0.0032, pitch: [-0.37, 1.08], th: [-0.3, 1.15], hold: 1.6, back: 1.4 }, // th — наклон взгляда: от 17° вверх до 66° вниз
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const UP = new THREE.Vector3(0, 1, 0), NORTH = new THREE.Vector3(0, 0, -1);
@@ -26,7 +29,7 @@ const _e = new THREE.Vector3(), _t = new THREE.Vector3(), _sc = new THREE.Vector
 export class CamView {
   constructor(engine, world, traffic, signals) {
     this.e = engine; this.world = world; this.traffic = traffic; this.signals = signals;
-    this.yaw = CAM.yaw; this.snap = true; this.camD = 1; this.q = []; this.mode = 'iso'; this.out = { x: 0, z: 0, r: 0, pr: 0, cone: null }; this.cone = { x: 0, z: 0, fx: 0, fz: 1, cos2: 0.3, near2: 324 };
+    this.yaw = CAM.yaw; this.pitch = 0; this.manT = 1e9; this.locked = false; this.snap = true; this.camD = 1; this.q = []; this.mode = 'iso'; this.out = { x: 0, z: 0, r: 0, pr: 0, cone: null }; this.cone = { x: 0, z: 0, fx: 0, fz: 1, cos2: 0.3, near2: 324 };
   }
   // какой вид сейчас: выбранный в настройках — в игре; в меню, в зале налёта (он задуман сверху) и для проверок с camAt — классика
   pick(st, game) {
@@ -61,6 +64,13 @@ export class CamView {
     }
     return tm;
   }
+  // повернуть камеру мышью или пальцем: dx, dy — точки экрана; k — чувствительность. Только в видах «следом» и «от третьего лица»
+  look(dx, dy, k = 1) {
+    if ((this.mode !== 'chase' && this.mode !== 'follow') || (!dx && !dy)) return;
+    const L = CAMV.look; this.yaw -= dx * L.k * k; this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
+    if (this.mode === 'chase') this.pitch = clamp(this.pitch + dy * L.k * k * 0.8, L.pitch[0], L.pitch[1]);
+    this.manT = 0;
+  }
   // поворот камеры за героем: в машине и на катере — по ходу (задним ходом почти не поворачивается);
   // пешком — когда герой идёт от камеры: боком и к камере она стоит, иначе вид кружил бы вместе с героем
   track(dt, game, mode) {
@@ -71,7 +81,12 @@ export class CamView {
       const sp = Math.hypot(h.vx || 0, h.vz || 0);
       if (sp > 0.6 && !h.down) { want = Math.atan2(h.vx, h.vz) + Math.PI; const fwd = (h.vx * VIEW.f.x + h.vz * VIEW.f.z) / sp; rate = CAMV.turn.foot * clamp(fwd, 0, 1); }
     }
-    if (this.snap) { this.yaw = want; this.snap = false; this.camD = 1; return; }
+    // повернули сами: пешком камера так и стоит, в машине и на катере через hold с — снова за ними
+    this.manT += dt; const veh = h.mode === 'car' || h.mode === 'boat';
+    if (!veh && this.locked) rate = 0; // пешком с мышью камера только у мыши
+    else if (this.manT < 1e8) { if (veh) { if (this.manT < CAMV.look.hold) rate = 0; else { rate *= clamp((this.manT - CAMV.look.hold) / CAMV.look.back, 0, 1); this.pitch *= Math.exp(-dt * 1.5); } }
+      else if (this.manT < 3) rate = 0; else rate *= clamp((this.manT - 3) / 2, 0, 1); } // пальцем — через 3 с снова сама за героем
+    if (this.snap) { this.yaw = want; this.snap = false; this.camD = 1; this.pitch = 0; this.manT = 1e9; return; }
     let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * (1 - Math.exp(-dt * rate));
   }
   // поставить камеру. Возвращает, где мелочи улиц и людей рисовать: середина (x, z), радиус мелочей r, радиус людей pr
@@ -103,11 +118,15 @@ export class CamView {
       const px = v ? v.x : h.x, pz = v ? v.z : h.z, py = v ? y0 : (h.p && h.p.y) || 0;
       const dist = (P.d + (P.dk || 0) * sf) * pk / zk, hgt = Math.min(3.4, (P.h + (P.hk || 0) * sf) * Math.sqrt(pk) / Math.sqrt(zk));
       const sx = (P.side || 0) * kf * Math.min(1, e.aspect), ox = px + Rx * sx, oz = pz + Rz * sx; // пешком — через правое плечо (на узком экране — меньше)
-      const want = Math.max(foot ? 0.18 : 0.28, this.ray(px, pz, ox - Fx * dist, oz - Fz * dist) - 0.06);
+      // камера ходит по дуге вокруг точки над плечом и смотрит через неё (этап 13.2): без наклона — как прежде (из-за спины на шаги впереди),
+      // мышь вниз — камера поднимается и смотрит вниз на героя, вверх — опускается ниже плеча и смотрит вверх
+      const dh = hgt - P.ly, ah = dh * P.look / (dist + P.look), cy = py + P.ly + ah, R0 = Math.hypot(dist, dh - ah), LK = Math.hypot(P.look, ah);
+      const th = clamp(Math.atan2(dh - ah, dist) + this.pitch, CAMV.look.th[0], CAMV.look.th[1]), cth = Math.cos(th), sth = Math.sin(th), hor = R0 * cth;
+      const want = Math.max(foot ? 0.18 : 0.28, this.ray(px, pz, ox - Fx * hor, oz - Fz * hor) - 0.06);
       this.camD += (want - this.camD) * (1 - Math.exp(-dt * (want < this.camD ? 30 : 2.5)));
-      const dd = dist * this.camD;
-      _e.set(ox - Fx * dd + shx, py + hgt + (1 - this.camD) * (foot ? 0.6 : 1.6), oz - Fz * dd + shx * 0.6);
-      _t.set(ox + Fx * P.look + game.camK.x * 0.5, py + P.ly, oz + Fz * P.look + game.camK.z * 0.5);
+      const kd = this.camD, dd = hor * kd;
+      _e.set(ox - Fx * dd + shx, Math.max(py + 0.35, cy + R0 * sth * kd + (1 - kd) * (foot ? 0.6 : 1.6)), oz - Fz * dd + shx * 0.6);
+      _t.set(ox + Fx * LK * cth + game.camK.x * 0.5, cy - LK * sth, oz + Fz * LK * cth + game.camK.z * 0.5);
       _sc.set(px + Fx * far * 0.17, py, pz + Fz * far * 0.17);
       e.lookPersp(_e, _t, UP, P.fov + (P.fovK || 0) * sf, _sc, far >= 300 ? 120 : 92); this.basis(yaw, 0.25);
       O.x = px + Fx * 40; O.z = pz + Fz * 40; O.r = SPR.persp * far; O.pr = 72;

@@ -105,7 +105,7 @@ export class Game {
     this.carfx = new CarFx(this); // разбитые фары и бамперы, грязь, занос со счётом (этап 4)
     { const p = placeById('hq'); if (p) { const x = p.x - 5.6, z = p.z + 2.4; this.mech = this.people.add({ look: { ...HERO_LOOK, cast: 'mech', top: 0x26242c, bottom: 0xff8a3c, h: 1, glasses: false }, x, z, y: groundY(x, z), a: -Math.PI / 2, static: true, seed: 777 }); this.mech.acts = ['fold', 'talk', 'look', 'relax']; } } // механик у ворот гаража (этап 4)
     { const sp = this.makeSpots(); this.dressPruned = pruneDress(sp); this.vehicles = new Vehicles(scene, sp); } // машины выезжают со своих мест: вазоны и мотороллеры на пути убраны (этап 6)
-    this.fx = new Fx(scene); this.pickups = new Pickups(scene); this.dfx = new DriveFx(scene);
+    this.fx = new Fx(scene); this.pickups = new Pickups(scene); this.pickups.eng = this.engine; this.dfx = new DriveFx(scene);
     this.routeFx = new RouteFx(scene); this.routeFx.setTint(0xff5fb0); this.route = null; this.routeT = 0;
     this.police = new Police({ traffic: this.traffic, people: this.people, peds: this.peds, hooks: {
       stars: (n, up) => this.onStars(n, up), cleared: () => { this.sound.play('clear'); this.ui.toast('Вы оторвались от погони', 2.6, 'good'); this.missions.event('cleared'); },
@@ -678,6 +678,8 @@ export class Game {
     const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; const tmax = 160 / (Math.hypot(dx, dz) || 1); let t = dy < -0.005 ? (y - o.y) / dy : tmax; if (t < 0 || t > tmax) t = tmax;
     return { x: o.x + dx * t, z: o.z + dz * t };
   }
+  // от третьего лица точка прицела не ближе 6 м вперёд по камере: камера смотрит сверху на героя — стреляет он всё равно вперёд, а не себе под ноги (этап 13.2)
+  fwdPt(p) { const h = this.hero, f = VIEW.f, r = VIEW.r, dx = p.x - h.x, dz = p.z - h.z, a = Math.max(6, dx * f.x + dz * f.z), l = dx * r.x + dz * r.z; return { x: h.x + f.x * a + r.x * l, z: h.z + f.z * a + r.z * l }; }
   get mouseMode() { const m = this.input.mouse; return !this.input.touch && m.used && (m.down || m.right || performance.now() - m.at < 6000); }
   // кого видно на линии прицела (угол до da рад) или просто перед героем: ближайшая подходящая цель
   pickTarget(ox, oz, dx, dz, range, cone, copsFirst) {
@@ -974,14 +976,15 @@ export class Game {
   aimDir(active) {
     const h = this.hero, W = h.gun, range = W.melee ? 2.6 : W.range, d = this.aim; this.aimT = null;
     if (this.mouseMode) {
-      const m = this.input.mouse, pt = this.aimPt = this.screenToGround(m.x, m.y, 1.0); let dx = pt.x - h.x, dz = pt.z - h.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      const m = this.input.mouse, p0 = this.screenToGround(m.x, m.y, 1.0), pt = this.aimPt = VIEW.mode === 'chase' ? this.fwdPt(p0) : p0; let dx = pt.x - h.x, dz = pt.z - h.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       const t = active ? this.pickTarget(h.x, h.z, dx, dz, range, W.melee ? 0.9 : 0.16, false) : null;
       if (t) { this.aimT = t; dx = (t.x - h.x) / t.d; dz = (t.z - h.z) / t.d; }
       d.x = dx; d.z = dz; return d;
     }
     this.aimPt = null;
-    const fx = Math.sin(h.a), fz = Math.cos(h.a);
-    const t = active ? this.pickTarget(h.x, h.z, fx, fz, W.melee ? range : Math.min(range, 22), W.melee ? 1.2 : h.mode === 'car' ? 3.2 : 1.0, true) : null;
+    let fx = Math.sin(h.a), fz = Math.cos(h.a); const tp = VIEW.mode === 'chase' && h.mode !== 'boat';
+    if (tp) { const e = this.engine, p = this.fwdPt(this.screenToGround(e.width / 2, e.height / 2, 1)), dx = p.x - h.x, dz = p.z - h.z, l = Math.hypot(dx, dz) || 1; fx = dx / l; fz = dz / l; } // от третьего лица — туда, куда смотрит камера (этап 13.2)
+    const t = active ? this.pickTarget(h.x, h.z, fx, fz, W.melee ? range : Math.min(range, 22), W.melee ? 1.2 : h.mode === 'car' ? 3.2 : tp ? 0.5 : 1.0, true) : null;
     if (t) { this.aimT = t; d.x = (t.x - h.x) / t.d; d.z = (t.z - h.z) / t.d; } else { d.x = fx; d.z = fz; }
     return d;
   }

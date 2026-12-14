@@ -1239,6 +1239,48 @@ await run('виды камеры', `
   eq(E.mode === 'iso' && E.camera === E.ortho && !E.sky.mesh.visible && Math.abs(VW.yaw - 33 * Math.PI / 180) < 1e-6 && g.traffic.cars.every(q => !q.mesh || q.mesh.visible), 'классика — как была: изометрия, все машины видны');
   { g.leaveCar(true); const bk = g.halls.byId.bank; g.halls.open(bk, 6000); const r = bk.rect; tp((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2); S.set.cam = 'chase'; aimNow(2);
     eq(g.halls.inside(h.x, h.z) && E.mode === 'iso', 'в зале налёта — классика, даже если выбран вид от третьего лица'); g.halls.close(); aimNow(1); eq(E.mode === 'chase', 'вышли из зала — снова от третьего лица'); }
+  // этап 13.2: мышь и палец поворачивают камеру, прицел — в середину экрана
+  { fresh(); g.police.off = true; S.set.cam = 'chase'; CV.snap = true; aimNow(2); const f0 = { ...VW.f }, r0 = { ...VW.r }, y0 = CV.yaw;
+    CV.look(200, 0, 1); aimNow(1); const turned = Math.abs(Math.atan2(Math.sin(y0 - CV.yaw), Math.cos(y0 - CV.yaw)) - 200 * CAMV.look.k) < 1e-6;
+    eq(turned && VW.f.x * r0.x + VW.f.z * r0.z > 0.5, 'мышь вправо — камера поворачивается вправо (' + (200 * CAMV.look.k * 57.3).toFixed(0) + '° на 200 точек)');
+    const ey0 = E.camera.position.y; CV.look(0, 260, 1); aimNow(3); const ey1 = E.camera.position.y; CV.look(0, 9000, 1); const pHi = CV.pitch; CV.look(0, -9000, 1); aimNow(3); const ey2 = E.camera.position.y;
+    eq(ey1 > ey0 + 0.8 && pHi <= CAMV.look.pitch[1] + 1e-9 && CV.pitch >= CAMV.look.pitch[0] - 1e-9 && ey2 >= h.p.y + 0.35 - 1e-6 && ey2 < ey0, 'мышь вниз — камера выше над героем, вверх — ниже плеча (наклон в пределах, над землёй)'); CV.pitch = 0; }
+  { CV.locked = true; CV.look(1, 0, 1); const y0 = CV.yaw; g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx: (VW.f.x + VW.r.x) * 0.7, mz: (VW.f.z + VW.r.z) * 0.7, mag: 1, fire: false, run: false });
+    for (let i = 0; i < 40; i++) { d.sim(1 / 30); aimNow(1); } const still = Math.abs(CV.yaw - y0) < 1e-6; CV.locked = false; CV.manT = 3.5; for (let i = 0; i < 40; i++) { d.sim(1 / 30); aimNow(1); } g.auto = null;
+    eq(still && Math.abs(CV.yaw - y0) > 0.02, 'с мышью пешком камера поворачивается только мышью; пальцем — через 3 с снова сама за героем'); }
+  { const I = d.input, c = I.canvas, ev = (t, x) => c.dispatchEvent(new PointerEvent(t, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: 300, bubbles: true }));
+    I.lookOn = true; ev('pointerdown', 900); ev('pointermove', 1000); const L = I.takeLook({}); ev('pointerup', 1000); I.lookOn = false; I.touch = false;
+    eq(Math.abs(L.dx - 230) < 1e-6 && I.look.id === -1, 'палец по экрану поворачивает камеру: 100 точек — ' + Math.round(L.dx) + ' точек поворота'); }
+  { S.guns.pistol = 1; S.ammo.pistol = 30; g.cycle(1, 'pistol'); h.a = Math.atan2(VW.r.x, VW.r.z); const I = d.input; I.touch = true; const a1 = g.aimDir(false); const ok1 = a1.x * VW.f.x + a1.z * VW.f.z > 0.95; I.touch = false;
+    I.mouse.used = true; I.mouse.at = performance.now(); I.mouse.x = E.width / 2; I.mouse.y = E.height / 2; const a2 = g.aimDir(false); const ok2 = a2.x * VW.f.x + a2.z * VW.f.z > 0.95; I.mouse.used = false; I.mouse.at = -1e9;
+    eq(ok1 && ok2, 'от третьего лица стреляют туда, куда смотрит камера: и пальцем (герой смотрел вбок), и мышью — в середину экрана'); }
+  { const st0 = d.G.state; d.G.lockSkip = false; d.input.onLock(false); const paused = d.G.state === 'pause'; d.H.resume();
+    eq(st0 === 'play' && paused && d.G.state === 'play', 'отпустили мышь (Esc) в игре — пауза'); }
+  { fresh(); g.police.off = true; S.set.cam = 'chase'; const e = M.nearestEdge(h.x, h.z), c = V.spawn('sedan', null, e.px, e.pz, Math.atan2(e.e.dx, e.e.dz), {}); tp(c.x + e.e.dz * 1.6, c.z - e.e.dx * 1.6); d.sim(0.1); g.enter(); CV.snap = true; aimNow(2);
+    CV.look(400, 0, 1); aimNow(1); const off = Math.abs(Math.atan2(Math.sin(CV.yaw - c.a - Math.PI), Math.cos(CV.yaw - c.a - Math.PI))); drive(0.5);
+    for (let i = 0; i < 30; i++) { d.sim(1 / 30); aimNow(1); } const hold = Math.abs(Math.atan2(Math.sin(CV.yaw - c.a - Math.PI), Math.cos(CV.yaw - c.a - Math.PI)));
+    for (let i = 0; i < 150; i++) { d.sim(1 / 30); aimNow(1); } drive(0); const back = Math.abs(Math.atan2(Math.sin(CV.yaw - c.a - Math.PI), Math.cos(CV.yaw - c.a - Math.PI)));
+    eq(off > 1 && hold > 0.7 && back < 0.1, 'в машине мышью можно оглядеться: секунду камера держится, потом сама встаёт за машиной (' + (off * 57.3).toFixed(0) + '° → ' + (back * 57.3).toFixed(0) + '°)'); g.leaveCar(true); V.remove(c); }
+  { fresh(); g.police.off = true; S.set.cam = 'chase'; CV.snap = true; aimNow(2); CV.look(0, 9000, 1); aimNow(3); const T3 = d.THREE, cam = E.camera, v = new T3.Vector3(h.x, ((h.p && h.p.y) || 0) + 1, h.z).project(cam), fw = new T3.Vector3(); cam.getWorldDirection(fw); const down = Math.asin(-fw.y);
+    S.guns.pistol = 1; S.ammo.pistol = 30; g.cycle(1, 'pistol'); const I = d.input; I.mouse.used = true; I.mouse.at = performance.now(); I.mouse.x = E.width / 2; I.mouse.y = E.height / 2; const a = g.aimDir(false); I.mouse.used = false; I.mouse.at = -1e9;
+    eq(down > 0.9 && Math.abs(v.x) < 0.6 && Math.abs(v.y) < 0.8 && a.x * VW.f.x + a.z * VW.f.z > 0.9, 'мышь вниз до упора — камера смотрит на героя сверху (' + (down * 57.3).toFixed(0) + '° вниз), он в кадре; стреляет он всё равно вперёд, не себе под ноги'); CV.pitch = 0; }
+  { fresh(); g.police.off = true; S.set.cam = 'chase'; const e = M.nearestEdge(h.x, h.z), L = Math.hypot(e.e.dx, e.e.dz), ex = e.e.dx / L, ez = e.e.dz / L; tp(e.px, e.pz); d.sim(0.1); CV.snap = true; aimNow(1); CV.yaw = Math.atan2(-ex, -ez); CV.manT = 0; aimNow(2);
+    S.guns.pistol = 1; S.ammo.pistol = 30; g.cycle(1, 'pistol'); const w = g.peds.walkers.find(q => q.st !== 'down' && !q.held); w.p.x = h.x + ex * 9; w.p.z = h.z + ez * 9; w.p.y = h.p.y || 0;
+    const I = d.input, X = d.ui.el('xhair'); I.mouse.used = true; I.mouse.x = E.width / 2; I.mouse.y = E.height / 2; I.mouse.right = true; I.mouse.at = performance.now(); d.sim(1 / 30); w.p.x = h.x + ex * 9; w.p.z = h.z + ez * 9; d.sim(1 / 30); aimNow(1); d.CAMVIEW.camXhair('play');
+    const t = g.aimT, lk = X.classList.contains('lock') && /translate/.test(X.style.transform), shown = d.ui.root.classList.contains('xh');
+    I.mouse.right = false; I.mouse.used = false; I.mouse.at = -1e9; d.sim(1 / 30); d.CAMVIEW.camXhair('play'); const off = !X.classList.contains('lock') && !X.style.transform;
+    eq(shown && t && t.ref === w && lk && off, 'прицелились (правая кнопка) — прицел переезжает на прохожего; отпустили — снова в середине экрана'); }
+  { const I = d.input, C = d.CAMVIEW; I.touch = false; S.set.cam = 'chase'; aimNow(1); C.camLook('play'); C.camXhair('play'); const a1 = I.lockWant && I.lookOn && d.ui.root.classList.contains('unl');
+    S.set.cam = 'iso'; aimNow(1); C.camLook('play'); C.camXhair('play'); const a2 = !I.lockWant && !I.lookOn && !d.ui.root.classList.contains('unl');
+    I.touch = true; S.set.cam = 'chase'; aimNow(1); C.camLook('play'); C.camXhair('play'); const a3 = !I.lockWant && I.lookOn && !d.ui.root.classList.contains('unl'); I.touch = false; C.camLook('pause'); const a4 = !I.lockWant && !I.lookOn;
+    eq(a1 && a2 && a3 && a4, 'мышь захватывается только от третьего лица в игре (подсказка «щёлкните по игре»), на телефоне — палец; в классике и на паузе — нет'); }
+  { const G = d.G, I = d.input; G.lockSkip = false; I.onLock(false); const p1 = G.state === 'pause'; I.fireEv('pause'); const p2 = G.state === 'pause'; G.unlockAt = -1e9; I.fireEv('pause');
+    eq(p1 && p2 && G.state === 'play', 'Esc отпустил мышь — пауза, и та же клавиша её сразу не снимает'); }
+  { S.set.cam = 'chase'; aimNow(1); g.fx.update(0, E, 0); const U1 = g.fx.smoke.mat.uniforms, U2 = g.fx.fire.mat.uniforms, ok = Number.isFinite(U1.uPx.value) && U1.uPx.value > 100 && U1.uPersp.value === 1 && U2.uPersp.value === 1; const px1 = U1.uPx.value;
+    S.set.cam = 'iso'; aimNow(1); g.fx.update(0, E, 0); eq(ok && U1.uPersp.value === 0 && Number.isFinite(U1.uPx.value), 'дым, огонь, брызги и следы пуль видны и в видах с перспективой (раньше пропадали): ' + Math.round(px1) + ' точек на метр в 1 м от камеры'); }
+  { S.set.cam = 'chase'; CV.snap = true; aimNow(2); const cp = E.camera.position, a = g.pickups.add('health', cp.x, cp.z), b = g.pickups.add('health', h.x + VW.f.x * 8, h.z + VW.f.z * 8);
+    g.pickups.update(0.1, h.x + 60, h.z + 60, 0.1, () => false); const ok = !a.sp.visible && b.sp.visible; g.pickups.remove(a); g.pickups.remove(b); S.set.cam = 'iso'; aimNow(1);
+    eq(ok, 'от третьего лица значок у самой камеры (аптечка) прячется и не заслоняет экран; дальше — виден'); }
   S.set.cam = 'iso'; aimNow(1);
 `);
 

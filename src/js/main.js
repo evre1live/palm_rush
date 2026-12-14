@@ -76,7 +76,7 @@ async function boot() {
         ui.keys(m, null, `«${actName(id)}» — ${keyLabel(m[id])}` + (r.swapped ? `; «${actName(r.swapped)}» — теперь ${keyLabel(m[r.swapped])}` : ''));
       }; },
     pause: () => { if (G.state !== 'play' || game.hero.down) return; sound.play('click'); sound.pause(true); sound.siren(0); showPause(); },
-    resume: () => { if (G.state !== 'pause') return; sound.play('click'); sound.pause(false); ui.show('play'); },
+    resume: () => { if (G.state !== 'pause') return; sound.play('click'); sound.pause(false); ui.show('play'); if (S.set.cam === 'chase' && !input.touch) input.lock(); }, // от третьего лица — снова мышь у камеры (этап 13.2)
     stats: () => { if (G.state !== 'pause') return; sound.play('click'); const { c, P } = game.progress(); ui.stats(P, game.ach.list(c), game.statsNums(), game.ach.count()); }, // итоги (этап 10.3)
     statsback: () => { if (G.state !== 'stats') return; sound.play('click'); showPause(); },
     retry: () => { if (G.state === 'play' && game.missions.retryNow()) sound.play('click'); }, // повтор сорванного дела (этап 11)
@@ -108,7 +108,8 @@ async function boot() {
       engine.post.fx.filter = 0; U.uSeeD.value.w = 0; engine.setView('chase', 320); ui.photoHide(); ui.photoLabels(PHOTO.filters[0][0], PHOTO.times[0][0]); ui.photoHint(id => keyLabel(input.map[id])); sound.play('click'); ui.show('photo'); },
     photoExit: () => { if (G.state !== 'photo') return; S.time = photo.stop(); game.relight(); engine.post.fx.filter = 0; ui.photoHide(); engine.setView('iso'); if (game.camv) game.camv.mode = 'photo'; sound.play('click'); showPause(); },
     // вид камеры (этап 13): классика → следом → от третьего лица → сверху → классика
-    cam: (to) => { if (G.state !== 'play' && G.state !== 'pause') return; const i = CAM_MODES.indexOf(S.set.cam || 'iso'); S.set.cam = CAM_MODES.includes(to) ? to : CAM_MODES[(i + 1) % CAM_MODES.length]; save(); ui.camLabel(S.set.cam); if (G.state === 'play') ui.toast(`Вид: ${CAM_NAMES[S.set.cam]}`, 1.6); sound.play('click'); },
+    cam: (to) => { if (G.state !== 'play' && G.state !== 'pause') return; const i = CAM_MODES.indexOf(S.set.cam || 'iso'); S.set.cam = CAM_MODES.includes(to) ? to : CAM_MODES[(i + 1) % CAM_MODES.length]; save(); ui.camLabel(S.set.cam); sound.play('click');
+      if (G.state === 'play') { const ch = S.set.cam === 'chase'; ui.toast(`Вид: ${CAM_NAMES[S.set.cam]}`, 1.6); if (ch && !input.touch) { input.lock(); ui.toast('Мышь поворачивает камеру · Esc — пауза', 3); } else if (ch && input.touch) ui.toast('Проведите пальцем по свободной части экрана — камера повернётся', 3); } }, // этап 13.2: от третьего лица мышь захватывается
     photoFilter: () => { if (G.state !== 'photo') return; const f = photo.nextFilter(); engine.post.fx.filter = f[1]; ui.photoLabels(f[0], PHOTO.times[photo.time][0]); sound.play('click'); },
     photoTime: () => { if (G.state !== 'photo') return; const t = photo.nextTime(); S.time = t[1] == null ? photo.time0 : t[1]; game.relight(); ui.photoLabels(PHOTO.filters[photo.filter][0], t[0]); sound.play('click'); },
     photoShot: () => { if (G.state === 'photo') { G.snap = true; sound.play('shutter', 1); } },
@@ -118,6 +119,7 @@ async function boot() {
       if (k === 'quality') { S.set.quality = v; G.autoQ = null; applyQuality(); }
       else if (k === 'zoom') S.set.zoom = +v;
       else if (k === 'cam') { if (CAM_MODES.includes(v)) { S.set.cam = v; ui.camLabel(v); } }
+      else if (k === 'look') S.set.look = +v; // поворот камеры мышью и пальцем: чувствительность (этап 13.2)
       else if (k === 'music') { S.set.music = +v; sound.setVol(S.set.music, S.set.sfx); }
       else if (k === 'sfx') { S.set.sfx = +v; sound.setVol(S.set.music, S.set.sfx); }
       else if (k === 'rain') { S.set.rain = !!v; game.weather.on = !!v; }
@@ -146,7 +148,7 @@ async function boot() {
   input.on = {
     enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'comic') H.comicnext(); else if (G.state === 'help') H.helpok(); },
     use: () => { if (G.state === 'play') game.use(); },
-    pause: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'set') H.back(); else if (G.state === 'keys') H.kback(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } else if (G.state === 'replay') H.replayexit(); else if (G.state === 'stats') H.statsback(); else if (G.state === 'photo') { if (!ui.el('ph-prev').classList.contains('hide')) H.photoBack(); else H.photoExit(); } },
+    pause: () => { if (G.state === 'pause' && performance.now() - (G.unlockAt || -1e9) < 400) return; if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'set') H.back(); else if (G.state === 'keys') H.kback(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } else if (G.state === 'replay') H.replayexit(); else if (G.state === 'stats') H.statsback(); else if (G.state === 'photo') { if (!ui.el('ph-prev').classList.contains('hide')) H.photoBack(); else H.photoExit(); } },
     map: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); },
     horn: () => { if (G.state === 'play') game.horn(); },
     mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); },
@@ -159,6 +161,8 @@ async function boot() {
     photo: () => { if (G.state === 'photo') H.photoExit(); else H.photo(); }, // фоторежим (этап 11.2)
   };
   input.bindMouse(canvas);
+  input.onLock = (on) => { ui.root.classList.toggle('mlock', on); if (!on) G.unlockAt = performance.now(); if (!on && !G.lockSkip && G.state === 'play') H.pause(); G.lockSkip = false; }; // отпустили мышь (Esc) — пауза (этап 13.2)
+  const _lk = { dx: 0, dy: 0, t: 0 }, _xp = new THREE.Vector3();
   input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-fire'), 'fire'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-hand'), 'hand'], [ui.el('tb-enter'), 'enter', 'enter'], [ui.el('tb-use'), 'use', 'use'], [ui.el('tb-wpn'), 'next', 'next'], [ui.el('tb-horn'), 'horn', 'horn']]);
   if (coarse) { input.touch = true; ui.setTouch(true); }
   input.setKeys(S.set.keys); ui.setKeys(input.map); ui.applyPad(S.set.tb); input.padK = ui.padK; // свои клавиши и кнопки телефона (этап 11.2)
@@ -237,6 +241,18 @@ async function boot() {
   }
   const envHide = [];
   let last = performance.now();
+  // поворот камеры мышью и пальцем (этап 13.2): мышь захвачена только от третьего лица в игре; палец — в видах «следом» и «от третьего лица»
+  function camLook(st) {
+    input.syncLock(); const L = input.takeLook(_lk); camv.locked = input.locked; if (st === 'play') camv.look(L.dx, L.dy, S.set.look || 1);
+    input.lockWant = st === 'play' && camv.mode === 'chase' && !input.touch; input.lookOn = st === 'play' && (camv.mode === 'chase' || camv.mode === 'follow');
+    if (input.locked && !input.lockWant) { G.lockSkip = true; input.unlock(); }
+  }
+  // прицел в середине экрана — от третьего лица с огнестрельным; навели на цель — прицел на ней (после того, как камера встала)
+  function camXhair(st) {
+    const h = game.hero, xh = st === 'play' && camv.mode === 'chase' && h.armed && !h.gun.melee && !h.down && h.mode !== 'boat', t = xh ? game.aimT : null;
+    ui.root.classList.toggle('xh', xh); ui.root.classList.toggle('unl', input.lockWant && !input.locked);
+    ui.xhair(t ? (_xp.set(t.x, MAP.groundY(t.x, t.z) + 1.05, t.z).project(engine.camera), _xp) : null);
+  }
   function loop(now) {
     requestAnimationFrame(loop);
     let dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return;
@@ -276,7 +292,9 @@ async function boot() {
     const pt = st === 'photo' ? photoTarget() : null; // фоторежим (этап 11.2): камера с перспективой облетает героя
     if (pt) { const kd = dt * 0.35; if (input.held('left')) photo.drag(-kd, 0); if (input.held('right')) photo.drag(kd, 0); if (input.held('up')) photo.drag(0, kd * 0.6); if (input.held('down')) photo.drag(0, -kd * 0.6);
       photo.eye(pt, _pe, _pt); _ps.set(_pt.x, 0, _pt.z); engine.lookPersp(_pe, _pt, _up, photo.fov, _ps, 90); }
+    camLook(st);
     const cv = pt ? null : camv.aim(st, game, shx, dt); // виды камеры (этап 13): классика, следом, от третьего лица, сверху
+    camXhair(st);
     const vx = pt ? pt.x : cv.x, vz = pt ? pt.z : cv.z, vr = pt ? 70 : cv.r;
     sprops.update(vx, vz, vr, cv && cv.cone); dress.update(vx, vz, vr, cv && cv.cone); // в виде от третьего лица — только перед камерой (этап 13)
     const play = st === 'play' || st === 'dead';
@@ -299,7 +317,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES }, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair }, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame();
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

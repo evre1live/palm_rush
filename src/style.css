@@ -173,6 +173,15 @@ canvas{display:block}
 .cambtn svg{width:1.35em;height:1.35em}
 .touch .cambtn{display:flex}
 .port .cambtn{right:1em;top:12.4em}
+/* прицел в середине экрана — от третьего лица с оружием (этап 13.2) */
+.xhair{position:absolute;left:50%;top:50%;width:1.7em;height:1.7em;margin:-.85em 0 0 -.85em;border:2px solid rgba(255,255,255,.85);border-radius:50%;box-shadow:0 0 0 1px rgba(30,8,40,.5),inset 0 0 0 1px rgba(30,8,40,.5);display:none}
+.xhair i{position:absolute;left:50%;top:50%;width:.3em;height:.3em;margin:-.15em 0 0 -.15em;border-radius:50%;background:#ff4f9a;box-shadow:0 0 0 1px rgba(30,8,40,.6)}
+#ui.xh .xhair{display:block}
+.xhair{transition:transform .08s linear}.xhair.lock{border:3px solid #ff3b6b;width:2.3em;height:2.3em;margin:-1.15em 0 0 -1.15em;box-shadow:0 0 0 1px rgba(30,8,40,.6),0 0 12px rgba(255,59,107,.85)}.xhair.lock i{background:#fff}
+.lockhint{position:absolute;left:50%;top:calc(50% + 2.2em);transform:translateX(-50%);padding:.3em .8em;border-radius:1em;background:rgba(30,8,40,.55);color:#fff;font-size:.8em;white-space:nowrap;display:none;pointer-events:none}
+#ui.unl .lockhint{display:block}
+#hud.quiet .lockhint{display:none}
+#hud.quiet .xhair{display:none}
 .pop{position:absolute;transform:translate(-50%,-50%);font-weight:900;font-style:italic;font-size:1.25em;color:var(--mint);text-shadow:.05em .06em 0 #0a3a2c;animation:pop 1.05s ease-out forwards;pointer-events:none;white-space:nowrap}
 .pop.bad{color:#ff8fa8;text-shadow:.05em .06em 0 #4a0a1a}
 @keyframes pop{0%{opacity:0;margin-top:0}15%{opacity:1}100%{opacity:0;margin-top:-3.2em}}
