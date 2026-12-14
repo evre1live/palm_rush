@@ -201,7 +201,8 @@ export class Game {
   // камера в бутике: спереди, чуть сбоку, на высоте груди — Рико виден целиком с головы до колен
   styleCam(out) {
     const so = this.styleOn; if (!so) return null; const h = this.hero, a = h.a + 0.35, fx = Math.sin(a), fz = Math.cos(a), y = (h.p.y || 0);
-    out.eye.set(h.x + fx * 2.9, y + 1.45, h.z + fz * 2.9); out.target.set(h.x, y + 1.2, h.z); out.fov = 40; return out;
+    const tall = (this.engine.aspect || 1.6) < 1, D = tall ? 5.2 : 2.9; // телефон стоя: панель снизу — камера дальше и смотрит ниже, Рико в верхней половине
+    out.eye.set(h.x + fx * D, y + (tall ? 1.6 : 1.45), h.z + fz * D); out.target.set(h.x, y + (tall ? 0.2 : 1.2), h.z); out.fov = 40; return out;
   }
   closeGarage() { if (!this.garageCar) return; this.hall.close(); this.garageCar = null; this.ui.show('play'); this.fade(0.4); }
   // своё купе появляется у отеля таким, каким его сделали в гараже
