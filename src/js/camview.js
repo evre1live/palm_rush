@@ -21,6 +21,7 @@ export const CAMV = {
   // поворот камеры мышью и пальцем (этап 13.2): радиан на точку экрана (×чувствительность из настроек); наклон — от низа
   // (камера ниже плеча, смотрит вверх) до верха (сверху на героя); в машине и на катере через hold с камера плавно встаёт за ними
   look: { k: 0.0032, pitch: [-0.37, 1.08], th: [-0.3, 1.15], hold: 1.6, back: 1.4 }, // th — наклон взгляда: от 17° вверх до 66° вниз
+  shadow: { k: 0.3, ahead: 0.15 }, // от третьего лица: сторона коробки тени и её середина впереди — доли дальности (этап 13.3)
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const UP = new THREE.Vector3(0, 1, 0), NORTH = new THREE.Vector3(0, 0, -1);
@@ -127,8 +128,10 @@ export class CamView {
       const kd = this.camD, dd = hor * kd;
       _e.set(ox - Fx * dd + shx, Math.max(py + 0.35, cy + R0 * sth * kd + (1 - kd) * (foot ? 0.6 : 1.6)), oz - Fz * dd + shx * 0.6);
       _t.set(ox + Fx * LK * cth + game.camK.x * 0.5, cy - LK * sth, oz + Fz * LK * cth + game.camK.z * 0.5);
-      _sc.set(px + Fx * far * 0.17, py, pz + Fz * far * 0.17);
-      e.lookPersp(_e, _t, UP, P.fov + (P.fovK || 0) * sf, _sc, far >= 300 ? 120 : 92); this.basis(yaw, 0.25);
+      // тень (этап 13.3): коробка тени — квадрат вокруг точки впереди; солнце видит её по диагонали, поэтому 120 м давали 188 м на 188 —
+      // с домами позади камеры и далеко по бокам. Теперь сторона — 0,3 дальности (90 м на высокой графике), середина — на 0,15 дальности впереди
+      const ss = Math.max(60, far * CAMV.shadow.k); _sc.set(px + Fx * far * CAMV.shadow.ahead, py, pz + Fz * far * CAMV.shadow.ahead);
+      e.lookPersp(_e, _t, UP, P.fov + (P.fovK || 0) * sf, _sc, ss); this.basis(yaw, 0.25);
       O.x = px + Fx * 40; O.z = pz + Fz * 40; O.r = SPR.persp * far; O.pr = 72;
       // мелочи улиц — только перед камерой: в угле обзора по ширине (с запасом 12°) и всё в 18 м вокруг камеры (их тени)
       { const K = this.cone, ha = Math.atan(Math.tan(e.persp.fov * DEG / 2) * e.aspect) + 0.21; K.x = e.camera.position.x; K.z = e.camera.position.z; K.fx = Fx; K.fz = Fz; K.cos2 = Math.cos(Math.min(1.45, ha)) ** 2; O.cone = K; }

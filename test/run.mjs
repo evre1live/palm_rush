@@ -1281,6 +1281,8 @@ await run('виды камеры', `
   { S.set.cam = 'chase'; CV.snap = true; aimNow(2); const cp = E.camera.position, a = g.pickups.add('health', cp.x, cp.z), b = g.pickups.add('health', h.x + VW.f.x * 8, h.z + VW.f.z * 8);
     g.pickups.update(0.1, h.x + 60, h.z + 60, 0.1, () => false); const ok = !a.sp.visible && b.sp.visible; g.pickups.remove(a); g.pickups.remove(b); S.set.cam = 'iso'; aimNow(1);
     eq(ok, 'от третьего лица значок у самой камеры (аптечка) прячется и не заслоняет экран; дальше — виден'); }
+  // этап 13.3: окна на северных и западных стенах (в классике их не видно, от третьего лица стены были гладкими); город тот же
+  { const n = d.CAMVIEW.BACKWIN.n, sw = d.SHOP.SHOP_WINS.length; eq(n > 1500 && sw === 193, 'окна на северных и западных стенах домов: ' + n + '; витрин на фасадах — те же ' + sw); }
   S.set.cam = 'iso'; aimNow(1);
 `);
 

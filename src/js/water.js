@@ -89,7 +89,7 @@ export function makeWater(quality = 'high') {
     uWake: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
   };
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uRain = U.uRain; sh.uniforms.uSunW = U.uSunW;
+    sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uRain = U.uRain; sh.uniforms.uSunW = U.uSunW; sh.uniforms.uBill = U.uBill;
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
@@ -101,7 +101,7 @@ vec2 wh2(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p
 float wh1(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); } // без синуса: вдали от начала координат синус больших чисел даёт полосы вместо случайных искр
 float voro(vec2 x, float t){ vec2 n=floor(x), f=fract(x); float md=8.0; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)); vec2 o=wh2(n+g); o=0.5+0.42*sin(t+6.2831*o); vec2 r=g+o-f; md=min(md,dot(r,r)); } return md; }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(wh1(i),wh1(i+vec2(1,0)),f.x), mix(wh1(i+vec2(0,1)),wh1(i+vec2(1,1)),f.x), f.y); }
-uniform vec3 uSunW;
+uniform vec3 uSunW; uniform float uBill;
 ${SWELL_GLSL}`)
       .replace('#include <map_fragment>', `
   vec2 p = vWP.xz;
@@ -138,8 +138,9 @@ ${SWELL_GLSL}`)
       vec3 Ls = normalize(vec3(${SWELL.light.map(v => v.toFixed(3)).join(', ')}));
       float dif = dot(nrm, Ls) - Ls.y;
       vec3 L = normalize(uSunW + vec3(0.0, 0.25, 0.0));
-      vec3 Hh = normalize(L + vec3(${VIEW.map(v => v.toFixed(4)).join(', ')}));
-      float glint = pow(max(dot(nrm, Hh), 0.0), 90.0) * smoothstep(0.02, 0.2, L.y);
+      vec3 Vd = uBill > 0.5 ? normalize(cameraPosition - vWP) : vec3(${VIEW.map(v => v.toFixed(4)).join(', ')}); // в видах с перспективой (этап 13) — к настоящей камере
+      vec3 Hh = normalize(L + Vd);
+      float glint = pow(max(dot(nrm, Hh), 0.0), uBill > 0.5 ? 170.0 : 90.0) * smoothstep(0.02, 0.2, L.y) * (uBill > 0.5 ? 0.8 : 1.0); // вскользь блик шире — уже и тише, чтобы искрил, а не лежал пятном
       float day = 1.0 - 0.75 * uNight;
       wc *= 1.0 + dif * (dif > 0.0 ? 1.5 : 1.1) * day; // тень мягче света: впадины не чернеют
       wc += vec3(1.0, 0.92, 0.78) * glint * 0.55 * day * op * (1.0 - 0.7 * uRain);

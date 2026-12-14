@@ -28,6 +28,9 @@ export const SHOPS = ['КАФЕ', 'ПЕКАРНЯ', 'ФРУКТЫ', 'ЦВЕТЫ'
 // ---------- матрицы фасадов ----------
 export function frameS(x0, z1, y = CURB) { return new THREE.Matrix4().makeTranslation(x0, y, z1); }
 export function frameE(x1, z1, y = CURB) { const m = new THREE.Matrix4().makeRotationY(Math.PI / 2); m.setPosition(x1, y, z1); return m; }
+// северная и западная стены (этап 13.3): вдоль стены X — с востока на запад и с севера на юг, Z — наружу
+export function frameN(x1, z0, y = CURB) { const m = new THREE.Matrix4().makeRotationY(Math.PI); m.setPosition(x1, y, z0); return m; }
+export function frameW(x0, z0, y = CURB) { const m = new THREE.Matrix4().makeRotationY(-Math.PI / 2); m.setPosition(x0, y, z0); return m; }
 export function frameDiag(x, z, ang, y = CURB) { const m = new THREE.Matrix4().makeRotationY(ang); m.setPosition(x, y, z); return m; }
 
 // ---------- элементы фасада (локально: X — вдоль стены, Y — вверх, Z — наружу) ----------
@@ -288,6 +291,26 @@ export function roofStuff(ch, x0, z0, x1, z1, y, R, o = {}) {
 }
 
 // ---------- дом ----------
+// окна задних стен: по этажам и пролётам, как на фасаде; внизу (ground) — реже и ниже: там дворы и заборы
+export const BACKWIN = { n: 0 }; // сколько окон на задних стенах (для проверок)
+function backWins(b, M, u0, u1, floors, gh, fh, frame, Rb, ground) {
+  const Wd = u1 - u0; if (Wd < 2.4) return 0;
+  b.push(M); let n = 0;
+  const nb = Math.max(1, Math.round(Wd / 4.3)), bw = Wd / nb, ww = Math.min(bw - 1.5, 1.5);
+  if (ww < 0.7) { b.pop(); return 0; }
+  for (let f = 0; f < floors; f++) {
+    const low = f === 0 && ground, v = f === 0 ? (ground ? 1.2 : 0.95) : gh + (f - 1) * fh + 0.95, h = low ? Math.min(1.4, gh - 2.1) : Math.min(1.6, (f === 0 ? gh : fh) - 1.3);
+    if (h < 0.8) continue;
+    for (let k = 0; k < nb; k++) {
+      if (low && Rb() < 0.25) continue;
+      const u = u0 + (k + 0.5) * bw, lit = Rb() < 0.5 ? GW[(Rb() * 4) | 0] : 0;
+      b.box(u, v - 0.09, 0.015, ww + 0.26, h + 0.18, 0.03, frame, { f: 16 }); // рамка — одна плита за стеклом
+      b.box(u, v - 0.13, 0.07, ww + 0.36, 0.1, 0.14, frame, { f: 20 }); // подоконник
+      glass(b, u - ww / 2, v, u + ww / 2, v + h, 0.05, lit); b.box(u, v, 0.065, 0.06, h, 0.02, frame, { f: 16 }); n++; // стекло и средник
+    }
+  }
+  b.pop(); BACKWIN.n += n; return n;
+}
 export function building(world, x0, z0, x1, z1, o = {}) {
   const R = rng(o.seed || 1);
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
@@ -397,6 +420,12 @@ export function building(world, x0, z0, x1, z1, o = {}) {
     }
     for (let i = 0; i < 3; i++) b.cyl(ccx, H - 0.25 - i * 0.2, ccz, rnd + 0.045, rnd + 0.045, 0.085, n, i === 1 ? trim : acc, { a0: 0, a1: Math.PI / 2, cap: false });
   }
+
+  // окна северной и западной стен (этап 13.3): камера классики смотрит с юго-востока и их не видит, а в видах с перспективой эти стены
+  // были гладкими. Окна простые — рамка, подоконник и стекло (ночью часть светится); свой счётчик случайностей: остальной город тот же
+  if (o.backWin !== false) { const Rb = rng((o.seed || 1) * 7 + 13), Hf = floors;
+    backWins(b, frameN(x1, z0, y0), 0.3, x1 - x0 - 0.3, Hf, gh, fh, frame, Rb, o.baseY === undefined);
+    backWins(b, frameW(x0, z0, y0), 0.3, z1 - z0 - 0.3, Hf, gh, fh, frame, Rb, o.baseY === undefined); }
 
   // --- крыша
   if (roof === 'flat') {
