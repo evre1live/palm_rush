@@ -47,6 +47,7 @@ const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const QL = ['high', 'mid', 'low', 'min'];
 const WHEEL = { hold: 0.28, slow: 0.25 }, WH = { t: 0, open: false, sel: -1, ax: 0, ay: 0 }; // колесо оружия (этап 14.3)
+const CINEV = { eye: new THREE.Vector3(), target: new THREE.Vector3(), fov: 38 }; // камера сцены перед делом (этап 17)
 const HM = { x: -3.9, z: 1.2, a: 1.87, q: new Float32Array(80), hip: new Float32Array(3), m: new THREE.Matrix4(), p: new THREE.Vector3(), r: new THREE.Quaternion(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), tint: [0x26242c, 0xff8a3c, 0x8a5a3c, 0x1a1414] }; // механик в зале (этап 16)
 const AQ = { frames: 110, slow: 0.0275, skip: 50 }; // автоподбор графики: средний кадр за 110 кадров дольше 27,5 мс — уровнем ниже
 
@@ -327,9 +328,12 @@ async function boot() {
       F.mistCol.setRGB(0.82 + (0.1 - 0.82) * n, 0.74 + (0.09 - 0.74) * n, 0.75 + (0.15 - 0.75) * n); F.rayCol.setRGB(0.98, 0.5, 0.36).multiplyScalar(0.34 * (1 - 0.6 * n)); }
     // камера
     const shx = game.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * game.shake * 0.5 : 0;
-    const pt = st === 'photo' ? photoTarget() : null; // фоторежим (этап 11.2): камера с перспективой облетает героя
-    if (pt) { const kd = dt * 0.35; if (input.held('left')) photo.drag(-kd, 0); if (input.held('right')) photo.drag(kd, 0); if (input.held('up')) photo.drag(0, kd * 0.6); if (input.held('down')) photo.drag(0, -kd * 0.6);
+    if (st === 'story' && game.cine) game.cineTick(dt); else if (game.cine && st !== 'story' && st !== 'comic') game.cineEnd(); // сцена перед делом (этап 17)
+    const ct = st === 'story' && game.cine ? game.cineCam(CINEV) : null;
+    const pt = st === 'photo' ? photoTarget() : ct ? { x: game.hero.x, z: game.hero.z } : null; // фоторежим (этап 11.2): камера с перспективой облетает героя
+    if (pt && !ct) { const kd = dt * 0.35; if (input.held('left')) photo.drag(-kd, 0); if (input.held('right')) photo.drag(kd, 0); if (input.held('up')) photo.drag(0, kd * 0.6); if (input.held('down')) photo.drag(0, -kd * 0.6);
       photo.eye(pt, _pe, _pt); _ps.set(_pt.x, 0, _pt.z); engine.lookPersp(_pe, _pt, _up, photo.fov, _ps, 90); }
+    if (ct) { if (engine.mode !== 'chase') { engine.setView('chase', 220); camv.mode = 'cine'; } _ps.set(ct.target.x, 0, ct.target.z); engine.lookPersp(ct.eye, ct.target, _up, ct.fov, _ps, 60); }
     wheelTick(dt, st); camLook(st);
     const cv = pt ? null : camv.aim(st, game, shx, dt); // виды камеры (этап 13): классика, следом, от третьего лица, сверху
     camXhair(st);

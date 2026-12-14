@@ -1441,6 +1441,34 @@ await run('город вблизи', `
   { const T = d.DRESS.trash.list(); let walk = 0; for (const q of T) if (M.surface(q.x, q.z) === 'walk') walk++; eq(walk === T.length, 'мусор стоит на тротуаре, не на дороге'); }
 `);
 
+// этап 17 «Сцены на движке»: взял дело у круга — сцена: заказчик и Рико друг к другу, камера «через плечо», полосы кино; без заказчика —
+// Рико по телефону; в деле за рулём заказчик звонит (голос и строка на экране)
+await run('сцены на движке', `
+  fresh(); g.police.off = true; g.god = true; const P = d.people, Ms = g.missions, U = d.ui;
+  const hc = P.hasCast; P.hasCast = () => true; // без моделей людей (проверки идут без них) заказчик всё равно ставится — фигуркой
+  { S.mission = 1; Ms.cur = null; Ms.placeJob(); const j = Ms.job, gv = Ms.giver; tp(j.x, j.z); d.sim(0.1);
+    const ok = Ms.useAt(); const C = g.cine, face = gv && Math.cos(h.a - Math.atan2(gv.x - h.x, gv.z - h.z)) > 0.99, gface = gv && Math.cos(gv.a - Math.atan2(h.x - gv.x, h.z - gv.z)) > 0.99;
+    eq(ok && d.G.state === 'story' && C && C.giver === gv && U.root.classList.contains('cine') && face && gface && gv.acts[0] === 'talk', 'взял дело у круга — сцена: Мигель и Рико лицом друг к другу, Мигель говорит, полосы кино');
+    const o = { eye: new d.THREE.Vector3(), target: new d.THREE.Vector3() }; g.cineCam(o); const a = o.eye.clone(), at = o.target.clone(); C.t = 5; g.cineCam(o);
+    const d1 = a.distanceTo(at), d2 = o.eye.distanceTo(o.target), swap = a.distanceTo(o.eye) > 1.5;
+    eq(d1 > 1.5 && d1 < 4.5 && d2 > 1.5 && d2 < 4.5 && swap && Math.abs(at.y - (gv.y || 0) - 1.38) < 0.01, 'камера сцены: сперва из-за плеча Рико на Мигеля (' + d1.toFixed(1) + ' м), через 4,5 с — из-за плеча Мигеля на Рико');
+    g.cineTick(0.5); const t1 = C.t; d.H.storyok(); eq(!g.cine && !U.root.classList.contains('cine') && Ms.cur && Ms.cur.m.id === 'm2' && t1 > 5 && gv.acts[0] !== 'talk', '«Взяться» — сцена кончилась, дело началось, Мигель снова ждёт по-своему'); }
+  { Ms.cur = null; S.mission = 0; Ms.placeJob(); const j = Ms.job; tp(j.x, j.z); d.sim(0.1); Ms.useAt(); if (d.G.state === 'comic') { for (let i = 0; i < 12 && d.G.state === 'comic'; i++) d.H.comicnext(); }
+    const C = g.cine; eq(C && !C.giver && h.p.act === 'phone' && d.G.state === 'story', 'дело 1 (у отеля заказчика нет) — Рико говорит по телефону, камера крупно');
+    d.H.storyno(); eq(!g.cine && h.p.act !== 'phone' && d.G.state === 'play', '«Позже» — сцена кончилась, Рико убрал телефон'); }
+  { S.mission = 1; Ms.cur = null; Ms.placeJob(); Ms.start(Ms.next); const PH = d.STORY.PHONE.miguel, el = U.el('call');
+    const c0 = Ms.calls || 0; Ms.callUsed = {}; for (let i = 0; i < 20; i++) Ms.phoneTick(1, h); const foot = (Ms.calls || 0) === c0;
+    h.mode = 'car'; for (let i = 0; i < 13; i++) Ms.phoneTick(1, h); const early = (Ms.calls || 0) === c0; Ms.phoneTick(1.5, h);
+    const said = (Ms.calls || 0) === c0 + 1 && el.classList.contains('on') && U.el('call-text').textContent === PH[0].text && U.el('call-who').textContent === 'Дядя Мигель';
+    eq(foot && early && said, 'в деле за рулём через 14 с звонит Мигель: строка на экране — «' + PH[0].text.slice(0, 24) + '…»; пешком не звонит');
+    for (let i = 0; i < 49; i++) Ms.phoneTick(1, h); const n1 = Ms.calls; for (let i = 0; i < 25; i++) Ms.phoneTick(1, h); const n2 = Ms.calls;
+    g.police.off = false; g.police.stars = 3; const n3 = Ms.calls; for (let i = 0; i < 90; i++) Ms.phoneTick(1, h); g.police.stars = 0; g.police.off = true;
+    eq(n1 === c0 + 1 && n2 === c0 + 2 && Ms.calls === n3 && U.el('call-text').textContent === PH[1].text, 'следующий звонок — через 50–70 с, другая реплика; на трёх звёздах не звонят');
+    const M = d.sound.manifest(); eq(PH.every(l => M.voice.lines[l.id] && M.voice_en.lines[l.id]) && Object.values(d.STORY.PHONE).flat().length === 20, 'у всех 20 звонков есть голос — по-русски и по-английски');
+    h.mode = 'foot'; Ms.cur = null; }
+  P.hasCast = hc; S.mission = 0; Ms.placeJob();
+`);
+
 await run('английский', `
   fresh(); const Lg = d.lang;
   eq(Lg.LANG === 'ru' && Lg.tr('Новая игра') === 'Новая игра', 'проверки идут по-русски: перевод выключен');
@@ -1457,7 +1485,7 @@ await run('английский', `
   eq(T('Скорая: смена окончена — вышли из машины. 2 больных, $300') === 'Ambulance: shift over — you got out of the car. 2 patients, $300', 'обрывок фразы после тире');
   eq(T('0,0 км') === '0.0 km' && T('8 %') === '8%' && T('Гонка: 2-е место · точка 1 из 4 · 0:12') === 'Race: place 2 · checkpoint 1 of 4 · 0:12', 'числа: точка вместо запятой, проценты, место в гонке');
   eq(T('З') === 'B' && T('УЧАСТОК № 1') === 'PRECINCT #1' && T('ФРУКТЫ') === 'FRUIT', 'буквы радара и вывески');
-  { const snd = d.sound, M = snd.manifest(), VE = M.voice_en, ids = d.STORY.MISSIONS.flatMap(m => ['_in', '_re', '_out'].map(k => m.id + k));
+  { const snd = d.sound, M = snd.manifest(), VE = M.voice_en, ids = [...d.STORY.MISSIONS.flatMap(m => ['_in', '_re', '_out'].map(k => m.id + k)), ...Object.values(d.STORY.PHONE).flat().map(l => l.id)]; // с этапа 17 — и звонки в дороге
     const nu = Object.create(Object.getPrototypeOf(snd)); // звук без начатой дорожки: её выбирает язык
     eq(!!VE && VE.file === 'voice-en.mp3' && ids.every(id => VE.lines[id]) && nu.vman() === VE && snd.vman() === M.voice, 'голоса: английская дорожка — ' + (VE ? Object.keys(VE.lines).length : 0) + ' реплик из ' + ids.length + ', по-английски берётся она; уже начатая русская не подменяется');
     if (VE && snd.ctx) { const t = Object.create(Object.getPrototypeOf(snd)); t.ctx = snd.ctx; t.VM = VE; t.vclips = new Map(); t.vbank = await (await fetch('audio/voice-en.mp3')).arrayBuffer();

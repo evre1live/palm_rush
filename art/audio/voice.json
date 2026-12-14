@@ -481,6 +481,186 @@
    "voice_id": "AcvYIdxAokX5Ipfbi2t0",
    "prompt": "[proudly] Ты сделал это, племянник. Неон-Бэй твой. Отдыхай — город теперь открыт весь.",
    "text": "Ты сделал это, племянник. Неон-Бэй твой. Отдыхай — город теперь открыт весь."
+  },
+  {
+   "id": "ph_miguel1",
+   "who": "miguel",
+   "voice": "Alexei – Gravelly, Measured",
+   "voice_id": "AcvYIdxAokX5Ipfbi2t0",
+   "prompt": "[warmly] Рико, ты за рулём? Не гони. Хотя нет — гони, тебе можно.",
+   "text": "Рико, ты за рулём? Не гони. Хотя нет — гони, тебе можно.",
+   "phone": true
+  },
+  {
+   "id": "ph_miguel2",
+   "who": "miguel",
+   "voice": "Alexei – Gravelly, Measured",
+   "voice_id": "AcvYIdxAokX5Ipfbi2t0",
+   "prompt": "[chuckles] В твои годы я угонял машины только у тёщи. Она до сих пор не знает.",
+   "text": "В твои годы я угонял машины только у тёщи. Она до сих пор не знает.",
+   "phone": true
+  },
+  {
+   "id": "ph_miguel3",
+   "who": "miguel",
+   "voice": "Alexei – Gravelly, Measured",
+   "voice_id": "AcvYIdxAokX5Ipfbi2t0",
+   "prompt": "[serious] Слушай мотор, Рико. Мотор всегда говорит правду — в отличие от людей Соля.",
+   "text": "Слушай мотор, Рико. Мотор всегда говорит правду — в отличие от людей Соля.",
+   "phone": true
+  },
+  {
+   "id": "ph_miguel4",
+   "who": "miguel",
+   "voice": "Alexei – Gravelly, Measured",
+   "voice_id": "AcvYIdxAokX5Ipfbi2t0",
+   "prompt": "[warmly] Роза звонила. Спрашивала, ешь ли ты. Скажи ей «да», а то мне достанется.",
+   "text": "Роза звонила. Спрашивала, ешь ли ты. Скажи ей «да», а то мне достанется.",
+   "phone": true
+  },
+  {
+   "id": "ph_miguel5",
+   "who": "miguel",
+   "voice": "Alexei – Gravelly, Measured",
+   "voice_id": "AcvYIdxAokX5Ipfbi2t0",
+   "prompt": "[worried] Если полиция сядет на хвост — сворачивай в переулки. Там их машины не разъедутся.",
+   "text": "Если полиция сядет на хвост — сворачивай в переулки. Там их машины не разъедутся.",
+   "phone": true
+  },
+  {
+   "id": "ph_miguel6",
+   "who": "miguel",
+   "voice": "Alexei – Gravelly, Measured",
+   "voice_id": "AcvYIdxAokX5Ipfbi2t0",
+   "prompt": "[proudly] Гараж «Палм Раш» сорок лет стоит. Простоит и ещё сорок — если ты не подведёшь.",
+   "text": "Гараж «Палм Раш» сорок лет стоит. Простоит и ещё сорок — если ты не подведёшь.",
+   "phone": true
+  },
+  {
+   "id": "ph_rosa1",
+   "who": "rosa",
+   "voice": "Svetlana - Bold and Witty",
+   "voice_id": "AVpnFlveGjPhxZlQIqJG",
+   "prompt": "[playfully] Рико, золотце! На рынке все говорят о тебе. А я им: это мой мальчик!",
+   "text": "Рико, золотце! На рынке все говорят о тебе. А я им: это мой мальчик!",
+   "phone": true
+  },
+  {
+   "id": "ph_rosa2",
+   "who": "rosa",
+   "voice": "Svetlana - Bold and Witty",
+   "voice_id": "AVpnFlveGjPhxZlQIqJG",
+   "prompt": "[teasing] Не забудь заехать за пирожками с гуавой. Тебе нужны силы на всю эту стрельбу.",
+   "text": "Не забудь заехать за пирожками с гуавой. Тебе нужны силы на всю эту стрельбу.",
+   "phone": true
+  },
+  {
+   "id": "ph_rosa3",
+   "who": "rosa",
+   "voice": "Svetlana - Bold and Witty",
+   "voice_id": "AVpnFlveGjPhxZlQIqJG",
+   "prompt": "[annoyed] «Кобры» опять крутятся у моего прилавка. Увидишь — передай им привет кулаком.",
+   "text": "«Кобры» опять крутятся у моего прилавка. Увидишь — передай им привет кулаком.",
+   "phone": true
+  },
+  {
+   "id": "ph_rosa4",
+   "who": "rosa",
+   "voice": "Svetlana - Bold and Witty",
+   "voice_id": "AVpnFlveGjPhxZlQIqJG",
+   "prompt": "[laughs] Мигель в молодости водил хуже тебя, но красивее. Только ему не говори.",
+   "text": "Мигель в молодости водил хуже тебя, но красивее. Только ему не говори.",
+   "phone": true
+  },
+  {
+   "id": "ph_lola1",
+   "who": "lola",
+   "voice": "Emmanuelle - Sensual Femme Fatale",
+   "voice_id": "DBTO1ILOE97UvmQEA8PP",
+   "prompt": "[sultry] Дорогой, клуб «Фламинго» не любит опозданий. Но тебя я, так и быть, подожду.",
+   "text": "Дорогой, клуб «Фламинго» не любит опозданий. Но тебя я, так и быть, подожду.",
+   "phone": true
+  },
+  {
+   "id": "ph_lola2",
+   "who": "lola",
+   "voice": "Emmanuelle - Sensual Femme Fatale",
+   "voice_id": "DBTO1ILOE97UvmQEA8PP",
+   "prompt": "[amused] Говорят, ты разбил уже третью машину за неделю. Мне нравится твой стиль.",
+   "text": "Говорят, ты разбил уже третью машину за неделю. Мне нравится твой стиль.",
+   "phone": true
+  },
+  {
+   "id": "ph_lola3",
+   "who": "lola",
+   "voice": "Emmanuelle - Sensual Femme Fatale",
+   "voice_id": "DBTO1ILOE97UvmQEA8PP",
+   "prompt": "[whispering] Тише, Рико. В этом городе у стен есть уши, а у пальм — глаза.",
+   "text": "Тише, Рико. В этом городе у стен есть уши, а у пальм — глаза.",
+   "phone": true
+  },
+  {
+   "id": "ph_lola4",
+   "who": "lola",
+   "voice": "Emmanuelle - Sensual Femme Fatale",
+   "voice_id": "DBTO1ILOE97UvmQEA8PP",
+   "prompt": "[confident] Музыку погромче, педаль в пол. Ночью Неон-Бэй принадлежит смелым.",
+   "text": "Музыку погромче, педаль в пол. Ночью Неон-Бэй принадлежит смелым.",
+   "phone": true
+  },
+  {
+   "id": "ph_lola5",
+   "who": "lola",
+   "voice": "Emmanuelle - Sensual Femme Fatale",
+   "voice_id": "DBTO1ILOE97UvmQEA8PP",
+   "prompt": "[playfully] Доедешь без единой царапины — с меня коктейль. Но ты ведь не доедешь.",
+   "text": "Доедешь без единой царапины — с меня коктейль. Но ты ведь не доедешь.",
+   "phone": true
+  },
+  {
+   "id": "ph_burke1",
+   "who": "burke",
+   "voice": "Nester Surovy - Gravely yet Refined",
+   "voice_id": "pM78bgjPVk0JXtaEnFoj",
+   "prompt": "[gruffly] Вальдес, это Бёрк. Мои ребята тебя не видят. Пока. Не заставляй меня передумать.",
+   "text": "Вальдес, это Бёрк. Мои ребята тебя не видят. Пока. Не заставляй меня передумать.",
+   "phone": true
+  },
+  {
+   "id": "ph_burke2",
+   "who": "burke",
+   "voice": "Nester Surovy - Gravely yet Refined",
+   "voice_id": "pM78bgjPVk0JXtaEnFoj",
+   "prompt": "[dryly] Ещё одна жалоба на розовую машину — и я перекрашу её сам. В полицейский синий.",
+   "text": "Ещё одна жалоба на розовую машину — и я перекрашу её сам. В полицейский синий.",
+   "phone": true
+  },
+  {
+   "id": "ph_burke3",
+   "who": "burke",
+   "voice": "Nester Surovy - Gravely yet Refined",
+   "voice_id": "pM78bgjPVk0JXtaEnFoj",
+   "prompt": "[serious] Соль платит половине участка. Другая половина — это я. Так что держись меня.",
+   "text": "Соль платит половине участка. Другая половина — это я. Так что держись меня.",
+   "phone": true
+  },
+  {
+   "id": "ph_burke4",
+   "who": "burke",
+   "voice": "Nester Surovy - Gravely yet Refined",
+   "voice_id": "pM78bgjPVk0JXtaEnFoj",
+   "prompt": "[gruffly] Пончиков не жду, а вот отчёт жду. Сделай всё чисто, Вальдес.",
+   "text": "Пончиков не жду, а вот отчёт жду. Сделай всё чисто, Вальдес.",
+   "phone": true
+  },
+  {
+   "id": "ph_burke5",
+   "who": "burke",
+   "voice": "Nester Surovy - Gravely yet Refined",
+   "voice_id": "pM78bgjPVk0JXtaEnFoj",
+   "prompt": "[sighs] Тридцать лет в полиции — и работаю с угонщиком. Мама бы гордилась. Или нет.",
+   "text": "Тридцать лет в полиции — и работаю с угонщиком. Мама бы гордилась. Или нет.",
+   "phone": true
   }
  ]
 }

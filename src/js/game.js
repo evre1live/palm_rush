@@ -10,6 +10,7 @@ import { Peds } from './peds.js';
 import { Vehicles, Car } from './cars.js';
 import { CARS, PAINTS, RIMS } from './vehicles.js';
 import { Player, HERO_LOOK, HERO_BAG, COVER as HCOVER } from './player.js';
+import { GIVER as GIVER_ACTS } from './missions.js';
 import { Boarding } from './board.js';
 import { CarFx } from './carfx.js';
 import { NIGHT_LIGHT } from './car.js';
@@ -65,6 +66,7 @@ const STOP = { kill: 0.05, punch: 0.045, bat: 0.07, boom: 0.1, crash: 0.07, runo
 const RECOIL = { pistol: 0.16, auto: 0.07, shotgun: 0.42, boom: 0.9 };
 export const HEAD = { y: 1.5, k: 3 }; // в голову (этап 14): выше 1,5 м над ногами, урон втрое
 export const KICK = { pistol: 0.028, auto: 0.012, shotgun: 0.05, max: 0.14 }; // отдача поднимает взгляд камеры от третьего лица (рад)
+export const CINE = { shot: 4.5, back: 1.9, dolly: 0.35, fov: 38 }; // сцена перед делом (этап 17): смена плана, отступ камеры за плечо, наезд, угол зрения
 // что годится в укрытие (этап 14.3): прямоугольники карты и круги (ящики, кадки, скамьи, телефонные будки)
 const COVER_BOX = { b: 1, cont: 1, stall: 1, crate: 1, wall: 1, tower: 1, ship: 1 }, COVER_RND = { crate: 1, pot: 1, bench: 1, booth: 1 };
 const SLOW = { jump: 0.5, jumpT: 2.2, jumpV: 11, dead: 0.35, deadT: 1.3, out: 0.3 };
@@ -797,6 +799,39 @@ export class Game {
     this.ui.setWeapon(W.id, S.ammo[W.id]);
   }
   // отскок в сторону (этап 14): куда жмёт игрок, а если стоит — вбок от прицела (вправо); пули полиции почти не попадают
+  // ---------- сцена перед делом (этап 17) ----------
+  // Рико взял дело у круга: заказчик (giver — человек у круга) и Рико стоят друг к другу, камера снимает их по очереди «через
+  // плечо», полосы кино. Нет заказчика (дело начинается звонком) — Рико говорит по телефону, камера крупно спереди.
+  cineStart(giver, who) {
+    const h = this.hero; if (h.mode !== 'foot' || h.swim || h.down) return false;
+    h.leaveCover(); h.vx = h.vz = 0; h.speed = 0; h.aimHold = 0; const p = h.p; p.moving = false; p.act = null; p.gun = 0; p.twist = 0;
+    if (giver) { h.a = Math.atan2(giver.x - h.x, giver.z - h.z); p.a = h.a; giver.a = Math.atan2(h.x - giver.x, h.z - giver.z); giver.acts = ['talk']; giver.wave = 0; giver.dirty = true; }
+    else { p.act = 'phone'; p.actT = 0; }
+    this.cine = { giver: giver || null, who, t: 0 }; this.ui.root.classList.add('cine'); return true;
+  }
+  cineEnd() {
+    const C = this.cine; if (!C) return; this.cine = null; this.ui.root.classList.remove('cine');
+    const h = this.hero; if (h.p.act === 'phone') h.p.act = null;
+    if (C.giver && C.giver.who && this.missions.giver === C.giver) { C.giver.acts = GIVER_ACTS[C.giver.who] || ['relax']; }
+    if (this.camv) this.camv.snap = true;
+  }
+  // время сцены: люди двигаются (заказчик говорит), всё остальное стоит — игра в это время на паузе
+  cineTick(dt) { const C = this.cine; if (!C) return; C.t += dt; this.people.update(dt); this.hero.p.a = this.hero.a; }
+  // камера сцены: две точки съёмки по 4,5 с с медленным наездом. → { eye, target, fov } (векторы out.eye, out.target)
+  cineCam(out) {
+    const C = this.cine, h = this.hero, gv = C.giver, t = C.t, hy = h.p.y || 0;
+    if (gv) {
+      const dx = gv.x - h.x, dz = gv.z - h.z, d = Math.hypot(dx, dz) || 1, fx = dx / d, fz = dz / d, rx = fz, rz = -fx, gy = gv.y || 0;
+      const shot = Math.floor(t / CINE.shot) % 2, k = (t % CINE.shot) / CINE.shot, dl = CINE.back - CINE.dolly * k;
+      if (shot === 0) { out.eye.set(h.x - fx * dl + rx * 0.7, hy + 1.72, h.z - fz * dl + rz * 0.7); out.target.set(gv.x, gy + 1.38, gv.z); }
+      else { out.eye.set(gv.x + fx * dl - rx * 0.7, gy + 1.68, gv.z + fz * dl - rz * 0.7); out.target.set(h.x, hy + 1.45, h.z); }
+    } else {
+      const fx = Math.sin(h.a), fz = Math.cos(h.a), rx = fz, rz = -fx, k = Math.min(1, t / 8), ang = 0.55 - 0.5 * k;
+      const ex = fx * Math.cos(ang) + rx * Math.sin(ang), ez = fz * Math.cos(ang) + rz * Math.sin(ang), dd = 2.6 - 0.5 * k;
+      out.eye.set(h.x + ex * dd, hy + 1.6, h.z + ez * dd); out.target.set(h.x, hy + 1.45, h.z);
+    }
+    out.fov = CINE.fov; return out;
+  }
   // ---------- укрытие (этап 14.3) ----------
   // во сколько раз реже попадает стрелок из (sx, sz): из-за укрытия — почти никогда, сбоку — вдвое реже, высунулся — чаще
   coverK(sx, sz) {

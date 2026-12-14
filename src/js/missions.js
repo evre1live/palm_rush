@@ -10,7 +10,7 @@ import { nearestEdge, surface, groundY, pushOut, edges } from './map.js';
 import { randomLook } from './people.js';
 import { HERO_LOOK } from './player.js';
 import { rng } from './geom.js';
-import { MISSIONS, CAST, COMICS, actOf, lineIds, LAGOON, PORT_DROP } from './story.js';
+import { MISSIONS, CAST, COMICS, actOf, lineIds, LAGOON, PORT_DROP, PHONE } from './story.js';
 import { ROUTES, STREET, STREET_AGAIN, FARE, fareOf, plu, bizOf, BIZ_UP } from './side.js';
 import { fmt$ } from './ui.js';
 import { loc } from './lang.js';
@@ -19,6 +19,7 @@ export { MISSIONS, LAGOON, PORT_DROP, ROUTES };
 // места, которых нет среди PLACES
 export const SPOTS = { docks: { x: -108, z: 226, name: 'Доки' } };
 // заказчики у жёлтого круга (этап 16): кто стоит и какие у него движения ожидания
+export const PHONE_AT = { first: 14, every: 50 }; // звонки в дороге (этап 17): первый — через 14 с за рулём, дальше — через 50–70 с
 export const GIVER = { miguel: ['fold', 'talk', 'look', 'relax'], rosa: ['talk', 'relax', 'fold', 'look'], lola: ['relax', 'talk', 'look', 'fold'], burke: ['fold', 'look', 'relax', 'talk'] };
 // время гонки: «1:05,3»
 export const tfmt = (t) => { const d = Math.round(t * 10); return `${Math.floor(d / 600)}:${String(Math.floor(d / 10) % 60).padStart(2, '0')},${d % 10}`; };
@@ -63,6 +64,17 @@ export class Missions {
     const x = j.x + j.nz * 1.9, z = j.z - j.nx * 1.9, q = { x, z }; pushOut(q, 0.4);
     const p = P.add({ look: { ...HERO_LOOK, cast: m.who, h: 1, glasses: false, hat: null, bag: null }, x: q.x, z: q.z, y: groundY(q.x, q.z), a: Math.atan2(j.x - q.x, j.z - q.z), static: true, seed: 5100 + m.who.length });
     if (!p) return; p.who = m.who; p.acts = GIVER[m.who]; p.home = p.a; p.waveT = 0; this.giver = p;
+  }
+  // звонки в дороге (этап 17): Рико в деле и за рулём — через 14 с заказчик звонит, потом раз в 50–70 с; каждая реплика — один раз
+  // за игру (по кругу, когда кончатся); на 3+ звёздах не звонят — не до того. Голос — та же дорожка, что у дел (ph_*)
+  phoneTick(dt, hero) {
+    const c = this.cur, g = this.g, list = c && c.m && PHONE[c.m.who]; if (!list) return;
+    if (hero.mode !== 'car' || g.police.stars >= 3 || g.cine) return;
+    c.callT = (c.callT || 0) + dt; if (c.callT < (c.callNext || PHONE_AT.first)) return;
+    const used = this.callUsed || (this.callUsed = {}); let ln = list.find(l => !used[l.id]);
+    if (!ln) { for (const l of list) delete used[l.id]; ln = list[0]; }
+    used[ln.id] = 1; c.callT = 0; c.callNext = PHONE_AT.every + (Object.keys(used).length * 7) % 21; this.calls = (this.calls || 0) + 1;
+    g.sound.voice(ln.id, 1, 0.35); g.sound.play('click', 0.5); g.ui.phone(CAST[c.m.who].name, ln.text, CAST[c.m.who].col);
   }
   giverTick(dt, hero) {
     const p = this.giver; if (!p) { const m = this.next; if (this.job && !this.cur && m && m.at !== 'home' && GIVER[m.who] && this.g.people.hasCast(m.who)) this.placeGiver(); return; }
@@ -121,7 +133,7 @@ export class Missions {
     const m = this.next, g = this.g; if (!m || this.cur || !g.hero.foot) return false;
     if (g.police.stars > 0) { g.ui.toast('Сначала оторвитесь от полиции', 2.2, 'bad'); return true; }
     const i = g.S.mission, act = actOf(i), seen = g.S.seen || (g.S.seen = {}); g.sound.prep(lineIds(m).re);
-    const talk = () => { const who = CAST[m.who] || CAST.miguel; g.sound.voice(lineIds(m).in); g.ui.story(who.name, m.intro, this.sub(i), () => this.start(m), null, who.col); };
+    const talk = () => { const who = CAST[m.who] || CAST.miguel; g.sound.voice(lineIds(m).in); g.cineStart(this.giver, m.who); g.ui.story(who.name, m.intro, this.sub(i), () => { g.cineEnd(); this.start(m); }, () => g.cineEnd(), who.col); }; // сцена на движке (этап 17)
     if (i === act.from && !seen[act.comic]) { seen[act.comic] = 1; g.ui.comic(COMICS[act.comic], talk); } else talk();
     return true;
   }
@@ -461,6 +473,7 @@ export class Missions {
     for (const p of this.races) if (p.ring) p.ring.visible = !this.cur; // круги гонок — только когда нет дела
     this.giverTick(dt, hero);
     const c = this.cur, g = this.g; if (!c) return;
+    this.phoneTick(dt, hero);
     const s = this.step(); if (!s) return; c.t += dt;
     if (s.limit) { c.left -= dt; g.ui.timer(Math.max(0, c.left)); if (c.left <= 0) return this.fail('Время вышло'); }
     if (s.type === 'goto') { const a = this.pos(s.at), d = Math.hypot(hero.x - a.x, hero.z - a.z); if (s.boat && g.police.stars) g.police.pinT = g.police.time + 0.5; if (d < (s.r || 7) && (!s.car || !hero.foot) && (!s.boat || hero.mode === 'boat') && (!s.foot || hero.foot) && (!c.aboard || hero.car === c.aboard)) { if (c.aboard) this.dropVip(); this.advance(); } else if (c.aboard && d < (s.r || 7) && hero.car !== c.aboard && !c.warned) { c.warned = true; g.ui.toast('Мигель остался в другой машине', 2.6, 'bad'); } else if (s.foot && d < (s.r || 7) && !hero.foot && !c.warned) { c.warned = true; g.ui.toast('Выйдите из машины: Соль ждёт гостя пешком', 2.6); } } // с грузом на борту береговая охрана не теряет катер из виду

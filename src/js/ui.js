@@ -45,7 +45,7 @@ export class UI {
         <div class="h-prompt" id="hint"></div>
         <button class="pausebtn" data-a="pause" aria-label="Пауза"><i></i><i></i></button>
         <div class="benchbox" id="benchbox"><b>Проверка скорости</b><span id="bb-v"></span><em>около 50 с, ничего не нажимайте</em><button class="btn" data-a="benchstop">Отмена</button></div>
-        <div class="xhair" id="xhair"><i></i><s></s></div><div class="wheel" id="wheel"></div><div class="lockhint" id="lockhint">Щёлкните по игре — камера пойдёт за мышью</div>
+        <div class="xhair" id="xhair"><i></i><s></s></div><div class="wheel" id="wheel"></div><div class="call" id="call"><i>Звонок</i><b id="call-who"></b><span id="call-text"></span></div><div class="lockhint" id="lockhint">Щёлкните по игре — камера пойдёт за мышью</div>
         <button class="cambtn" id="cambtn" data-a="cam" aria-label="Вид камеры" title="Вид камеры"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2.5h6L17 7h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 7z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
         <div id="touch"><div id="stickzone"></div><div id="stickbase" class="rest"><div id="stickknob"></div></div>
           <div class="tbs"><button id="tb-fire" class="tb big">Огонь</button><button id="tb-enter" class="tb">Сесть</button><button id="tb-use" class="tb">Дело</button><button id="tb-wpn" class="tb sm">Оружие</button>
@@ -117,6 +117,11 @@ export class UI {
     const have = id => id === 'fist' || (S.guns[id] && (WEAPONS[id].melee || S.ammo[id] > 0)), cur = WORDER[sel];
     el.innerHTML = WORDER.map((id, i) => `<div class="wh-s${i === sel ? ' sel' : ''}${have(id) ? '' : ' no'}" style="--a:${i * 60}deg"><img src="${this._whIcons[i]}" alt=""><em>${WEAPONS[id].melee || !have(id) ? '' : S.ammo[id] || 0}</em></div>`).join('')
       + `<div class="wh-c"><b>${cur ? WEAPONS[cur].name : ''}</b><span>${cur && !have(cur) ? '—' : cur && !WEAPONS[cur].melee ? S.ammo[cur] || 0 : ''}</span></div>`;
+  }
+  // звонок в дороге (этап 17): кто звонит и что говорит; гаснет сам через sec секунд
+  phone(who, text, col, sec = 7) {
+    const el = this.el('call'), w = this.el('call-who'); w.textContent = who; w.style.color = col || ''; this.el('call-text').textContent = text;
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(this._callT); this._callT = setTimeout(() => el.classList.remove('on'), sec * 1000);
   }
   hitMark(kind) { const el = this.$xh || (this.$xh = this.el('xhair')); el.classList.remove('hm-hit', 'hm-head', 'hm-kill'); void el.offsetWidth; el.classList.add('hm-' + kind); clearTimeout(this._hmT); this._hmT = setTimeout(() => el.classList.remove('hm-' + kind), 320); }
   camLabel(mode) { const b = this.el('cambtn'); if (b) b.title = `Вид камеры: ${CAM_NAMES[mode] || CAM_NAMES.iso}`; }

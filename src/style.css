@@ -378,3 +378,16 @@ linear-gradient(45deg,transparent 46%,currentColor 46%,currentColor 54%,transpar
 .xhair.hm-hit s,.xhair.hm-head s,.xhair.hm-kill s{animation:hmark .32s ease-out}
 .xhair.hm-head s{color:#ffd84a}.xhair.hm-kill s{color:#ff3b6b}
 @keyframes hmark{0%{opacity:1;transform:scale(.8)}100%{opacity:0;transform:scale(1.25)}}
+/* звонок в дороге (этап 17) */
+.call{position:absolute;left:50%;top:clamp(64px,11vh,110px);transform:translate(-50%,-10px);width:min(560px,86vw);padding:.6em 1em .7em 3.1em;border-radius:16px;background:rgba(20,8,28,.86);border:2px solid var(--line);border-left:6px solid var(--teal);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:25}
+.call.on{opacity:1;transform:translate(-50%,0)}
+.call i{position:absolute;left:12px;top:50%;margin-top:-14px;font-style:normal;font-size:0;width:28px;height:28px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 0 rgba(98,240,224,.6);animation:ring 1.1s infinite}
+.call i::before{content:'☎';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;color:#1c0b28}
+@keyframes ring{50%{box-shadow:0 0 0 7px rgba(98,240,224,0)}}
+.call b{display:block;font-weight:900;font-style:italic;font-size:clamp(13px,2.2vmin,17px)}
+.call span{display:block;font-weight:500;font-size:clamp(13px,2.1vmin,16px);line-height:1.35}
+.call span::before{content:'«'}.call span::after{content:'»'}
+/* сцена перед делом (этап 17): полосы кино, интерфейс прячется */
+.cine #s-story{background:linear-gradient(180deg,#000 0,#000 9vh,rgba(0,0,0,0) 9vh,rgba(0,0,0,0) calc(100% - 9vh),#000 calc(100% - 9vh))}
+.cine #hud,.cine .tbs,.cine #stickzone,.cine #mini,.cine .xhair{visibility:hidden}
+.cine .story{margin-bottom:calc(9vh + 10px);background:rgba(28,11,40,.82)}
