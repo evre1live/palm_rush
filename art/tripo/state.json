@@ -260,6 +260,61 @@
       ],
       "concept": "44fd4e01-7a98-4331-a5bc-ac5f0a61d8a2",
       "model": "bb6ff6a6-dd9e-43f6-837f-2df26c1a5c1f"
+    },
+    "pd-miguel": {
+      "concepts": [
+        {
+          "task": "cc08572d-7a34-4972-be7e-91f8df4a2054",
+          "file": "art/tripo/raw/pd-miguel-concept1.png"
+        }
+      ],
+      "concept": "cc08572d-7a34-4972-be7e-91f8df4a2054",
+      "model": "84de8720-3fc0-4dcd-bf59-9a6eb45c87ac",
+      "rig1": "fffdbc7e-8158-47b6-ab87-38b7b0c39b64"
+    },
+    "pd-rosa": {
+      "concepts": [
+        {
+          "task": "4231eb6b-3b45-4a70-9b4e-6b653463e42e",
+          "file": "art/tripo/raw/pd-rosa-concept1.png"
+        }
+      ],
+      "concept": "4231eb6b-3b45-4a70-9b4e-6b653463e42e",
+      "model": "d7075d1f-fa50-492c-92c2-03cff690bc0d",
+      "rig1": "f2cc582d-cdd5-4292-940f-2fc39046bb9d"
+    },
+    "pd-victor": {
+      "concepts": [
+        {
+          "task": "f4f62562-7602-4020-b554-51d23c93b018",
+          "file": "art/tripo/raw/pd-victor-concept1.png"
+        }
+      ],
+      "concept": "f4f62562-7602-4020-b554-51d23c93b018",
+      "model": "89776fdb-cee4-4939-9445-d09fa8a60fa2",
+      "rig1": "c4af84ff-a45e-44cb-8b4d-8b31acd6af2e"
+    },
+    "pd-lola": {
+      "concepts": [
+        {
+          "task": "683d173e-0540-4a1b-b633-a986816d9e10",
+          "file": "art/tripo/raw/pd-lola-concept1.png"
+        }
+      ],
+      "concept": "683d173e-0540-4a1b-b633-a986816d9e10",
+      "model": "4d39ff5d-0540-4051-b23c-5ab85720c27e",
+      "rig1": "640927ed-51ca-41d7-81c0-214ce3816e99"
+    },
+    "pd-burke": {
+      "concepts": [
+        {
+          "task": "7e6a554a-d385-4095-a110-68e9b7882f05",
+          "file": "art/tripo/raw/pd-burke-concept1.png"
+        }
+      ],
+      "concept": "7e6a554a-d385-4095-a110-68e9b7882f05",
+      "model": "c6b76b72-2cf9-4810-a5b4-a4f62050538f",
+      "rig1": "0d903f32-b9b2-47c8-aa9e-21678ca30dba"
     }
   },
   "ledger": [
@@ -738,6 +793,111 @@
       "type": "animate_retarget",
       "task": "2a100c50-e367-4bb2-b3f9-e462e71ebce0",
       "credits": 10
+    },
+    {
+      "at": "2026-12-14T20:52:30.321Z",
+      "label": "pd-miguel образец",
+      "type": "generate_image",
+      "task": "cc08572d-7a34-4972-be7e-91f8df4a2054",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T20:54:49.801Z",
+      "label": "pd-rosa образец",
+      "type": "generate_image",
+      "task": "4231eb6b-3b45-4a70-9b4e-6b653463e42e",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T20:55:02.300Z",
+      "label": "pd-victor образец",
+      "type": "generate_image",
+      "task": "f4f62562-7602-4020-b554-51d23c93b018",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T20:55:02.529Z",
+      "label": "pd-lola образец",
+      "type": "generate_image",
+      "task": "683d173e-0540-4a1b-b633-a986816d9e10",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T20:55:02.681Z",
+      "label": "pd-burke образец",
+      "type": "generate_image",
+      "task": "7e6a554a-d385-4095-a110-68e9b7882f05",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T20:58:27.159Z",
+      "label": "pd-lola модель",
+      "type": "image_to_model",
+      "task": "4d39ff5d-0540-4051-b23c-5ab85720c27e",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-14T20:58:31.545Z",
+      "label": "pd-victor модель",
+      "type": "image_to_model",
+      "task": "89776fdb-cee4-4939-9445-d09fa8a60fa2",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-14T20:58:44.076Z",
+      "label": "pd-rosa модель",
+      "type": "image_to_model",
+      "task": "d7075d1f-fa50-492c-92c2-03cff690bc0d",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-14T20:58:48.104Z",
+      "label": "pd-miguel модель",
+      "type": "image_to_model",
+      "task": "84de8720-3fc0-4dcd-bf59-9a6eb45c87ac",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-14T20:58:49.134Z",
+      "label": "pd-burke модель",
+      "type": "image_to_model",
+      "task": "c6b76b72-2cf9-4810-a5b4-a4f62050538f",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-14T21:03:51.526Z",
+      "label": "pd-lola скелет v1.0",
+      "type": "animate_rig",
+      "task": "640927ed-51ca-41d7-81c0-214ce3816e99",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-14T21:03:56.110Z",
+      "label": "pd-victor скелет v1.0",
+      "type": "animate_rig",
+      "task": "c4af84ff-a45e-44cb-8b4d-8b31acd6af2e",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-14T21:03:56.563Z",
+      "label": "pd-burke скелет v1.0",
+      "type": "animate_rig",
+      "task": "0d903f32-b9b2-47c8-aa9e-21678ca30dba",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-14T21:04:12.864Z",
+      "label": "pd-rosa скелет v1.0",
+      "type": "animate_rig",
+      "task": "f2cc582d-cdd5-4292-940f-2fc39046bb9d",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-14T21:04:13.409Z",
+      "label": "pd-miguel скелет v1.0",
+      "type": "animate_rig",
+      "task": "fffdbc7e-8158-47b6-ab87-38b7b0c39b64",
+      "credits": 25
     }
   ]
 }

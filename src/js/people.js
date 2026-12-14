@@ -65,7 +65,8 @@ export function randomLook(R, o = {}) {
 }
 // Кто кем выглядит. Вид человека (модель из Tripo) выбирается по описанию: форма — полицейский, фартук — продавец,
 // пляж — в купальном, платье и юбка — женщины, брюки — чаще костюм, шорты — парень или турист.
-export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop', rico: 'pd-rico', mech: 'pd-mech', cashier: 'pd-cashier', thug1: 'pd-thug1', thug2: 'pd-thug2', guard: 'pd-guard', teller: 'pd-teller' }; // rico — герой (этап 2): модель по концептам, со своими цветами; громилы банд, охранник и кассир банка — этап 9
+export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop', rico: 'pd-rico', mech: 'pd-mech', cashier: 'pd-cashier', thug1: 'pd-thug1', thug2: 'pd-thug2', guard: 'pd-guard', teller: 'pd-teller',
+  miguel: 'pd-miguel', rosa: 'pd-rosa', lola: 'pd-lola', burke: 'pd-burke', victor: 'pd-victor' }; // герои сюжета (этап 16): модели по сценкам-комиксам // rico — герой (этап 2): модель по концептам, со своими цветами; громилы банд, охранник и кассир банка — этап 9
 export function castOf(L) {
   if (L.cast) return L.cast;
   const pick = (L.h * 131.7 + ((L.top >>> 0) & 255) * 0.0137) % 1, fem = L.hairLong || L.legs === 'skirt' || L.legs === 'dress';
@@ -267,6 +268,7 @@ export class People {
     p.once = { name, c, d, t: d.from + (o.t || 0), to: Math.min(c.dur, d.to), hold: !!o.hold }; return true;
   }
   has(name) { return !!clips.list[name]; } // пришёл ли клип
+  hasCast(k) { return !!(this.folk && this.byCast && this.byCast[k]); } // пришла ли модель этого героя (этап 16)
   // попадание (этап 14): в голову — свой клип, иначе один из трёх (в корпус, в бок, в живот), если клипы пришли
   hitOnce(p, head = false) {
     const L = clips.list; let name = 'hit';

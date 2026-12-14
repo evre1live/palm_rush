@@ -12,7 +12,7 @@ import { CamView, CAMV } from './camview.js';
 import { buildWorld } from './build.js';
 import { People } from './people.js';
 import { loadModel, model, loadModels, MODELS, LOD, TEXQ, propMat } from './models.js';
-import { loadClips, loadFolk, FOLK_IDS } from './folk.js';
+import { loadClips, loadFolk, FOLK_IDS, clips, sampleClip } from './folk.js';
 import { attachModel, spinSites } from './sites.js';
 import { PROPS3D, attachProp } from './lands.js';
 import { PLACES } from './plan.js';
@@ -47,6 +47,7 @@ const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const QL = ['high', 'mid', 'low', 'min'];
 const WHEEL = { hold: 0.28, slow: 0.25 }, WH = { t: 0, open: false, sel: -1, ax: 0, ay: 0 }; // колесо оружия (этап 14.3)
+const HM = { x: -3.9, z: 1.2, a: 1.87, q: new Float32Array(80), hip: new Float32Array(3), m: new THREE.Matrix4(), p: new THREE.Vector3(), r: new THREE.Quaternion(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), tint: [0x26242c, 0xff8a3c, 0x8a5a3c, 0x1a1414] }; // механик в зале (этап 16)
 const AQ = { frames: 110, slow: 0.0275, skip: 50 }; // автоподбор графики: средний кадр за 110 кадров дольше 27,5 мс — уровнем ниже
 
 async function boot() {
@@ -212,7 +213,7 @@ async function boot() {
   const reAO = () => { clearTimeout(G.aoT); G.aoT = setTimeout(() => { W.reAO(); G.aoAt = performance.now(); }, Math.max(250, 4000 - (performance.now() - (G.aoAt || -1e9)))); };
   const h0 = game.hero, siteQ = [...world.sites].sort((a, b) => Math.hypot(a.x - h0.x, a.z - h0.z) - Math.hypot(b.x - h0.x, b.z - h0.z));
   const siteRun = async () => { for (let s; (s = siteQ.shift());) { const m = await loadModel(s.id); if (attachModel(world, s, m)) reAO(); } };
-  const FOLK_HI = { 'pd-rico': 4, 'pd-mech': 4, 'pd-cashier': 4, 'pd-thug1': 8, 'pd-thug2': 8, 'pd-guard': 8, 'pd-teller': 4 }; // свои люди — с полной текстурой, их немного (громилы, охрана и кассир — этап 9)
+  const FOLK_HI = { 'pd-rico': 4, 'pd-mech': 4, 'pd-cashier': 4, 'pd-thug1': 8, 'pd-thug2': 8, 'pd-guard': 8, 'pd-teller': 4, 'pd-miguel': 3, 'pd-rosa': 2, 'pd-lola': 2, 'pd-burke': 2, 'pd-victor': 2 }; // свои люди — с полной текстурой, их немного (громилы, охрана и кассир — этап 9)
   const folkLoad = Q.get('folk') === '0' ? Promise.resolve() : Promise.all([loadClips(), ...FOLK_IDS.map(id => FOLK_HI[id] ? loadFolk(id, false, FOLK_HI[id]) : loadFolk(id, TEXQ.small, 170))]).then(([ok, ...types]) => { if (ok) people.setFolk(types); }).catch(e => console.warn('люди-модели', e));
   const propLoad = (async () => { for (const p of PROPS3D) { try { attachProp(world, p, await loadModel(p.id)); } catch (e) { /* без модели — пусто */ } } })();
   const lateLoad = loadModels([...STREET_IDS, 'bt-yacht', 'bt-motor', 'bt-sail', ...BOAT_MODELS].filter(id => MODELS[id])).then(() => { try { game.boats.useModels(model); } catch (e) { console.warn('лодки', e); } try { game.fleet.useModels(model); } catch (e) { console.warn('катера', e); } try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } });
@@ -279,6 +280,16 @@ async function boot() {
     ui.root.classList.toggle('xh', xh); ui.root.classList.toggle('unl', input.lockWant && !input.locked);
     ui.xhair(t ? (_xp.set(t.x, MAP.groundY(t.x, t.z) + 1.05, t.z).project(engine.camera), _xp) : null, camv.kick, !!pk && (pk.kind === 'ped' || pk.kind === 'cop' || pk.kind === 'foe' || pk.kind === 'heli')); // отдача раздувает прицел, над целью он красный (этап 14)
   }
+  // механик в зале гаража (этап 16): та же модель, что у ворот гаража, на время зала переходит в его сцену и стоит у машины
+  function hallMech(on) {
+    const T = people.byCast && people.byCast.mech; if (!T) return;
+    if (!on) { if (T.mesh.parent !== people.scene) people.scene.add(T.mesh); return; }
+    const H = game.hall; if (T.mesh.parent !== H.scene) H.scene.add(T.mesh);
+    const C = clips.list.fold || clips.list.relax; if (!C) return;
+    sampleClip(C, (performance.now() / 1000 * 0.8) % C.dur, HM.q, HM.hip);
+    HM.m.compose(HM.p.set(HM.x, 0.02, HM.z), HM.r.setFromAxisAngle(HM.up, HM.a), HM.s.setScalar(T.h));
+    T.begin(); T.put(HM.q, HM.hip, HM.m, HM.tint); T.end();
+  }
   function loop(now) {
     requestAnimationFrame(loop);
     let dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return;
@@ -291,7 +302,8 @@ async function boot() {
     if (st === 'replay') { if (!car || !replay.step(dt, car)) H.replayexit(); else { const k = 1 - Math.exp(-dt * 6); game.cam.x += (car.x - game.cam.x) * k; game.cam.z += (car.z - game.cam.z) * k; game.zoom += (S.set.zoom * replay.zoomK() - game.zoom) * k; } }
     { const rt = st === 'play' && game.missions.canRetry(); ui.retryOffer(rt); ui.replayOffer(!rt && st === 'play' && !!car && !!replay.offer && game.time < replay.offer.until); }
     U.uTime.value = game.time;
-    if (st === 'garage' && game.hall) { sound.ambient(game.night, 0, 'garage', 0); sound.space('hall'); game.hall.update(dt); game.hall.render(); window.__frames = (window.__frames || 0) + 1; return; } // зал гаража (этап 4): свой гул и отзвук (этап 5)
+    if (st === 'garage' && game.hall) { sound.ambient(game.night, 0, 'garage', 0); sound.space('hall'); game.hall.update(dt); hallMech(true); game.hall.render(); window.__frames = (window.__frames || 0) + 1; return; } // зал гаража (этап 4): свой гул и отзвук (этап 5)
+    hallMech(false); // механик вернулся к воротам гаража (этап 16)
     sound.space('open');
     const ng = game.night, wx = game.weather, at = game.atmos;
     // звук: мотор, море, дождь

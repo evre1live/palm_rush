@@ -1400,6 +1400,36 @@ await run('проверка скорости', `
     eq(tips.length === 1 && list.length === 10 && list.every(x => L[x]), 'экран загрузки: место для совета есть, советов 10, у всех есть перевод'); }
 `);
 
+// этап 16 «Люди крупным планом»: Мигель, Роза, Лола, Бёрк и Соль — модели по сценкам; заказчик у жёлтого круга машет герою;
+// Мигель в деле «спасти» и Соль-главарь — своими моделями; механик в зале гаража
+await run('люди крупным планом', `
+  fresh(); g.police.off = true; g.god = true;
+  const P = d.people, ids = ['pd-miguel', 'pd-rosa', 'pd-lola', 'pd-burke', 'pd-victor'];
+  { const have = []; for (const id of ids) { const r = await fetch('models/' + id + '.mesh.json'); if (r.ok) { const j = await r.json(); if (j.bones && j.bones.length >= 20) have.push(id); } }
+    eq(have.length === 5, 'пять героев сюжета — модели со скелетом: ' + have.join(', ')); }
+  // без моделей (проверки идут без них) — подставим «парня»: проверяется расстановка, а не картинка
+  const real = P.folk && ids.every(id => P.types.some(t => t.id === id)); const saved = { folk: P.folk, by: { ...(P.byCast || {}) } };
+  if (!real) { P.folk = true; P.byCast = P.byCast || {}; for (const k of ['miguel', 'rosa', 'lola', 'burke', 'victor']) P.byCast[k] = P.byCast[k] || { id: 'stub', h: 1.7 }; }
+  const Ms = g.missions;
+  { S.mission = 1; Ms.cur = null; Ms.placeJob(); const j = Ms.job, gv = Ms.giver, dj = gv ? Math.hypot(gv.x - j.x, gv.z - j.z) : 0;
+    eq(gv && gv.who === 'miguel' && gv.look.cast === 'miguel' && dj > 1.5 && dj < 2.6 && gv.static, 'дело 2 «Погоня на рынке»: у жёлтого круга гаража стоит дядя Мигель (' + dj.toFixed(1) + ' м от круга)');
+    const a0 = gv.a; h.place(j.x + j.nx * 6 + 2, j.z + j.nz * 6, 0); for (let i = 0; i < 30; i++) Ms.giverTick(1 / 30, h);
+    const face = Math.cos(gv.a - Math.atan2(h.x - gv.x, h.z - gv.z)) > 0.95;
+    eq(face && gv.wave === 1 && gv.hi, 'Рико подошёл — Мигель повернулся к нему и машет');
+    for (let i = 0; i < 70; i++) Ms.giverTick(1 / 30, h); eq(gv.wave === 0, 'помахал и перестал'); }
+  { S.mission = 3; Ms.placeJob(); const gv = Ms.giver; eq(gv && gv.who === 'rosa' && Ms.job && Math.hypot(gv.x - Ms.job.x, gv.z - Ms.job.z) < 2.6, 'дело 4 — у круга на рыночной улочке тётя Роза'); }
+  { S.mission = 7; Ms.placeJob(); const gv = Ms.giver; eq(gv && gv.who === 'lola', 'дело 8 — у клуба «Фламинго» Лола Монтана');
+    S.mission = 10; Ms.placeJob(); eq(Ms.giver && Ms.giver.who === 'burke', 'дело 11 — у полицейского участка капитан Бёрк');
+    S.mission = 0; Ms.placeJob(); eq(!Ms.giver, 'дело 1 начинается звонком — у отеля заказчика нет'); }
+  { S.mission = 1; Ms.placeJob(); const n0 = P.list.length; Ms.start(Ms.next); const kept = !!Ms.giver; Ms.cur = null; Ms.placeJob(); const n1 = P.list.length;
+    eq(kept && Ms.giver && n1 <= n0 + 1, 'дело началось — заказчик остаётся на месте; после дела — новый, лишних людей нет'); }
+  { const s = { type: 'rescue', who: 'miguel', to: 'hospital' }; Ms.cur = { m: { id: 't' }, people: [], foes: [], cars: [], i: 0 }; Ms.rescueStart(s); const v = Ms.cur.vip;
+    eq(v && v.look.cast === 'miguel', 'дело «спасти Мигеля»: раненый Мигель — своей моделью'); if (v) P.remove(v); Ms.cur = null; }
+  { const B = d.STORY.MISSIONS.flatMap(m => m.steps).find(s => s.type === 'boss'); eq(B && B.boss.name === 'Виктор Соль' && B.boss.look.cast === 'victor', 'последнее дело: главарь Виктор Соль — своей моделью'); }
+  if (!real) { P.folk = saved.folk; P.byCast = saved.by; }
+  S.mission = 0; Ms.placeJob();
+`);
+
 await run('английский', `
   fresh(); const Lg = d.lang;
   eq(Lg.LANG === 'ru' && Lg.tr('Новая игра') === 'Новая игра', 'проверки идут по-русски: перевод выключен');

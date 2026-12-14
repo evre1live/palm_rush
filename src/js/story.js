@@ -164,7 +164,7 @@ export const MISSIONS = [
     intro: 'Соль засел на маяке с последними людьми. Мой катер ждёт тебя в марине — или езжай как хочешь. Закончи это, Рико. За Мигеля. За всех нас.',
     rico: 'За всех нас.',
     steps: [{ type: 'goto', at: 'light', r: 34, text: 'Доберитесь до маяка на юге Бич-Айленда' },
-      { type: 'boss', at: 'light', n: 4, ring: [8, 14], look: SHARK, guns: ['smg', 'pistol', 'smg', 'pistol'], boss: { name: 'Виктор Соль', hp: 320, gun: 'smg', look: { top: 0xf2ede2, bottom: 0xf2ede2, hat: null, glasses: false, cast: null } }, text: 'Свалите Виктора Соля' }],
+      { type: 'boss', at: 'light', n: 4, ring: [8, 14], look: SHARK, guns: ['smg', 'pistol', 'smg', 'pistol'], boss: { name: 'Виктор Соль', hp: 320, gun: 'smg', look: { top: 0xf2ede2, bottom: 0xf2ede2, hat: null, glasses: false, cast: 'victor' } }, text: 'Свалите Виктора Соля' }],
     reward: 15000, final: true, comic: 'finale', outWho: 'miguel', outro: 'Ты сделал это, племянник. Неон-Бэй твой. Отдыхай — город теперь открыт весь.' },
 ];
 

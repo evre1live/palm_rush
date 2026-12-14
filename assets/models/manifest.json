@@ -5543,6 +5543,66 @@
    "h": 1.76,
    "native": {},
    "name": "Кассир банка"
+  },
+  "pd-miguel": {
+   "id": "pd-miguel",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6870,
+   "verts": 4834,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.68,
+   "native": {},
+   "name": "Дядя Мигель"
+  },
+  "pd-lola": {
+   "id": "pd-lola",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6724,
+   "verts": 4923,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.74,
+   "native": {},
+   "name": "Лола Монтана"
+  },
+  "pd-burke": {
+   "id": "pd-burke",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6920,
+   "verts": 4732,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.88,
+   "native": {},
+   "name": "Капитан Бёрк"
+  },
+  "pd-rosa": {
+   "id": "pd-rosa",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6880,
+   "verts": 5107,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.56,
+   "native": {},
+   "name": "Тётя Роза"
+  },
+  "pd-victor": {
+   "id": "pd-victor",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6990,
+   "verts": 4986,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.84,
+   "native": {},
+   "name": "Виктор Соль"
   }
  }
 }

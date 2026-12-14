@@ -348,6 +348,96 @@
    "prompt": "an original small worn brown leather messenger bag seen from the front, a rectangular body with a rounded flap, one brass buckle, short stubs of a thin leather strap at the top corners, plain, no logos, no text",
    "skirt": 0.0,
    "posts": false
+  },
+  {
+   "id": "pd-miguel",
+   "group": "person",
+   "lead": "rico",
+   "name": "Дядя Мигель",
+   "h": 1.68,
+   "from": "art/ref/miguel.png",
+   "prompt": "a short stocky elderly man in his sixties, five and a half heads tall with a round belly, thick wavy grey hair, a big bushy grey mustache, warm tan skin, reading glasses pushed up on his forehead, a beige work shirt with rolled-up sleeves, faded blue denim bib overalls, brown work boots, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
+  },
+  {
+   "id": "pd-lola",
+   "group": "person",
+   "lead": "mech",
+   "name": "Лола Монтана",
+   "h": 1.74,
+   "from": "art/ref/lola.png",
+   "prompt": "a glamorous adult woman in her thirties, a nightclub owner, six heads tall with long legs, huge voluminous dark curly hair, warm olive skin, big gold hoop earrings, a long-sleeved sparkly hot pink sequin jumpsuit with wide flared legs, a wide gold belt, gold high-heeled shoes, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
+  },
+  {
+   "id": "pd-burke",
+   "group": "person",
+   "lead": "rico",
+   "name": "Капитан Бёрк",
+   "h": 1.88,
+   "from": "art/ref/burke.png",
+   "prompt": "a big burly police captain in his fifties, six heads tall, broad shoulders and a big belly, short grey flat-top hair, dark aviator sunglasses, light tan skin, a light blue short-sleeve police uniform shirt with dark shoulder boards and a small gold badge, dark navy trousers, a black duty belt with a holstered pistol, black shoes, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
+  },
+  {
+   "id": "pd-rosa",
+   "group": "person",
+   "lead": "mech",
+   "name": "Тётя Роза",
+   "h": 1.56,
+   "from": "art/ref/rosa.png",
+   "prompt": "a short plump elderly woman in her sixties, five and a half heads tall, grey hair in a bun with a big red hibiscus flower, warm tan skin, gold hoop earrings, a knee-length short-sleeve yellow dress with large green tropical leaves and pink hibiscus flowers, beige wedge sandals, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
+  },
+  {
+   "id": "pd-victor",
+   "group": "person",
+   "lead": "rico",
+   "name": "Виктор Соль",
+   "h": 1.84,
+   "from": "art/ref/victor.png",
+   "prompt": "a slim tall crime boss in his fifties, six and a half heads tall, slicked-back dark grey hair, a thin pencil mustache, light olive skin, a cream white suit jacket over an open purple silk shirt, a thin gold chain, cream white trousers, a black belt with a gold buckle, white loafers, empty hands",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "textureQuality": "detailed",
+   "faces": 7000,
+   "tint": {
+    "top": [],
+    "bottom": [],
+    "skin": [],
+    "hair": []
+   }
   }
  ]
 }

@@ -8,6 +8,7 @@ import { DRIFT } from './carfx.js';
 import { CARS } from './vehicles.js';
 import { nearestEdge, surface, groundY, pushOut, edges } from './map.js';
 import { randomLook } from './people.js';
+import { HERO_LOOK } from './player.js';
 import { rng } from './geom.js';
 import { MISSIONS, CAST, COMICS, actOf, lineIds, LAGOON, PORT_DROP } from './story.js';
 import { ROUTES, STREET, STREET_AGAIN, FARE, fareOf, plu, bizOf, BIZ_UP } from './side.js';
@@ -17,6 +18,8 @@ export { MISSIONS, LAGOON, PORT_DROP, ROUTES };
 
 // места, которых нет среди PLACES
 export const SPOTS = { docks: { x: -108, z: 226, name: 'Доки' } };
+// заказчики у жёлтого круга (этап 16): кто стоит и какие у него движения ожидания
+export const GIVER = { miguel: ['fold', 'talk', 'look', 'relax'], rosa: ['talk', 'relax', 'fold', 'look'], lola: ['relax', 'talk', 'look', 'fold'], burke: ['fold', 'look', 'relax', 'talk'] };
 // время гонки: «1:05,3»
 export const tfmt = (t) => { const d = Math.round(t * 10); return `${Math.floor(d / 600)}:${String(Math.floor(d / 10) % 60).padStart(2, '0')},${d % 10}`; };
 // startR — радиус старта, cpR — контрольной точки; count — отсчёт; foot — сколько секунд можно быть без машины
@@ -50,6 +53,23 @@ export class Missions {
     const nx = a.p ? a.p.nx : 0, nz = a.p ? a.p.nz : 1;
     this.job = { id: 'job', kind: 'job', name: `Задание: «${m.title}»`, x: a.x + nz * 4.4, z: a.z - nx * 4.4, nx, nz };
     PLACES.push(this.job); if (g.places) g.places.mark(this.job);
+    this.placeGiver();
+  }
+  // заказчик у жёлтого круга (этап 16): Мигель, Роза, Лола, Бёрк — модели по сценкам; подошёл Рико — поворачивается и машет
+  placeGiver() {
+    const g = this.g, m = this.next, j = this.job, P = g.people;
+    if (this.giver) { P.remove(this.giver); this.giver = null; }
+    if (!m || !j || this.cur || m.at === 'home' || !GIVER[m.who] || !P.hasCast(m.who)) return; // у отеля дело начинается звонком — заказчика там нет
+    const x = j.x + j.nz * 1.9, z = j.z - j.nx * 1.9, q = { x, z }; pushOut(q, 0.4);
+    const p = P.add({ look: { ...HERO_LOOK, cast: m.who, h: 1, glasses: false, hat: null, bag: null }, x: q.x, z: q.z, y: groundY(q.x, q.z), a: Math.atan2(j.x - q.x, j.z - q.z), static: true, seed: 5100 + m.who.length });
+    if (!p) return; p.who = m.who; p.acts = GIVER[m.who]; p.home = p.a; p.waveT = 0; this.giver = p;
+  }
+  giverTick(dt, hero) {
+    const p = this.giver; if (!p) { const m = this.next; if (this.job && !this.cur && m && m.at !== 'home' && GIVER[m.who] && this.g.people.hasCast(m.who)) this.placeGiver(); return; }
+    const dx = hero.x - p.x, dz = hero.z - p.z, d = Math.hypot(dx, dz), near = d < 9 && hero.foot;
+    const want = near ? Math.atan2(dx, dz) : p.home; let da = want - p.a; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 0.01) { p.a += da * Math.min(1, dt * 5); p.dirty = true; }
+    if (near && !p.hi) { p.hi = true; p.wave = 1; p.waveT = 1.8; } else if (!near && d > 14) p.hi = false;
+    if (p.waveT > 0) { p.waveT -= dt; if (p.waveT <= 0) p.wave = 0; }
   }
   // круги уличных гонок (этап 10.2): на дороге у старта трассы
   placeRaces() {
@@ -305,7 +325,7 @@ export class Missions {
     // где ждёт: у входа места (s.at; этап 10.3 — звезда у отеля), у разогнанной кучки или рядом с героем
     const at = A ? { x: A.x + (A.p ? A.p.nx : 0) * 2, z: A.z + (A.p ? A.p.nz : 0) * 2 } : grp ? { x: grp.x, z: grp.z } : { x: g.hero.x + 6, z: g.hero.z };
     const q = this.freeSpot(at.x + 1.5, at.z) || this.freeSpot(at.x - 1.5, at.z + 1) || at;
-    const look = s.look ? randomLook(rng(1961), { legs: 'pants', hat: null, bag: null, ...s.look }) : randomLook(rng(1960), { cast: 'guy', legs: 'pants', top: 0x2a3a6a, bottom: 0x2a3a6a, hair: 0xc8c8c8, hat: null, bag: null, glasses: false, beard: true });
+    const look = s.look ? randomLook(rng(1961), { legs: 'pants', hat: null, bag: null, ...s.look }) : randomLook(rng(1960), { cast: s.who && g.people.hasCast(s.who) ? s.who : 'guy', legs: 'pants', top: 0x2a3a6a, bottom: 0x2a3a6a, hair: 0xc8c8c8, hat: null, bag: null, glasses: false, beard: true }); // Мигель — своей моделью (этап 16)
     const p = g.people.add({ x: q.x, z: q.z, a: 0, y: groundY(q.x, q.z), look, seed: s.look ? 1961 : 1960 });
     c.vip = p; if (p) { c.people.push(p); p.wave = 1; g.ui.toast(s.hi || `${CAST[s.who] ? CAST[s.who].name : 'Он'}: «Рико! Я здесь!»`, 2.6, 'good'); }
   }
@@ -439,6 +459,7 @@ export class Missions {
   update(dt, hero) {
     this.sweep(hero);
     for (const p of this.races) if (p.ring) p.ring.visible = !this.cur; // круги гонок — только когда нет дела
+    this.giverTick(dt, hero);
     const c = this.cur, g = this.g; if (!c) return;
     const s = this.step(); if (!s) return; c.t += dt;
     if (s.limit) { c.left -= dt; g.ui.timer(Math.max(0, c.left)); if (c.left <= 0) return this.fail('Время вышло'); }
