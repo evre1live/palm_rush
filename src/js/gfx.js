@@ -206,6 +206,43 @@ export function billPatch(m) {
 }
 // Прибавляющий слой (огни, блики), который не трогает альфу кадра: в ней лежит метка луж для отражений (post.js).
 export function addKeepA(m) { m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; return m; }
+// Трещины (недоделанное этапа 15 «Город вблизи»): асфальт трескается сеткой многоугольников (края ячеек Вороного, сдвинутые
+// шумом) пятнами на ~15 % дорог, часть краёв цела; на тротуаре расколота каждая ~16-я плитка (плитки — 1 м, как в TEX.tile; трещина 2,2 см).
+// Только вблизи: толщина трещины 1,5 см, где точка экрана крупнее 6 см — не рисуется (в классике почти не видно, от третьего
+// лица и следом — видно). Хэш без синуса (ch1): у sin больших чисел на части видеокарт теряется точность. Вкл. с uWetQ > 0.5
+// (средняя и высокая графика). crkPx — метров в точке экрана, считается до ветвлений (производные — только в общем потоке).
+export const CRACK = { width: 0.015, tileW: 0.022, far: 0.06, near: 0.025, cell: 0.75, patch: [0.66, 0.76], tile: 0.06, dark: 0.6 };
+const f3 = (x) => Number(x).toFixed(3);
+const CRACK_HEAD = `
+  float crkPx = length(fwidth(vAoP.xz)), crk = 0.0;
+  if (uWetQ > 0.5 && vAoN > 0.9 && crkPx < ${f3(CRACK.far)}) {
+    vec2 cp = vAoP.xz;`;
+const CRACK_ASPHALT = `
+    float mk = smoothstep(${f3(CRACK.patch[0])}, ${f3(CRACK.patch[1])}, cvn(cp * 0.04 + 31.0));
+    if (mk > 0.0) {
+      vec2 j = (vec2(cvn(cp * 5.0 + 2.0), cvn(cp * 5.0 + vec2(9.0, 1.0))) - 0.5) * 0.10 + (vec2(cvn(cp * 0.9 + vec2(0.0, 4.0)), cvn(cp * 0.9 + vec2(6.0, 0.0))) - 0.5) * 0.5;
+      vec2 q = (cp + j) * ${f3(CRACK.cell)}, c = floor(q), f = q - c;
+      float F1 = 9.0, F2 = 9.0;
+      for (int i = -1; i <= 1; i++) for (int n = -1; n <= 1; n++) {
+        vec2 o = vec2(float(i), float(n)), cc = c + o;
+        float d = length(o + vec2(ch1(cc), ch1(cc + vec2(7.3, 3.1))) * 0.8 + 0.1 - f);
+        if (d < F1) { F2 = F1; F1 = d; } else if (d < F2) F2 = d;
+      }
+      float e = (F2 - F1) / ${f3(CRACK.cell)}, g = crkPx * 1.5 + 1e-4;
+      crk = clamp((${f3(CRACK.width * 0.5)} - e) / g + 0.5, 0.0, 1.0) * min(1.0, ${f3(CRACK.width)} / g) * mk * smoothstep(0.38, 0.52, cvn(cp * 0.7 + vec2(13.0, 2.0)));
+    }`;
+const CRACK_TILE = `
+    vec2 c = floor(cp), f = cp - c;
+    if (ch1(c + vec2(17.3, 5.1)) < ${f3(CRACK.tile)}) {
+      bool vt = ch1(c + vec2(2.7, 9.4)) < 0.5;
+      float u = vt ? f.y : f.x, v = vt ? f.x : f.y, a = ch1(c + vec2(1.1, 3.3)) * 0.8 + 0.1, b = ch1(c + vec2(4.4, 6.6)) * 0.8 + 0.1;
+      float d = abs(v - mix(a, b, u) - (cvn(vec2(u * 9.0 + c.x * 3.0, c.y * 5.0)) - 0.5) * 0.06), g = crkPx * 0.85 + 1e-4;
+      crk = clamp((${f3(CRACK.tileW * 0.5)} - d) / g + 0.5, 0.0, 1.0) * min(1.0, ${f3(CRACK.tileW)} / g);
+      diffuseColor.rgb *= 1.0 - 0.03 * smoothstep(${f3(CRACK.far)}, ${f3(CRACK.near)}, crkPx);
+    }`;
+const CRACK_TAIL = `
+    diffuseColor.rgb *= 1.0 - ${f3(CRACK.dark)} * crk * smoothstep(${f3(CRACK.far)}, ${f3(CRACK.near)}, crkPx);
+  }`;
 // Мокрая земля. В дождь поверхность темнеет и блестит, в пятнах шума (они растут с намоканием) стоят лужи, по ним расходятся
 // кольца от капель. Место точки берётся из данных для затенения углов (vAoP — мир, vAoN — насколько поверхность горизонтальна).
 // uWetQ: 0 — только потемнение и ровный блеск; 1 — лужи отражают небо (рисуется здесь же); 2 — лужи помечаются в альфе кадра,
@@ -213,12 +250,16 @@ export function addKeepA(m) { m.blending = THREE.CustomBlending; m.blendEquation
 function wetPatch(sh, kind) {
   sh.uniforms.uWet = U.uWet; sh.uniforms.uRain = U.uRain; sh.uniforms.uWetQ = U.uWetQ; sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight;
   const k = kind === 1 ? 1 : kind === 2 ? 0.8 : 0.7, plain = kind === 3;
+  const crack = kind === 1 ? CRACK_ASPHALT : kind === 2 ? CRACK_TILE : '';
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
 uniform float uWet; uniform float uRain; uniform float uWetQ; uniform float uTime; uniform float uNight;
 float wh1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-float wvn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh1(i), wh1(i + vec2(1, 0)), f.x), mix(wh1(i + vec2(0, 1)), wh1(i + vec2(1, 1)), f.x), f.y); }`)
+float wvn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh1(i), wh1(i + vec2(1, 0)), f.x), mix(wh1(i + vec2(0, 1)), wh1(i + vec2(1, 1)), f.x), f.y); }
+float ch1(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float cvn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ch1(i), ch1(i + vec2(1, 0)), f.x), mix(ch1(i + vec2(0, 1)), ch1(i + vec2(1, 1)), f.x), f.y); }`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  ${crack ? CRACK_HEAD + crack + CRACK_TAIL : ''}
   float wetM = 0.0;
   if (uWet > 0.003) {
     float w = uWet * step(0.9, vAoN) * ${k.toFixed(2)};
