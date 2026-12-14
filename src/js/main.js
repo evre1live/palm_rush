@@ -258,9 +258,9 @@ async function boot() {
   }
   // прицел в середине экрана — от третьего лица с огнестрельным; навели на цель — прицел на ней (после того, как камера встала)
   function camXhair(st) {
-    const h = game.hero, xh = st === 'play' && camv.mode === 'chase' && h.armed && !h.gun.melee && !h.down && h.mode !== 'boat', t = xh ? game.aimT : null;
+    const h = game.hero, xh = st === 'play' && camv.mode === 'chase' && h.armed && !h.gun.melee && !h.down && h.mode !== 'boat', t = xh ? game.aimT : null, pk = xh ? game.aimPick : null;
     ui.root.classList.toggle('xh', xh); ui.root.classList.toggle('unl', input.lockWant && !input.locked);
-    ui.xhair(t ? (_xp.set(t.x, MAP.groundY(t.x, t.z) + 1.05, t.z).project(engine.camera), _xp) : null);
+    ui.xhair(t ? (_xp.set(t.x, MAP.groundY(t.x, t.z) + 1.05, t.z).project(engine.camera), _xp) : null, camv.kick, !!pk && (pk.kind === 'ped' || pk.kind === 'cop' || pk.kind === 'foe' || pk.kind === 'heli')); // отдача раздувает прицел, над целью он красный (этап 14)
   }
   function loop(now) {
     requestAnimationFrame(loop);

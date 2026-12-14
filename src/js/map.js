@@ -284,7 +284,10 @@ export function queryColliders(x, z, r, out) {
 export const TALL = { b: 1, cont: 1, palm: 1, tree: 1, lamp: 1, tower: 1, booth: 1, post: 1, pier: 1, truss: 1, wall: 1, crane: 1, ship: 1 };
 const _rc = [];
 // Луч по земле от (ax, az) к (bx, bz): доля пути до первого препятствия (1 — путь свободен). tall — только высокие препятствия.
-export function rayHit(ax, az, bx, bz, tall = true, pad = 0) {
+// высота препятствий для пули в 3D (этап 14): у домов своя (o.h), у остального — по виду; выше — пуля пролетает
+export const TALL_H = { b: 8, cont: 2.7, palm: 9, tree: 6, lamp: 5.5, tower: 30, booth: 2.5, post: 1.2, pier: 1.4, truss: 9, wall: 3.2, crane: 40, ship: 14 };
+// ay, slope — луч в 3D (этап 14): высота в начале и подъём на метр пути; препятствие ниже луча не мешает
+export function rayHit(ax, az, bx, bz, tall = true, pad = 0, ay = null, slope = 0) {
   const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.01) return 1;
   let tm = 1; queryColliders((ax + bx) / 2, (az + bz) / 2, L / 2 + 2, _rc);
   for (const o of _rc) {
@@ -304,6 +307,7 @@ export function rayHit(ax, az, bx, bz, tall = true, pad = 0) {
       const ex = o.x1 - o.x0, ez = o.z1 - o.z0, den = dx * ez - dz * ex;
       if (Math.abs(den) > 1e-9) { const s = ((o.x0 - ax) * ez - (o.z0 - az) * ex) / den, u = ((o.x0 - ax) * dz - (o.z0 - az) * dx) / den; if (s >= 0 && s <= 1 && u >= 0 && u <= 1) t = s; }
     }
+    if (t < tm && ay !== null && t <= 1 && ay + slope * t * L > (o.h || TALL_H[o.tag] || 6)) t = 2; // над крышей или над столбом
     if (t < tm) tm = t;
   }
   return tm;

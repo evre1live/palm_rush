@@ -1287,6 +1287,43 @@ await run('виды камеры', `
 `);
 
 // этап 11.3: английский — словарь, шаблоны, кавычки, числа, перевод интерфейса на лету (группа последняя: включает английский)
+// этап 14 «Бой от третьего лица»: пули в 3D (в голову, над препятствием, в землю), прицел по лучу камеры, отметка попадания, отдача
+await run('бой от третьего лица', `
+  const CV = g.camv, E = d.engine, VW = d.CAMVIEW.VIEW, M = d.MAP, T3 = d.THREE, aimNow = (n = 1) => { for (let i = 0; i < n; i++) CV.aim('play', g, 0, 1 / 30); };
+  fresh(); g.police.off = true; g.god = true; S.guns.pistol = 1; S.ammo.pistol = 60; g.cycle(1, 'pistol');
+  const e0 = M.nearestEdge(h.x, h.z), L0 = Math.hypot(e0.e.dx, e0.e.dz), ex = e0.e.dx / L0, ez = e0.e.dz / L0; tp(e0.px, e0.pz); d.sim(0.2);
+  const walkers = g.peds.walkers.filter(w => w.st !== 'down' && !w.held && !w.post), wA = walkers[0], wB = walkers[1];
+  const put = (w, k, side = 0) => { w.p.x = h.x + ex * k - ez * side; w.p.z = h.z + ez * k + ex * side; w.p.y = 0; w.st = 'walk'; w.hp = 30; w.p.dirty = true; };
+  for (const w of walkers.slice(2)) if (Math.hypot(w.p.x - h.x, w.p.z - h.z) < 40) { w.p.x += 300; w.p.dirty = true; } // остальных — подальше
+  { put(wA, 10); const T = (sl) => g.trace(h.x, 1.3, h.z, ex, ez, sl, 30, null);
+    const a = T(0), b = T((1.75 - 1.3) / 10), c = T((1.0 - 1.3) / 10);
+    eq(a.kind === 'ped' && !a.head && b.kind === 'ped' && b.head && c.kind === 'ped' && !c.head, 'пуля в 3D: на 1,75 м над ногами — в голову, на 1 м — в корпус, по земле (как в классике) — в корпус'); }
+  { const T = g.trace(h.x, 1.3, h.z, ex, ez, (2.4 - 1.3) / 10, 30, null), U = g.trace(h.x, 1.3, h.z, ex, ez, -0.2, 30, null);
+    eq(T.kind !== 'ped' && U.kind === 'ground' && Math.abs(U.t - 1.18 / 0.2) < 0.05, 'выше головы — мимо человека; вниз — в асфальт в ' + U.t.toFixed(1) + ' м'); wA.p.x += 300; wA.p.dirty = true; }
+  { const C = []; M.queryColliders(h.x, h.z, 60, C); const B = C.find(o => o.tag === 'b' && o.t === 0 && o.h > 3 && o.h < 30);
+    if (!B) eq(false, 'рядом нет дома для проверки'); else {
+      const bx = (B.x0 + B.x1) / 2, bz = (B.z0 + B.z1) / 2, hw = (B.x1 - B.x0) / 2 + 12, ax = bx - hw, az = bz, L = bx - ax;
+      const lo = M.rayHit(ax, az, bx, bz, true, 0, 1.3, 0), hi = M.rayHit(ax, az, bx, bz, true, 0, 1.3, (B.h + 2 - 1.3) / 12 * 1.01), old = M.rayHit(ax, az, bx, bz, true);
+      eq(lo < 1 && hi >= 1 && old < 1, 'дом высотой ' + B.h.toFixed(1) + ' м: пуля на уровне груди в стену, над крышей — пролетает (без высоты — как раньше, в стену)'); } }
+  { S.set.cam = 'chase'; CV.snap = true; aimNow(1); CV.yaw = Math.atan2(-ex, -ez); CV.manT = 0; CV.pitch = 0; aimNow(3);
+    const o = E.camera.position.clone(), fw = new T3.Vector3(); E.camera.getWorldDirection(fw); const hl = Math.hypot(fw.x, fw.z), sl = fw.y / hl, fx = fw.x / hl, fz = fw.z / hl;
+    const at = (Y) => (Y - o.y) / sl; const sA = at(1.0), sB = at(1.72);
+    wA.p.x = o.x + fx * sA; wA.p.z = o.z + fz * sA; wA.p.y = 0; wA.st = 'walk'; wA.hp = 30; wB.p.x = o.x + fx * sB + 40 * fz; wB.p.z = o.z + fz * sB - 40 * fx; wB.p.y = 0; wB.st = 'walk';
+    const pA = g.pickScreen(E.width / 2, E.height / 2); wA.p.x += 300;
+    CV.pitch = -0.045; aimNow(3); const o2 = E.camera.position.clone(), f2 = new T3.Vector3(); E.camera.getWorldDirection(f2); const h2 = Math.hypot(f2.x, f2.z), s2 = ((1.72 - o2.y) / (f2.y / h2)); // взгляд почти ровно — голова дальше, ~15 м
+    wB.p.x = o2.x + f2.x / h2 * s2; wB.p.z = o2.z + f2.z / h2 * s2; wB.hp = 30; const pB = g.pickScreen(E.width / 2, E.height / 2); const sBB = s2;
+    eq(pA && pA.kind === 'ped' && pA.ref === wA && !pA.head && pB && pB.kind === 'ped' && pB.ref === wB && pB.head, 'прицел от третьего лица — луч из камеры: человек под прицелом найден, в корпус (' + sA.toFixed(1) + ' м) и в голову (' + sBB.toFixed(1) + ' м)');
+    const I = d.input; I.mouse.used = true; I.mouse.at = performance.now(); I.mouse.x = E.width / 2; I.mouse.y = E.height / 2; I.mouse.right = true;
+    const dir = g.aimDir(true), heads0 = S.stats.heads || 0; h.cool = 0; g.attack(dir); I.mouse.right = false; I.mouse.used = false; I.mouse.at = -1e9;
+    const X = d.ui.el('xhair');
+    eq(g.aimT && g.aimT.ref === wB && wB.st === 'down' && (S.stats.heads || 0) === heads0 + 1 && /hm-(kill|head)/.test(X.className), 'выстрел туда, куда навёл: в голову, одним выстрелом из пистолета; у прицела — отметка (' + X.className + ')');
+    eq(CV.kick > 0.02, 'отдача поднимает взгляд камеры: ' + (CV.kick * 57.3).toFixed(1) + '°'); for (let i = 0; i < 30; i++) CV.track(1 / 30, g, 'chase'); eq(CV.kick < 0.005, 'через секунду взгляд вернулся');
+    CV.pitch = 0; aimNow(3); put(wA, 12); wA.p.x = o.x + fx * sA; wA.p.z = o.z + fz * sA; wA.p.y = 0; g.aimDir(false); d.CAMVIEW.camXhair('play'); const over = X.classList.contains('over');
+    eq(over && g.aimPick && g.aimPick.kind === 'ped', 'прицел над человеком — красный, ещё до выстрела'); S.set.cam = 'iso'; aimNow(1); }
+  { const dir = { x: ex, z: ez, y: 0 }; put(wA, 9); wA.hp = 30; h.cool = 0; S.set.cam = 'iso'; aimNow(1); g.attack(dir); const hp1 = wA.hp; wA.p.x += 300;
+    eq(hp1 === 30 - 24 && wA.st !== 'down', 'в классике всё как было: пуля по земле, в корпус (−24)'); }
+`);
+
 // этап 1 «Замер и скорость»: проверка скорости по видам камеры, строка для чата, тень через кадр на средней графике, экран загрузки
 // (имя группы «скорость» уже занято старой — эта называется «проверка скорости»)
 await run('проверка скорости', `

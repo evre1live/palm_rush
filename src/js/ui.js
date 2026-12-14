@@ -45,7 +45,7 @@ export class UI {
         <div class="h-prompt" id="hint"></div>
         <button class="pausebtn" data-a="pause" aria-label="Пауза"><i></i><i></i></button>
         <div class="benchbox" id="benchbox"><b>Проверка скорости</b><span id="bb-v"></span><em>около 50 с, ничего не нажимайте</em><button class="btn" data-a="benchstop">Отмена</button></div>
-        <div class="xhair" id="xhair"><i></i></div><div class="lockhint" id="lockhint">Щёлкните по игре — камера пойдёт за мышью</div>
+        <div class="xhair" id="xhair"><i></i><s></s></div><div class="lockhint" id="lockhint">Щёлкните по игре — камера пойдёт за мышью</div>
         <button class="cambtn" id="cambtn" data-a="cam" aria-label="Вид камеры" title="Вид камеры"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2.5h6L17 7h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 7z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
         <div id="touch"><div id="stickzone"></div><div id="stickbase" class="rest"><div id="stickknob"></div></div>
           <div class="tbs"><button id="tb-fire" class="tb big">Огонь</button><button id="tb-enter" class="tb">Сесть</button><button id="tb-use" class="tb">Дело</button><button id="tb-wpn" class="tb sm">Оружие</button>
@@ -106,7 +106,11 @@ export class UI {
   }
   // вид камеры (этап 13): подпись кнопки на телефоне
   // прицел от третьего лица (этап 13.2): p — точка цели после project() (−1…1) или null — в середине экрана
-  xhair(p) { const el = this.$xh || (this.$xh = this.el('xhair')); const k = p ? `translate(${(p.x * 0.5 * innerWidth).toFixed(1)}px,${(-p.y * 0.5 * innerHeight).toFixed(1)}px)` : ''; if (el._k !== k) { el._k = k; el.style.transform = k; el.classList.toggle('lock', !!p); } }
+  xhair(p, kick = 0, over = false) { const el = this.$xh || (this.$xh = this.el('xhair')), sc = 1 + Math.min(0.6, kick * 6);
+    const k = (p ? `translate(${(p.x * 0.5 * innerWidth).toFixed(1)}px,${(-p.y * 0.5 * innerHeight).toFixed(1)}px)` : '') + (sc > 1.01 ? ` scale(${sc.toFixed(2)})` : '');
+    if (el._k !== k) { el._k = k; el.style.transform = k; } el.classList.toggle('lock', !!p); el.classList.toggle('over', !p && over); }
+  // отметка попадания у прицела (этап 14): белый крестик, в голову — золотой, насмерть — красный
+  hitMark(kind) { const el = this.$xh || (this.$xh = this.el('xhair')); el.classList.remove('hm-hit', 'hm-head', 'hm-kill'); void el.offsetWidth; el.classList.add('hm-' + kind); clearTimeout(this._hmT); this._hmT = setTimeout(() => el.classList.remove('hm-' + kind), 320); }
   camLabel(mode) { const b = this.el('cambtn'); if (b) b.title = `Вид камеры: ${CAM_NAMES[mode] || CAM_NAMES.iso}`; }
   // фоторежим (этап 11.2): подписи фильтра и времени, снимок, подсказка
   photoLabels(f, t) { this.el('ph-f').textContent = 'Фильтр: ' + f; this.el('ph-t').textContent = 'Время: ' + t; }

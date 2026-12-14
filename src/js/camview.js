@@ -30,7 +30,7 @@ const _e = new THREE.Vector3(), _t = new THREE.Vector3(), _sc = new THREE.Vector
 export class CamView {
   constructor(engine, world, traffic, signals) {
     this.e = engine; this.world = world; this.traffic = traffic; this.signals = signals;
-    this.yaw = CAM.yaw; this.pitch = 0; this.manT = 1e9; this.locked = false; this.snap = true; this.camD = 1; this.q = []; this.mode = 'iso'; this.out = { x: 0, z: 0, r: 0, pr: 0, cone: null }; this.cone = { x: 0, z: 0, fx: 0, fz: 1, cos2: 0.3, near2: 324 };
+    this.yaw = CAM.yaw; this.pitch = 0; this.manT = 1e9; this.locked = false; this.kick = 0; this.snap = true; this.camD = 1; this.q = []; this.mode = 'iso'; this.out = { x: 0, z: 0, r: 0, pr: 0, cone: null }; this.cone = { x: 0, z: 0, fx: 0, fz: 1, cos2: 0.3, near2: 324 }; // kick — отдача (этап 14)
   }
   // какой вид сейчас: выбранный в настройках — в игре; в меню, в зале налёта (он задуман сверху) и для проверок с camAt — классика
   pick(st, game) {
@@ -75,6 +75,7 @@ export class CamView {
   // поворот камеры за героем: в машине и на катере — по ходу (задним ходом почти не поворачивается);
   // пешком — когда герой идёт от камеры: боком и к камере она стоит, иначе вид кружил бы вместе с героем
   track(dt, game, mode) {
+    this.kick *= Math.exp(-dt * 6); // отдача гаснет: взгляд возвращается (этап 14)
     const h = game.hero; let want = this.yaw, rate = 0;
     if (h.mode === 'car' && h.car) { const c = h.car; want = c.a + Math.PI; rate = (mode === 'chase' ? CAMV.turn.car : CAMV.turn.carF) * (c.vf < -0.5 ? CAMV.turn.rev : 1); }
     else if (h.mode === 'boat' && h.boat) { const b = h.boat; want = b.a + Math.PI; rate = CAMV.turn.boat * ((b.vf || 0) < -0.5 ? CAMV.turn.rev : 1); }
@@ -122,7 +123,7 @@ export class CamView {
       // камера ходит по дуге вокруг точки над плечом и смотрит через неё (этап 13.2): без наклона — как прежде (из-за спины на шаги впереди),
       // мышь вниз — камера поднимается и смотрит вниз на героя, вверх — опускается ниже плеча и смотрит вверх
       const dh = hgt - P.ly, ah = dh * P.look / (dist + P.look), cy = py + P.ly + ah, R0 = Math.hypot(dist, dh - ah), LK = Math.hypot(P.look, ah);
-      const th = clamp(Math.atan2(dh - ah, dist) + this.pitch, CAMV.look.th[0], CAMV.look.th[1]), cth = Math.cos(th), sth = Math.sin(th), hor = R0 * cth;
+      const th = clamp(Math.atan2(dh - ah, dist) + this.pitch - this.kick, CAMV.look.th[0], CAMV.look.th[1]), cth = Math.cos(th), sth = Math.sin(th), hor = R0 * cth;
       const want = Math.max(foot ? 0.18 : 0.28, this.ray(px, pz, ox - Fx * hor, oz - Fz * hor) - 0.06);
       this.camD += (want - this.camD) * (1 - Math.exp(-dt * (want < this.camD ? 30 : 2.5)));
       const kd = this.camD, dd = hor * kd;

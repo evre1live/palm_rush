@@ -63,6 +63,8 @@ const FOOT_CAM = { idle: 1.74, walk: 1.64, run: 1.5, armed: 0.1, star: 0.05, sta
 const STOP = { kill: 0.05, punch: 0.045, bat: 0.07, boom: 0.1, crash: 0.07, runover: 0.05, k: 0.04 };
 // Отдача: на сколько метров камеру толкает назад выстрел; BOOM — прочь от взрыва рядом
 const RECOIL = { pistol: 0.16, auto: 0.07, shotgun: 0.42, boom: 0.9 };
+export const HEAD = { y: 1.5, k: 3 }; // в голову (этап 14): выше 1,5 м над ногами, урон втрое
+export const KICK = { pistol: 0.028, auto: 0.012, shotgun: 0.05, max: 0.14 }; // отдача поднимает взгляд камеры от третьего лица (рад)
 const SLOW = { jump: 0.5, jumpT: 2.2, jumpV: 11, dead: 0.35, deadT: 1.3, out: 0.3 };
 // трюки (этап 10.2): засчитывается прыжок не короче min метров; премия за каждый трамплин в первый раз и за все; повтор — с replay метров
 export const STUNT = { min: 9, prize: 500, all: 5000, replay: 7 };
@@ -699,28 +701,45 @@ export class Game {
     return best;
   }
   // выстрел: луч от (ox, oz) по (dx, dz); в кого попал — тому и урон. own — машина героя (её пуля не задевает)
-  shoot(ox, oy, oz, dx, dz, W, own) {
-    const R = W.range, h = this.hero; let best = R * rayHit(ox, oz, ox + dx * R, oz + dz * R, true), kind = best < R - 0.01 ? 'wall' : '', ref = null;
-    for (const w of this.peds.walkers) { if (w.st === 'down' || w.held || Math.abs(w.p.x - ox) > R || Math.abs(w.p.z - oz) > R) continue; const t = rayCircle(ox, oz, dx, dz, w.p.x, w.p.z, 0.45); if (t >= 0 && t < best) { best = t; kind = 'ped'; ref = w; } }
-    for (const ag of this.police.cops) { if (ag.st === 'down') continue; const t = rayCircle(ox, oz, dx, dz, ag.p.x, ag.p.z, 0.45); if (t >= 0 && t < best) { best = t; kind = 'cop'; ref = ag; } }
-    for (const a of this.foes.list) { if (a.st === 'down' || !a.p.vis || Math.abs(a.p.x - ox) > R || Math.abs(a.p.z - oz) > R) continue; const t = rayCircle(ox, oz, dx, dz, a.p.x, a.p.z, 0.45); if (t >= 0 && t < best) { best = t; kind = 'foe'; ref = a; } } // охрана и банды (этап 9)
-    if (this.heli.alive) { const q = this.heli.seenAt(_hs), t = rayCircle(ox, oz, dx, dz, q.x, q.z, HELI.r); if (t >= 0 && t < R && (t < best || kind === 'wall')) { best = t; kind = 'heli'; ref = this.heli; } } // вертолёт — над домами: стены пуле не мешают
-    for (const c of this.traffic.cars) { if (Math.abs(c.x - ox) > R + 4 || Math.abs(c.z - oz) > R + 4) continue; const t = rayCar(ox, oz, dx, dz, c); if (t >= 0 && t < best) { best = t; kind = 'tcar'; ref = c; } }
-    for (const c of this.vehicles.list) { if (c === own || Math.abs(c.x - ox) > R + 4 || Math.abs(c.z - oz) > R + 4) continue; const t = rayCar(ox, oz, dx, dz, c); if (t >= 0 && t < best) { best = t; kind = 'car'; ref = c; } }
-    { const lo = this.lowHit(ox, oz, dx, dz, best); if (lo) { best = lo.t; kind = 'prop'; ref = lo.o; } } // ящик или гидрант на линии огня
-    { const c = this.halls.cur ? this.halls.ray(ox, oz, dx, dz, best) : null; if (c) { best = c.t; kind = 'case'; ref = c.o; } } // витрина в зале
-    const hx = ox + dx * best, hz = oz + dz * best, wy = kind === 'wall' ? Math.max(0.35, oy + (this.R() - 0.5) * 0.7) : oy;
-    if (kind === 'heli') this.fx.tracer(ox, oy, oz, ref.x, ref.y + 1, ref.z); else this.fx.tracer(ox, oy, oz, hx, kind === 'wall' ? wy : kind === 'prop' ? 0.7 : !kind ? oy : 1.0, hz);
-    if (kind === 'ped') { if (this.peds.hurt(ref, W.dmg, h.x, h.z, 'shot')) this.hitStop(STOP.kill); this.fx.bonk(hx, 1.2, hz); }
-    else if (kind === 'cop') { if (this.police.hurt(ref, W.dmg, h.x, h.z)) { this.copDown(ref); this.hitStop(STOP.kill); } else this.police.crime('hitcop', hx, hz, true); this.fx.bonk(hx, 1.2, hz); }
+  // луч выстрела (этап 14 — в 3D): из (ox, oy, oz) по (dx, dz), подъём slope на метр пути; что первым на пути и где.
+  // Люди — по росту (выше 1,5 м над ногами — в голову), машины — до 1,7 м, дома и столбы — до своей высоты, земля — когда луч
+  // опускается. from — ближе этого не в счёт (луч из камеры начинается за спиной героя). slope = 0 — как раньше, по земле
+  trace(ox, oy, oz, dx, dz, slope, R, own, from = 0) {
+    const Y = (t) => oy + slope * t, sx = ox + dx * from, sz = oz + dz * from;
+    let best = from + (R - from) * rayHit(sx, sz, ox + dx * R, oz + dz * R, true, 0, slope ? Y(from) : null, slope), kind = best < R - 0.01 ? 'wall' : '', ref = null, head = false;
+    if (slope < -0.002) { const tg = (oy - 0.12) / -slope; if (tg >= from && tg < best) { best = tg; kind = 'ground'; } }
+    const tryP = (px, pz, gy, k, r) => { const t = rayCircle(ox, oz, dx, dz, px, pz, 0.45); if (t < from || t >= best) return; const y = Y(t); if (y < gy - 0.1 || y > gy + 1.92) return; best = t; kind = k; ref = r; head = slope !== 0 && y > gy + HEAD.y; };
+    for (const w of this.peds.walkers) { if (w.st === 'down' || w.held || Math.abs(w.p.x - ox) > R || Math.abs(w.p.z - oz) > R) continue; tryP(w.p.x, w.p.z, w.p.y || 0, 'ped', w); }
+    for (const ag of this.police.cops) { if (ag.st === 'down') continue; tryP(ag.p.x, ag.p.z, ag.p.y || 0, 'cop', ag); }
+    for (const a of this.foes.list) { if (a.st === 'down' || !a.p.vis || Math.abs(a.p.x - ox) > R || Math.abs(a.p.z - oz) > R) continue; tryP(a.p.x, a.p.z, a.p.y || 0, 'foe', a); } // банды и охрана (этап 9)
+    if (this.heli.alive) { const q = this.heli.seenAt(_hs), t = rayCircle(ox, oz, dx, dz, q.x, q.z, HELI.r); // вертолёт — над домами: стены не мешают; в 3D — ещё и по высоте
+      if (t >= from && t < R && (t < best || kind === 'wall') && (!slope || Math.abs(Y(t) - this.heli.y) < HELI.r + 0.8)) { best = t; kind = 'heli'; ref = this.heli; head = false; } }
+    for (const c of this.traffic.cars) { if (Math.abs(c.x - ox) > R + 4 || Math.abs(c.z - oz) > R + 4) continue; const t = rayCar(ox, oz, dx, dz, c); if (t >= from && t < best && Y(t) < 1.75) { best = t; kind = 'tcar'; ref = c; head = false; } }
+    for (const c of this.vehicles.list) { if (c === own || Math.abs(c.x - ox) > R + 4 || Math.abs(c.z - oz) > R + 4) continue; const t = rayCar(ox, oz, dx, dz, c); if (t >= from && t < best && Y(t) < 1.75 + (c.y || 0)) { best = t; kind = 'car'; ref = c; head = false; } }
+    { const lo = this.lowHit(ox, oz, dx, dz, best); if (lo && lo.t >= from && Y(lo.t) < 1.4) { best = lo.t; kind = 'prop'; ref = lo.o; head = false; } } // ящик или гидрант на линии огня
+    { const c = this.halls.cur ? this.halls.ray(ox, oz, dx, dz, best) : null; if (c && c.t >= from && Y(c.t) < 1.9) { best = c.t; kind = 'case'; ref = c.o; head = false; } } // витрина в зале
+    return { t: best, kind, ref, head, x: ox + dx * best, y: Y(best), z: oz + dz * best };
+  }
+  shoot(ox, oy, oz, dx, dz, W, own, slope = 0) {
+    const r = this.trace(ox, oy, oz, dx, dz, slope, W.range, own), { kind, ref, head } = r, h = this.hero, hx = r.x, hz = r.z;
+    const wy = kind === 'wall' ? (slope ? Math.max(0.2, r.y) : Math.max(0.35, oy + (this.R() - 0.5) * 0.7)) : oy;
+    if (kind === 'heli') this.fx.tracer(ox, oy, oz, ref.x, ref.y + 1, ref.z); else this.fx.tracer(ox, oy, oz, hx, kind === 'wall' ? wy : slope ? r.y : kind === 'prop' ? 0.7 : !kind ? oy : 1.0, hz);
+    const dmg = head ? W.dmg * HEAD.k : W.dmg; let killed = false; // в голову — втрое (этап 14)
+    if (head) this.headFx(hx, r.y, hz, dx, dz);
+    if (kind === 'ped') { if ((killed = this.peds.hurt(ref, dmg, h.x, h.z, 'shot'))) this.hitStop(STOP.kill); this.fx.bonk(hx, head ? r.y : 1.2, hz); }
+    else if (kind === 'cop') { if ((killed = this.police.hurt(ref, dmg, h.x, h.z))) { this.copDown(ref); this.hitStop(STOP.kill); } else this.police.crime('hitcop', hx, hz, true); this.fx.bonk(hx, head ? r.y : 1.2, hz); }
     else if (kind === 'tcar') { ref.hp -= W.dmg * 0.55; this.fx.impact(hx, 0.9, hz, -dx, -dz, true); this.breakGlass(ref, hx, hz, dx, dz); if (ref.cop) this.police.crime('copcar', hx, hz, true); else ref.panic = Math.max(ref.panic, 7); if (ref.hp <= 0) this.wreck(ref); if (this.R() < 0.4) this.sound.play('ping', 0.6 * this.vol(hx, hz), this.pan(hx, hz)); }
     else if (kind === 'car') { ref.hurt(W.dmg * 0.55); ref.awake = Math.max(ref.awake, 0.3); this.fx.impact(hx, 0.9, hz, -dx, -dz, true); this.breakGlass(ref, hx, hz, dx, dz); if (this.R() < 0.4) this.sound.play('ping', 0.6 * this.vol(hx, hz), this.pan(hx, hz)); }
     else if (kind === 'wall') this.wallShot(hx, wy, hz, dx, dz);
     else if (kind === 'prop') this.propShot(ref, hx, hz, dx, dz);
     else if (kind === 'case') this.halls.smash(ref, dx, dz);
-    else if (kind === 'foe') { if (this.foes.hurt(ref, W.dmg, h.x, h.z, 'shot')) this.hitStop(STOP.kill); this.fx.bonk(hx, 1.2, hz); }
+    else if (kind === 'foe') { if ((killed = this.foes.hurt(ref, dmg, h.x, h.z, 'shot'))) this.hitStop(STOP.kill); this.fx.bonk(hx, head ? r.y : 1.2, hz); }
     else if (kind === 'heli') this.heliHit(W.dmg);
+    else if (kind === 'ground') this.fx.impact(hx, 0.12, hz, -dx, -dz, false); // пуля в асфальт: пыль (этап 14)
+    return { kind, head, killed };
   }
+  // попадание в голову (этап 14): брызги повыше и щелчок
+  headFx(x, y, z, dx, dz) { this.fx.bonk(x, y, z); this.sound.play('ping', 0.5 * this.vol(x, z), this.pan(x, z)); this.S.stats.heads = (this.S.stats.heads || 0) + 1; }
   // удар или выстрел героя. dir — куда (единичный вектор)
   attack(dir) {
     const h = this.hero, S = this.S, W = h.gun, p = h.p, inCar = h.mode === 'car' || h.mode === 'boat', host = h.car || h.boat;
@@ -758,7 +777,11 @@ export class Game {
     this.sound.play(W.snd, 1, 0); this.shake = Math.max(this.shake, W.pellets ? 0.34 : W.auto ? 0.1 : 0.14);
     { const rk = W.pellets ? RECOIL.shotgun : W.auto ? RECOIL.auto : RECOIL.pistol; this.camK.x -= dir.x * rk; this.camK.z -= dir.z * rk; }
     const n = W.pellets || 1, a0 = Math.atan2(dir.x, dir.z);
-    for (let i = 0; i < n; i++) { const a = a0 + (this.R() - 0.5) * 2 * W.spread; this.shoot(ox, oy, oz, Math.sin(a), Math.cos(a), W, h.car); }
+    let mark = null; const rank = { hit: 1, head: 2, kill: 3 };
+    for (let i = 0; i < n; i++) { const a = a0 + (this.R() - 0.5) * 2 * W.spread, r = this.shoot(ox, oy, oz, Math.sin(a), Math.cos(a), W, h.car, (dir.y || 0) + (n > 1 ? (this.R() - 0.5) * W.spread : 0));
+      if (r && (r.kind === 'ped' || r.kind === 'cop' || r.kind === 'foe')) { const k = r.killed ? 'kill' : r.head ? 'head' : 'hit'; if (!mark || rank[k] > rank[mark]) mark = k; } }
+    if (mark) this.ui.hitMark(mark); // отметка попадания у прицела (этап 14)
+    if (VIEW.mode === 'chase' && this.camv) this.camv.kick = Math.min(KICK.max, this.camv.kick + (W.pellets ? KICK.shotgun : W.auto ? KICK.auto : KICK.pistol)); // отдача поднимает взгляд
     this.peds.scare(h.x, h.z, W.noise || 36, 1); this.police.crime('shots', h.x, h.z); if (this.birds) this.birds.scare(h.x, h.z, 30); // голуби вспархивают (этап 6)
     this.gangs.noise(h.x, h.z, 24); // банда рядом принимает на свой счёт (этап 9)
     for (const c of this.traffic.cars) if (!c.cop && Math.abs(c.x - h.x) < 26 && Math.abs(c.z - h.z) < 26) c.panic = Math.max(c.panic, 4.5);
@@ -974,19 +997,36 @@ export class Game {
   }
   // куда целится герой: мышь — точка под курсором (с подводкой к цели рядом с линией); иначе — ближайшая цель перед ним
   aimDir(active) {
-    const h = this.hero, W = h.gun, range = W.melee ? 2.6 : W.range, d = this.aim; this.aimT = null;
+    const h = this.hero, W = h.gun, range = W.melee ? 2.6 : W.range, d = this.aim; this.aimT = null; this.aimPick = null; d.y = 0;
+    const ch = VIEW.mode === 'chase' && !this.engine.camera.isOrthographicCamera && h.mode !== 'boat', gy = (h.p.y || 0) + 1.3; // высота ствола
+    // от третьего лица (этап 14): что под прицелом — в 3D, лучом из камеры; на человека навёл сам — туда и стреляет (в голову — так в голову)
+    const person = (pk) => pk && (pk.kind === 'ped' || pk.kind === 'cop' || pk.kind === 'foe');
+    const slopeTo = (x, y, z) => clamp((y - gy) / Math.max(2, Math.hypot(x - h.x, z - h.z)), -1.2, 1.2);
     if (this.mouseMode) {
-      const m = this.input.mouse, p0 = this.screenToGround(m.x, m.y, 1.0), pt = this.aimPt = VIEW.mode === 'chase' ? this.fwdPt(p0) : p0; let dx = pt.x - h.x, dz = pt.z - h.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      const t = active ? this.pickTarget(h.x, h.z, dx, dz, range, W.melee ? 0.9 : 0.16, false) : null;
-      if (t) { this.aimT = t; dx = (t.x - h.x) / t.d; dz = (t.z - h.z) / t.d; }
+      const m = this.input.mouse, pk = ch ? this.pickScreen(m.x, m.y) : null; this.aimPick = pk;
+      const p0 = pk || this.screenToGround(m.x, m.y, 1.0), pt = this.aimPt = VIEW.mode === 'chase' ? this.fwdPt(p0) : p0; let dx = pt.x - h.x, dz = pt.z - h.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      if (pk) d.y = slopeTo(pk.x, pk.y, pk.z);
+      if (active && person(pk) && Math.hypot(pk.x - h.x, pk.z - h.z) <= range) { const dd = Math.hypot(pk.x - h.x, pk.z - h.z) || 1; this.aimT = { x: pk.x, z: pk.z, kind: pk.kind, ref: pk.ref, d: dd }; dx = (pk.x - h.x) / dd; dz = (pk.z - h.z) / dd; }
+      else { const t = active ? this.pickTarget(h.x, h.z, dx, dz, range, W.melee ? 0.9 : 0.16, false) : null;
+        if (t) { this.aimT = t; dx = (t.x - h.x) / t.d; dz = (t.z - h.z) / t.d; if (pk) d.y = this.aimSlope(t, gy); } }
       d.x = dx; d.z = dz; return d;
     }
     this.aimPt = null;
-    let fx = Math.sin(h.a), fz = Math.cos(h.a); const tp = VIEW.mode === 'chase' && h.mode !== 'boat';
-    if (tp) { const e = this.engine, p = this.fwdPt(this.screenToGround(e.width / 2, e.height / 2, 1)), dx = p.x - h.x, dz = p.z - h.z, l = Math.hypot(dx, dz) || 1; fx = dx / l; fz = dz / l; } // от третьего лица — туда, куда смотрит камера (этап 13.2)
+    let fx = Math.sin(h.a), fz = Math.cos(h.a); const tp = ch;
+    if (tp) { const e = this.engine, pk = this.aimPick = this.pickScreen(e.width / 2, e.height / 2), p = this.fwdPt(pk || this.screenToGround(e.width / 2, e.height / 2, 1)), dx = p.x - h.x, dz = p.z - h.z, l = Math.hypot(dx, dz) || 1; fx = dx / l; fz = dz / l; if (pk) d.y = slopeTo(pk.x, pk.y, pk.z); } // от третьего лица — туда, куда смотрит камера (этап 13.2)
     const t = active ? this.pickTarget(h.x, h.z, fx, fz, W.melee ? range : Math.min(range, 22), W.melee ? 1.2 : h.mode === 'car' ? 3.2 : tp ? 0.5 : 1.0, true) : null;
-    if (t) { this.aimT = t; d.x = (t.x - h.x) / t.d; d.z = (t.z - h.z) / t.d; } else { d.x = fx; d.z = fz; }
+    if (t) { this.aimT = t; d.x = (t.x - h.x) / t.d; d.z = (t.z - h.z) / t.d; if (tp) d.y = this.aimSlope(t, gy); } else { d.x = fx; d.z = fz; }
     return d;
+  }
+  // подъём выстрела к цели автоприцела (этап 14): человеку — в грудь, вертолёту — в середину
+  aimSlope(t, gy) { const h = this.hero, ty = t.kind === 'heli' ? this.heli.y : ((t.ref && t.ref.p && t.ref.p.y) || 0) + 1.2; return clamp((ty - gy) / Math.max(2, t.d), -1.2, 1.2); }
+  // что под точкой экрана от третьего лица (этап 14): луч из камеры; ближе героя — не в счёт (камера у него за спиной)
+  pickScreen(sx, sy, R = 150) {
+    const e = this.engine, c = e.camera; if (c.isOrthographicCamera) return null;
+    _v.set(sx / e.width * 2 - 1, -(sy / e.height * 2 - 1), 0.5).unproject(c); const o = c.position; let dx = _v.x - o.x, dy = _v.y - o.y, dz = _v.z - o.z;
+    const hl = Math.hypot(dx, dz); if (hl < 1e-4) return null; const slope = clamp(dy / hl, -8, 8); dx /= hl; dz /= hl;
+    const h = this.hero, from = Math.max(0, (h.x - o.x) * dx + (h.z - o.z) * dz + 0.6);
+    return this.trace(o.x, o.y, o.z, dx, dz, slope, R, h.car, from);
   }
   // герой и машины: в кузов не войти; машина на ходу сбивает
   heroVsCars() {

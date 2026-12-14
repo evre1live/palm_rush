@@ -357,3 +357,12 @@ canvas{display:block}
 #ui.bench .benchbox{display:flex}#ui.bench .lockhint{display:none!important}
 #bench-line{width:100%;min-height:7em;margin:.6em 0;padding:.6em;border-radius:.6em;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);color:#fff;font:600 .85em/1.4 'Fira Sans',sans-serif;resize:none}
 .bn-p{margin:.2em 0 0;color:#d6bede;font-size:.92em}
+
+/* этап 14: прицел над целью — красный; отметка попадания — крестик вокруг прицела (белый, в голову — золотой, насмерть — красный) */
+.xhair.over{border-color:#ff3b6b}.xhair.over i{background:#fff}
+.xhair s{position:absolute;left:50%;top:50%;width:2.6em;height:2.6em;margin:-1.3em 0 0 -1.3em;opacity:0;pointer-events:none;background:
+linear-gradient(45deg,transparent 46%,currentColor 46%,currentColor 54%,transparent 54%) no-repeat,linear-gradient(-45deg,transparent 46%,currentColor 46%,currentColor 54%,transparent 54%) no-repeat;
+-webkit-mask:radial-gradient(circle,transparent 42%,#000 43%,#000 70%,transparent 71%);mask:radial-gradient(circle,transparent 42%,#000 43%,#000 70%,transparent 71%);color:#fff}
+.xhair.hm-hit s,.xhair.hm-head s,.xhair.hm-kill s{animation:hmark .32s ease-out}
+.xhair.hm-head s{color:#ffd84a}.xhair.hm-kill s{color:#ff3b6b}
+@keyframes hmark{0%{opacity:1;transform:scale(.8)}100%{opacity:0;transform:scale(1.25)}}
