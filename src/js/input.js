@@ -113,7 +113,7 @@ export class Input {
       if (l > 0.25) { this.abs = { x: Rr.x * ax / l + F.x * -ay / l, z: Rr.z * ax / l + F.z * -ay / l, mag: Math.min(1, l) }; sx = ax / l; sy = -ay / l; mag = Math.min(1, l); }
       const press = (i, ev) => { const p = gp.buttons[i] && gp.buttons[i].pressed; if (p && !this['_g' + i]) this.fireEv(ev); this['_g' + i] = p; };
       press(3, 'enter'); press(0, 'use'); press(9, 'pause'); press(4, 'prev'); press(5, 'next');
-      press(8, 'map'); press(14, 'prev'); press(15, 'next'); press(12, 'replay'); press(13, 'retry'); press(11, 'horn'); // этап 11.2: Back — карта, крестовина — оружие и повторы, R3 — сигнал
+      press(8, 'map'); press(14, 'prev'); press(15, 'next'); press(12, 'replay'); press(13, 'retry'); press(11, 'horn'); press(1, 'dodge'); // этап 11.2: Back — карта, крестовина — оружие и повторы, R3 — сигнал; этап 14: B пешком — отскок
       this.pad = gp.id || 'pad';
       if (gp.buttons[1] && gp.buttons[1].pressed) hand = true;
       if (gp.buttons[2] && gp.buttons[2].pressed) fire = true;

@@ -406,7 +406,7 @@ export class Game {
     const h = this.hero, p = ag.p, d = Math.hypot(h.x - p.x, h.z - p.z), smg = gun === 'smg';
     this.sound.play(smg ? 'smg' : 'shot', 0.75 * this.vol(p.x, p.z, 70), this.pan(p.x, p.z));
     const mx = p.x + Math.sin(p.a) * 0.6, mz = p.z + Math.cos(p.a) * 0.6, my = p.y + 1.25; this.fx.muzzle(mx, my, mz, Math.sin(p.a), Math.cos(p.a), 0.8, this.night);
-    let chance = clamp(0.62 - d * 0.018, 0.14, 0.6); if (h.mode === 'car' || h.mode === 'boat') chance = 0.75; else if (h.swim) chance *= 0.6; else if (h.speed > 3.5) chance *= 0.55;
+    let chance = clamp(0.62 - d * 0.018, 0.14, 0.6); if (h.mode === 'car' || h.mode === 'boat') chance = 0.75; else if (h.swim) chance *= 0.6; else if (h.speed > 3.5) chance *= 0.55; if (h.dodge) chance *= 0.15; // в отскоке (этап 14)
     const hit = this.R() < chance, ox = hit ? 0 : (this.R() - 0.5) * 2.6, oz = hit ? 0 : (this.R() - 0.5) * 2.6;
     this.fx.tracer(mx, my, mz, h.x + ox, 1.0, h.z + oz, [1, 0.8, 0.55]);
     if (!hit) { if (surface(h.x + ox, h.z + oz) === 'water') this.fx.drip(h.x + ox, h.z + oz); else this.fx.impact(h.x + ox, 0.2, h.z + oz, 0, 0, true); if (this.R() < 0.3) this.say('ping', h.x + ox, h.z + oz, 0.5); return; }
@@ -611,14 +611,15 @@ export class Game {
     for (const o of this.traffic.cars) if (Math.hypot(o.x - c.x, o.z - c.z) < R + 3) this.breakGlass(o, o.x, o.z, (o.x - c.x) / R, (o.z - c.z) / R, 1); this.sound.play('explode', 0.35 + 0.65 * this.vol(c.x, c.z, 120), this.pan(c.x, c.z)); if (this.birds) this.birds.scare(c.x, c.z, 45); this.shake = Math.max(this.shake, 1.2 * this.vol(c.x, c.z, 45));
     this.glassNear(c.x, c.z, R + 2); // взрыв бьёт витрины рядом (этап 12)
     this.peds.scare(c.x, c.z, 42, 2); this.police.crime('boom', c.x, c.z);
-    for (const w of this.peds.walkers) { if (w.st === 'down' || w.held) continue; const d = Math.hypot(w.p.x - c.x, w.p.z - c.z); if (d < R) this.peds.hurt(w, 120 * (1 - d / R), c.x, c.z, 'boom'); }
-    for (const ag of [...this.police.cops]) { const d = Math.hypot(ag.p.x - c.x, ag.p.z - c.z); if (d < R && this.police.hurt(ag, 110 * (1 - d / R), c.x, c.z)) this.copDown(ag); }
-    for (const a of this.foes.list) { if (a.st === 'down') continue; const d = Math.hypot(a.p.x - c.x, a.p.z - c.z); if (d < R) this.foes.hurt(a, 110 * (1 - d / R), c.x, c.z, 'boom'); }
+    const fling = (p, d) => { if (d < R) { const l = d || 1; this.launch(p, (p.x - c.x) / l, (p.z - c.z) / l, 3 + 7 * (1 - d / R)); } }; // отлетают от взрыва (этап 14)
+    for (const w of this.peds.walkers) { if (w.st === 'down' || w.held) continue; const d = Math.hypot(w.p.x - c.x, w.p.z - c.z); if (d < R) { this.peds.hurt(w, 120 * (1 - d / R), c.x, c.z, 'boom'); if (w.st === 'down') fling(w.p, d); } }
+    for (const ag of [...this.police.cops]) { const d = Math.hypot(ag.p.x - c.x, ag.p.z - c.z); if (d < R && this.police.hurt(ag, 110 * (1 - d / R), c.x, c.z)) { this.copDown(ag); fling(ag.p, d); } }
+    for (const a of this.foes.list) { if (a.st === 'down') continue; const d = Math.hypot(a.p.x - c.x, a.p.z - c.z); if (d < R) { this.foes.hurt(a, 110 * (1 - d / R), c.x, c.z, 'boom'); if (a.st === 'down') fling(a.p, d); } }
     this.gangs.noise(c.x, c.z, 30);
     for (const o of this.vehicles.list) { if (o === c || o.dead) continue; const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < R + 1) { o.hurt(85 * (1 - d / (R + 1))); o.shove((o.x - c.x) / (d || 1), (o.z - c.z) / (d || 1), 3.5 * (1 - d / (R + 1))); } }
     for (const o of [...this.traffic.cars]) { const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < R + 1) { o.hp -= 85 * (1 - d / (R + 1)); if (o.hp <= 0) this.wreck(o); else if (!o.cop) o.panic = 8; } else if (d < 40 && !o.cop) o.panic = Math.max(o.panic, 5); }
     if (h.car === c) { this.leaveCar(true); h.health = 0; this.ui.setHealth(0, h.armor); }
-    else if (h.foot && !h.down) { const d = Math.hypot(h.x - c.x, h.z - c.z); if (d < R) this.hurtHero(90 * (1 - d / R), c.x, c.z); }
+    else if (h.foot && !h.down) { const d = Math.hypot(h.x - c.x, h.z - c.z); if (d < R) { this.hurtHero(90 * (1 - d / R), c.x, c.z); if (!h.down) { const l = d || 1; h.knock((h.x - c.x) / l, (h.z - c.z) / l, 3 + 6 * (1 - d / R)); } } } // герой отлетает от взрыва (этап 14)
     if (this.myCar === c) this.myCar = null;
     this.missions.event('carlost', c);
   }
@@ -787,6 +788,20 @@ export class Game {
     for (const c of this.traffic.cars) if (!c.cop && Math.abs(c.x - h.x) < 26 && Math.abs(c.z - h.z) < 26) c.panic = Math.max(c.panic, 4.5);
     this.ui.setWeapon(W.id, S.ammo[W.id]);
   }
+  // отскок в сторону (этап 14): куда жмёт игрок, а если стоит — вбок от прицела (вправо); пули полиции почти не попадают
+  dodge() {
+    const h = this.hero, inp = this.input; if (h.down || h.mode !== 'foot' || h.swim) return false;
+    let dx = inp.mx || 0, dz = inp.mz || 0; if (Math.hypot(dx, dz) < 0.2) { dx = Math.cos(h.a); dz = -Math.sin(h.a); }
+    if (!h.startDodge(dx, dz)) return false; this.sound.play('swing', 0.7); return true;
+  }
+  // отлёт людей от взрыва (этап 14): упавшие летят по дуге от него и падают дальше; p — человек, (dx, dz) — куда, v — скорость
+  launch(p, dx, dz, v) { if (!p) return; (this.flyers || (this.flyers = [])).push({ p, vx: dx * v, vz: dz * v, vy: 2.2 + v * 0.3, h: 0, y0: p.y || 0 }); }
+  flyStep(dt) {
+    const L = this.flyers; if (!L || !L.length) return;
+    for (let i = L.length - 1; i >= 0; i--) { const f = L[i], p = f.p; f.h += f.vy * dt; f.vy -= 14 * dt; const k = Math.exp(-dt * 0.9);
+      const q = { x: p.x + f.vx * dt, z: p.z + f.vz * dt }; pushOut(q, 0.3); p.x = q.x; p.z = q.z; f.vx *= k; f.vz *= k; p.dirty = true;
+      if (f.h <= 0 && f.vy < 0) { p.y = f.y0; L.splice(i, 1); } else p.y = f.y0 + f.h; }
+  }
   cycle(dir, id) { const h = this.hero; if (h.down) return; const w = h.cycle(this.S, dir, id); this.ui.setWeapon(w, this.S.ammo[w] || 0); this.sound.play('click'); }
   // «дело» (E): место под ногами, иначе — «кошелёк или жизнь» для прохожего перед стволом
   use() {
@@ -912,11 +927,14 @@ export class Game {
         else if (e.t === 'splash') { snd.play('dive', 0.9); this.fx.splash(e.x, e.z); this.missions.event('swim'); }
         else if (e.t === 'stroke') { snd.play('stroke', 0.45); if (this.R() < 0.5) this.fx.drip(h.x + Math.sin(h.a) * 0.6, h.z + Math.cos(h.a) * 0.6); }
         else if (e.t === 'climb') { snd.play('step', 0.8); this.fx.drip(e.x, e.z); }
+        else if (e.t === 'knock') { snd.play('thud', 1); this.shake = Math.max(this.shake, 0.3); } // отлетел (этап 14)
+        else if (e.t === 'land') { snd.play('step', 1); this.fx.dust(h.x, h.z, 0.8); }
       }
       h.events.length = 0;
       if (!h.swim) { this.heroVsCars(); this.lastLand.x = h.x; this.lastLand.z = h.z; } else h.sync();
     }
     if (h.health <= 0 && !h.down) this.wasted();
+    this.flyStep(dt); // отлетевшие от взрыва (этап 14)
     // --- поток: помехи на дороге — герой и брошенные машины
     { const ob = T.obst; ob.length = 0; if (h.mode === 'car') ob.push(h.car); else if (!h.down) ob.push(h);
       for (const c of V.list) { if (c === h.car) continue; if ((c.roadT = (c.roadT || 0) - dt) <= 0) { c.roadT = 1; c.onRoad = surfaceR(c.x, c.z) === 'road'; } if (c.onRoad) ob.push(c); } }
@@ -1036,7 +1054,7 @@ export class Game {
       if (Math.abs(f) > hl || Math.abs(l) > hw) return;
       const pf = hl - Math.abs(f), pl = hw - Math.abs(l);
       if (pl < pf) { const s = l >= 0 ? 1 : -1; h.x += fz * s * pl; h.z -= fx * s * pl; } else { const s = f >= 0 ? 1 : -1; h.x += fx * s * pf; h.z += fz * s * pf; }
-      if (v > 3.4 && f > 0 && this.hitCd <= 0) { this.hitCd = 0.7; const s = l >= 0 ? 1 : -1; h.x += fz * s * 1.1; h.z -= fx * s * 1.1; this.hurtHero((v - 2.4) * 4.5, c.x, c.z); this.sound.play('thud', 1); this.fx.bonk(h.x, 1.2, h.z); }
+      if (v > 3.4 && f > 0 && this.hitCd <= 0) { this.hitCd = 0.7; const s = l >= 0 ? 1 : -1; h.x += fz * s * 1.1; h.z -= fx * s * 1.1; this.hurtHero((v - 2.4) * 4.5, c.x, c.z); this.sound.play('thud', 1); this.fx.bonk(h.x, 1.2, h.z); if (v > 6 && !h.down) h.knock(fx * 0.7 + fz * s * 0.7, fz * 0.7 - fx * s * 0.7, Math.min(9, v * 0.55)); } // быстрая машина отбрасывает (этап 14)
     };
     for (const c of this.vehicles.list) if (Math.abs(c.x - h.x) < 7 && Math.abs(c.z - h.z) < 7) test(c, c.speed);
     for (const c of this.traffic.cars) if (Math.abs(c.x - h.x) < 9 && Math.abs(c.z - h.z) < 9) test(c, c.v);

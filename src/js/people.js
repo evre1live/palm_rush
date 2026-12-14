@@ -18,6 +18,9 @@ const ACC = ['hat', 'cap', 'bag', 'glasses', 'santa', 'beard', 'gun']; // зон
 const ARM_R = [KI.aR, KI.eR, KI.hR], ARM_L = [KI.aL, KI.eL, KI.hL], ARMS = [...ARM_R, ...ARM_L];
 // верх тела: разовое движение на ходу (удар, взмах битой, попадание) идёт только в нём — ноги продолжают шаг
 const UPPER = [KI.spine, KI.spine1, KI.spine2, KI.neck, KI.head, KI.shL, ...ARM_L, KI.shR, ...ARM_R];
+// поворот верха тела вокруг вертикали (этап 14): суставы куклы — в осях человека, поэтому достаточно повернуть каждый (спина — частями)
+const TWIST = [[KI.spine, 0.35], [KI.spine1, 0.7], ...[KI.spine2, KI.neck, KI.head, KI.shL, ...ARM_L, KI.shR, ...ARM_R].map(j => [j, 1])];
+function twistUpper(q, th) { for (const [j, w] of TWIST) { const a = th * w / 2, s = Math.sin(a), c = Math.cos(a), o = j * 4, x = q[o], y = q[o + 1], z = q[o + 2], ww = q[o + 3]; q[o] = c * x + s * z; q[o + 1] = c * y + s * ww; q[o + 2] = c * z - s * x; q[o + 3] = c * ww - s * y; } }
 // Разовые движения — клипы Tripo, купленные для Рико (этап 2), годятся любому человеку-модели: отрезок клипа [from, to]
 // в секундах, скорость, вход и выход (в секундах клипа). box — удар кулаком, bat — взмах битой, hit — попадание в корпус
 export const ONCE = {
@@ -233,6 +236,7 @@ export class People {
       const T = this.typeOf(p), k = L.run ? Math.min(1, Math.max(0, (p.speed - 1.5) / 1.4)) : 0; c = L.walk; a.run = k;
       const path = (L.walk.stride + ((L.run ? L.run.stride : 0) - L.walk.stride) * k) * T.hipY * T.h * p.look.h, dur = L.walk.dur + ((L.run ? L.run.dur : 0) - L.walk.dur) * k;
       rate = Math.min(1.5 + 0.2 * k, Math.max(0.55, p.speed * dur / Math.max(0.2, path))) * L.walk.dur / dur; // в секундах клипа походки
+      if (p.back) rate = -rate; // пятится с оружием (этап 14): шаг назад
     } else {
       // стоит на месте: обычные движения ожидания или свой набор (p.acts — зрители концерта танцуют и хлопают)
       const set = p.acts || IDLES; a.left -= dt;
@@ -365,16 +369,17 @@ export class People {
         const t = p.actT * (p.moving ? 4.6 : 2.2); for (const [A, ph] of [[ARM_R, 0], [ARM_L, Math.PI]]) { const a = -Math.PI + ((t + ph) % (2 * Math.PI)); setX(A[0], a); setX(A[1], a - 0.25); setX(A[2], a - 0.25); } only = ARMS; }
       if (q !== _q3) blendPose(q, hip, _q3, _h3, Math.min(1, p.actT * 9), only);
     }
+    if (p.twist) { if (q !== _q3) { _q3.set(q); q = _q3; } twistUpper(q, p.twist); } // ходьба с оружием (этап 14): верх тела — к прицелу
     const sc = T.h * L.h * p.scale, lie = p.pose === 'lie';
     // падение: человек валится на спину (fall 0…1), лежит и «тонет» в земле, когда его пора убрать (sink)
     const fk = p.fall > 0 && !(fl && CL.fall) ? Math.min(1, p.fall) : 0, fe = fk * fk * (3 - 2 * fk);
     const baseY = p.y + Math.sin(Math.min(1, p.hop) * Math.PI) * 0.45 + fe * 0.1 - (p.sink || 0);
-    _e.set(lie ? -Math.PI / 2 + 0.12 : p.tilt - fe * (Math.PI / 2 - 0.06), p.a, 0, 'YXZ'); _q.setFromEuler(_e);
+    _e.set(lie ? -Math.PI / 2 + 0.12 : p.tilt - fe * (Math.PI / 2 - 0.06), p.a, p.lean || 0, 'YXZ'); _q.setFromEuler(_e);
     _m.compose(_p.set(p.x, baseY, p.z), _q, _s.set(sc, sc, sc));
     _tint[0] = L.top; _tint[1] = L.bottom; _tint[2] = L.skin; _tint[3] = L.hair;
     const row = T.put(q, hip, _m, _tint);
     if (row < 0) return false;
-    if (p.wpn && !p.fall && !lie) this.putWeapon(p.wpn, T, row, _m, p.a);
+    if (p.wpn && !p.fall && !lie) this.putWeapon(p.wpn, T, row, _m, p.a + (p.twist || 0));
     // шляпа, очки, сумка — прежние детали, надетые на кости модели
     if (L.hat || L.bag || L.glasses || L.beard || p.accOn || p.gun) {
       const M = this.m, i = p.idx, H = T.head, hs = H.r * sc / 0.135;

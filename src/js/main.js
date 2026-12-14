@@ -164,6 +164,7 @@ async function boot() {
     next: () => { if (G.state === 'play') game.cycle(1); }, prev: () => { if (G.state === 'play') game.cycle(-1); },
     slot: () => { if (G.state === 'play') game.cycle(1, WORDER[input.slot - 1]); },
     cam: () => H.cam(),
+    dodge: () => { if (G.state === 'play' && !bench.on) game.dodge(); }, // отскок (этап 14)
     replay: () => H.replay(),
     retry: () => H.retry(),
     photo: () => { if (G.state === 'photo') H.photoExit(); else H.photo(); }, // фоторежим (этап 11.2)
@@ -172,7 +173,7 @@ async function boot() {
   input.onLock = (on) => { ui.root.classList.toggle('mlock', on); if (!on) G.unlockAt = performance.now(); if (!on && !G.lockSkip && G.state === 'play') H.pause(); G.lockSkip = false; }; // отпустили мышь (Esc) — пауза (этап 13.2)
   const _lk = { dx: 0, dy: 0, t: 0 }, _xp = new THREE.Vector3();
   const bench = new Bench(); bench.onDone = (line) => { ui.benchShow(false); sound.pause(true); sound.siren(0); ui.benchResult(line); };
-  input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-fire'), 'fire'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-hand'), 'hand'], [ui.el('tb-enter'), 'enter', 'enter'], [ui.el('tb-use'), 'use', 'use'], [ui.el('tb-wpn'), 'next', 'next'], [ui.el('tb-horn'), 'horn', 'horn']]);
+  input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-fire'), 'fire'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-hand'), 'hand'], [ui.el('tb-enter'), 'enter', 'enter'], [ui.el('tb-use'), 'use', 'use'], [ui.el('tb-wpn'), 'next', 'next'], [ui.el('tb-horn'), 'horn', 'horn'], [ui.el('tb-dodge'), 'dodge', 'dodge']]);
   if (coarse) { input.touch = true; ui.setTouch(true); }
   input.setKeys(S.set.keys); ui.setKeys(input.map); ui.applyPad(S.set.tb); input.padK = ui.padK; // свои клавиши и кнопки телефона (этап 11.2)
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !ui.touch) { input.touch = true; ui.setTouch(true); if (mini) mini.resize(Math.round(150 * ui.hs)); } }, true);

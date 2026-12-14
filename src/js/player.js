@@ -25,6 +25,7 @@ export class Player {
     this.len = 0.7; this.wid = 0.7; this.still = 0; this.el = 0;
     this.stepAcc = 0; this.events = [];
     this.swim = false; this.edgeT = 0; this.climbT = 0; this.boat = null; // в воде; сколько упирается в край; лодка, которой правит
+    this.fly = null; this.dodge = null; this.dodgeCd = 0; // этап 14: отлетает от взрыва или машины; отскок в сторону
   }
   get foot() { return this.mode !== 'car' && this.mode !== 'boat'; }
   get down() { return this.mode === 'down'; }
@@ -42,6 +43,9 @@ export class Player {
   // пешком: inp — управление (mx, mz, mag, run, fire); aim — { x, z } куда целиться (или null: по ходу)
   walk(dt, inp, aim) {
     if (this.swim) return this.swimStep(dt, inp);
+    this.dodgeCd = Math.max(0, this.dodgeCd - dt);
+    if (this.fly) return this.flyStep(dt);
+    if (this.dodge) return this.dodgeStep(dt);
     const p = this.p;
     let tx = 0, tz = 0, sp = 0;
     if (inp.mag > 0.1) { const l = Math.hypot(inp.mx, inp.mz) || 1; tx = inp.mx / l; tz = inp.mz / l; sp = (inp.run ? RUNV : WALK) * Math.min(1, inp.mag * 1.15); if (this.aimHold > 0 && this.armed) sp = Math.min(sp, 3.4); }
@@ -65,6 +69,10 @@ export class Player {
     else if (sp > 0.2) this.a = turn(this.a, Math.atan2(this.vx, this.vz), dt * 12);
     this.still = mv < 0.3 ? this.still + dt : 0;
     p.x = this.x; p.z = this.z; p.a = this.a; p.y = floorY(this.x, this.z); p.moving = mv > 0.35; p.speed = mv;
+    // ходьба с оружием (этап 14): ноги идут по ходу, верх тела смотрит в прицел; назад — пятится, лицом к цели
+    p.twist = 0; p.back = false;
+    if (this.aimHold > 0 && aim && p.moving) { const ma = Math.atan2(this.vx, this.vz); let rel = wrapA(ma - this.a); if (Math.abs(rel) > STRAFE.back) { p.back = true; rel = wrapA(rel - Math.PI); }
+      const legs = this.a + Math.max(-STRAFE.max, Math.min(STRAFE.max, rel)); p.twist = wrapA(this.a - legs); p.a = legs; }
     // шаги
     if (p.moving) { this.stepAcc += mv * dt; if (this.stepAcc > (mv > 3.5 ? 1.5 : 0.9)) { this.stepAcc = 0; this.events.push({ t: 'step', run: mv > 3.5 }); } }
     this.aimHold = Math.max(0, this.aimHold - dt); this.cool = Math.max(0, this.cool - dt);
@@ -73,6 +81,36 @@ export class Player {
     if (this.aimHold > 0 && !W.melee) { if (p.act !== 'aim') { p.act = 'aim'; p.actT = 1; } p.gun = W.gun; }
     else if (p.act === 'aim') { p.act = null; p.gun = 0; }
     if (p.act === 'punch' && p.actT > 0.34) p.act = null;
+  }
+  // ---------- этап 14: отлёт и отскок ----------
+  // отлетает от взрыва или удара машиной: (dx, dz) — куда, v — скорость; летит на спине и встаёт на ноги
+  knock(dx, dz, v) {
+    if (this.mode !== 'foot' || this.swim || this.down) return false;
+    this.fly = { vx: dx * v, vz: dz * v, vy: 2.6 + v * 0.32, h: 0, t: 0 }; this.dodge = null; this.a = Math.atan2(-dx, -dz); // лицом к взрыву — падает на спину
+    this.events.push({ t: 'knock' }); return true;
+  }
+  flyStep(dt) {
+    const f = this.fly, p = this.p; f.t += dt; f.h += f.vy * dt; f.vy -= 14 * dt; const k = Math.exp(-dt * 0.9);
+    const q = _q; q.x = this.x + f.vx * dt; q.z = this.z + f.vz * dt; pushOut(q, 0.34); if (wadable(q.x, q.z)) { this.x = q.x; this.z = q.z; } else { f.vx = f.vz = 0; }
+    f.vx *= k; f.vz *= k; const land = f.h <= 0 && f.vy < 0;
+    p.x = this.x; p.z = this.z; p.y = floorY(this.x, this.z) + Math.max(0, f.h); p.a = this.a; p.moving = false; p.twist = 0; p.back = false;
+    p.tilt = land ? 0 : -Math.min(1.15, f.t * 3.6); // летит, откинувшись назад
+    if (land) { this.fly = null; p.hop = 0.55; this.vx = this.vz = 0; this.speed = 0; this.events.push({ t: 'land', v: 1 }); }
+    this.speed = Math.hypot(f.vx, f.vz); this.aimHold = 0; this.cool = Math.max(0, this.cool - dt);
+  }
+  // отскок в сторону (клавиша «Уклон»): короткий прыжок на два метра, пули полиции в это время почти не попадают
+  startDodge(dx, dz) {
+    if (this.mode !== 'foot' || this.swim || this.down || this.fly || this.dodge || this.dodgeCd > 0) return false;
+    const l = Math.hypot(dx, dz) || 1; this.dodge = { dx: dx / l, dz: dz / l, t: 0, T: STRAFE.dodgeT }; this.dodgeCd = STRAFE.dodgeCd; this.p.hop = 1; return true;
+  }
+  dodgeStep(dt) {
+    const g = this.dodge, p = this.p; g.t += dt; const sp = STRAFE.dodgeV * (1 - 0.45 * g.t / g.T);
+    const q = _q; q.x = this.x + g.dx * sp * dt; q.z = this.z + g.dz * sp * dt; pushOut(q, 0.34); if (wadable(q.x, q.z)) { this.x = q.x; this.z = q.z; }
+    p.x = this.x; p.z = this.z; p.y = floorY(this.x, this.z); p.a = this.a; p.moving = true; p.speed = 2.4; p.twist = 0; p.back = false;
+    const side = g.dx * Math.cos(this.a) - g.dz * Math.sin(this.a); p.lean = -side * 0.32 * Math.sin(Math.PI * Math.min(1, g.t / g.T)); // наклон в сторону отскока
+    this.vx = g.dx * sp; this.vz = g.dz * sp; this.speed = sp;
+    if (g.t >= g.T) { this.dodge = null; p.lean = 0; }
+    this.aimHold = Math.max(0, this.aimHold - dt); this.cool = Math.max(0, this.cool - dt);
   }
   // ---------- в воде ----------
   // прыжок в воду по направлению (tx, tz): первая глубокая точка в пределах 2,5 м, ещё на полметра дальше
@@ -132,3 +170,6 @@ export class Player {
   visibleFrom(x, z) { return rayHit(x, z, this.x, this.z, true) >= 1; }
 }
 const _q = { x: 0, z: 0 };
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// ходьба с оружием и отскок (этап 14): ноги поворачиваются к ходу не больше чем на 80°, дальше 112° — пятится; отскок — 0,4 с, 6 м/с
+export const STRAFE = { max: 1.4, back: 1.95, dodgeT: 0.4, dodgeV: 6.2, dodgeCd: 0.7 };

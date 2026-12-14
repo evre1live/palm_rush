@@ -1027,7 +1027,7 @@ await run('клавиши и фото', `
   const free = () => { if (h.car) { const o = h.car; g.leaveCar(true); V.remove(o); } P.clear(true); d.sim(0.1); };
   // ---------- свои клавиши ----------
   { d.H.kreset(); d.H.kback(); d.H.back(); eq(I.map.use === 'KeyE' && I.map.enter === 'KeyF' && g.keyName('use') === 'E', 'клавиши по умолчанию: «Дело» — E, «Сесть» — F');
-    d.H.pause(); d.H.settings(); eq(!!d.ui.el('set-body').querySelector('[data-a=keys]'), 'в настройках — кнопка «Клавиши»'); d.H.keys(); eq(d.G.state === 'keys' && d.ui.el('keys-body').querySelectorAll('.kr').length === 19, 'экран «Клавиши»: 19 действий (с этапа 13 — и вид камеры)');
+    d.H.pause(); d.H.settings(); eq(!!d.ui.el('set-body').querySelector('[data-a=keys]'), 'в настройках — кнопка «Клавиши»'); d.H.keys(); eq(d.G.state === 'keys' && d.ui.el('keys-body').querySelectorAll('.kr').length === 20, 'экран «Клавиши»: 20 действий (с этапа 13 — вид камеры, с этапа 14 — отскок)');
     d.H.kset({ k: 'use' }); eq(!!I.capture && !!d.ui.el('keys-body').querySelector('.kr.wait'), 'щелчок по клавише — ждём новую');
     key('KeyF'); eq(I.map.use === 'KeyF' && I.map.enter === 'KeyE' && S.set.keys.use === 'KeyF' && S.set.keys.enter === 'KeyE', 'F для «Дела» — «Сесть» получило E (обмен): ' + d.ui.el('k-msg').textContent);
     d.H.kset({ k: 'map' }); key('Digit1'); eq(I.map.map === 'KeyM' && d.ui.el('k-msg').className.includes('bad'), '1–6 не назначить: ' + d.ui.el('k-msg').textContent);
@@ -1322,6 +1322,22 @@ await run('бой от третьего лица', `
     eq(over && g.aimPick && g.aimPick.kind === 'ped', 'прицел над человеком — красный, ещё до выстрела'); S.set.cam = 'iso'; aimNow(1); }
   { const dir = { x: ex, z: ez, y: 0 }; put(wA, 9); wA.hp = 30; h.cool = 0; S.set.cam = 'iso'; aimNow(1); g.attack(dir); const hp1 = wA.hp; wA.p.x += 300;
     eq(hp1 === 30 - 24 && wA.st !== 'down', 'в классике всё как было: пуля по земле, в корпус (−24)'); }
+  // этап 14.2: ходьба с оружием (ноги по ходу, верх — к прицелу, назад — пятится), отскок, отлёт от взрыва
+  { tp(e0.px, e0.pz); d.sim(0.2); const W = (mx, mz) => { for (let i = 0; i < 24; i++) { h.aimHold = 1; h.walk(1 / 30, { mx, mz, mag: 1, run: false }, { x: 0, z: 1 }); } return { tw: h.p.twist, back: h.p.back }; };
+    const side = W(1, 0), back = W(0, -1), fwd = W(0, 1); h.aimHold = 0;
+    eq(Math.abs(Math.abs(side.tw) - 1.4) < 0.05 && !side.back && back.back && Math.abs(back.tw) < 0.1 && !fwd.back && Math.abs(fwd.tw) < 0.05, 'ходьба с оружием: вбок — ноги по ходу, верх к прицелу (' + (side.tw * 57.3).toFixed(0) + '°); назад — пятится; вперёд — как обычно'); }
+  { tp(e0.px, e0.pz); d.sim(0.3); const x0 = h.x, z0 = h.z, I = d.input; I.mx = -ez; I.mz = ex; const ok = g.dodge(); I.mx = 0; I.mz = 0;
+    for (let i = 0; i < 15; i++) h.walk(1 / 30, { mx: 0, mz: 0, mag: 0 }, null); const dd = Math.hypot(h.x - x0, h.z - z0);
+    eq(ok && dd > 1.5 && dd < 3.2 && !h.dodge && !g.dodge(), 'отскок в сторону: ' + dd.toFixed(1) + ' м за 0,4 с; второй сразу — нельзя'); }
+  { tp(e0.px, e0.pz); d.sim(0.3); for (let i = 0; i < 30; i++) h.walk(1 / 30, { mx: 0, mz: 0, mag: 0 }, null);
+    const V = g.vehicles, c = V.spawn('sedan', null, h.x + ex * 4, h.z + ez * 4, 0, {}); const w = g.peds.walkers.filter(q => q.st !== 'down' && !q.held && !q.post)[3];
+    w.p.x = c.x - ez * 3; w.p.z = c.z + ex * 3; w.p.y = 0; w.st = 'walk'; w.hp = 30; const pd0 = 3;
+    V.explode(c); const fly = !!h.fly, pfly = (g.flyers || []).some(f => f.p === w.p); let maxH = 0, maxP = 0;
+    for (let i = 0; i < 60; i++) { h.walk(1 / 30, { mx: 0, mz: 0, mag: 0 }, null); g.flyStep(1 / 30); maxH = Math.max(maxH, h.p.y - M.floorY(h.x, h.z)); maxP = Math.max(maxP, w.p.y); }
+    const hd = Math.hypot(h.x - c.x, h.z - c.z), wd = Math.hypot(w.p.x - c.x, w.p.z - c.z);
+    eq(fly && !h.fly && maxH > 0.4 && hd > 6, 'взрыв машины в 4 м: герой отлетает (подлетел на ' + maxH.toFixed(1) + ' м) и встаёт в ' + hd.toFixed(1) + ' м от неё');
+    eq(w.st === 'down' && pfly && maxP > 0.3 && wd > pd0 + 2 && !(g.flyers || []).length, 'прохожий, убитый взрывом, отлетает по дуге (' + maxP.toFixed(1) + ' м вверх) и падает в ' + wd.toFixed(1) + ' м от машины');
+    V.remove(c); }
 `);
 
 // этап 1 «Замер и скорость»: проверка скорости по видам камеры, строка для чата, тень через кадр на средней графике, экран загрузки

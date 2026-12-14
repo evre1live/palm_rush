@@ -205,6 +205,8 @@ canvas{display:block}
 #tb-enter{right:29vmin;bottom:4vmin}
 #tb-use{right:6vmin;bottom:30vmin}
 #tb-wpn{right:27vmin;bottom:24vmin}
+#tb-dodge{right:7vmin;bottom:49vmin}
+.incar #tb-dodge{display:none}
 .tb.car{display:none}
 .incar #tb-brake{display:flex;right:4vmin;bottom:5vmin;width:22vmin;height:22vmin;max-width:128px;max-height:128px;font-size:clamp(13px,3.1vmin,19px)}
 .incar #tb-hand{display:flex;right:27vmin;bottom:24vmin}
@@ -316,7 +318,8 @@ canvas{display:block}
 .lefty #stickzone{left:auto;right:0}
 .lefty #stickbase.rest{left:auto;right:calc(14vmin*var(--tbk,1));transform:translate(50%,50%)}
 .lefty .tbs{right:auto;left:0;transform-origin:0 100%}
-.lefty #tb-fire,.lefty #tb-enter,.lefty #tb-use,.lefty #tb-wpn,.lefty #tb-brake,.lefty #tb-hand,.lefty #tb-horn{right:auto}
+.lefty #tb-fire,.lefty #tb-enter,.lefty #tb-use,.lefty #tb-wpn,.lefty #tb-brake,.lefty #tb-hand,.lefty #tb-horn,.lefty #tb-dodge{right:auto}
+.lefty #tb-dodge{left:7vmin}
 .lefty #tb-fire{left:4vmin}.lefty #tb-enter{left:29vmin}.lefty #tb-use{left:6vmin}.lefty #tb-wpn{left:27vmin}
 .lefty.incar #tb-brake{left:4vmin}.lefty.incar #tb-hand{left:27vmin}.lefty.incar #tb-horn{left:7vmin}.lefty.incar #tb-fire{left:25vmin}
 .lefty.port.touch .h-speed{left:61%}
