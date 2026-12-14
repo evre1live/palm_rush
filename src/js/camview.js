@@ -1,0 +1,124 @@
+// Виды камеры (этап 13): «Классика» — изометрия, как всегда; «Следом» — сверху и сзади, поворачивается за героем;
+// «Сзади» — от третьего лица, низко за спиной героя, за машиной и катером, вдали небо и дымка; «Сверху» — прямо сверху, север вверху.
+// Движок умеет обе камеры (engine.setView, lookPersp — из «Такси», этап 11.1), здесь — где стоит камера и куда смотрит.
+// Базис экрана на земле (VIEW) меняется вместе с камерой: «вперёд» стика и клавиш — вперёд по экрану.
+import * as THREE from 'three';
+import { CAM, DEG, VIEW, CAM_MODES } from './config.js';
+import { queryColliders } from './map.js';
+import { SPR } from './streetprops.js';
+
+export const CAMV = {
+  far: { high: 300, mid: 230, low: 170, min: 150 },     // дальность вида «Сзади» по уровню графики: дальше — дымка
+  follow: { d: 34, foot: 0.62, boat: 1.1, pitch: 54 * DEG, fov: 46 }, // «Следом»: расстояние делится на масштаб; пешком ближе
+  top: { h: 85, fov: 22 },                               // «Сверху»: высота делится на масштаб; узкий угол — крыши высоких домов не лезут в кадр
+  // «Сзади»: расстояние и высота камеры; у машины растут со скоростью; look — куда смотрит (вперёд, высота); side — плечо
+  car: { d: 8.2, dk: 2.4, h: 2.6, hk: 0.5, look: 6, ly: 1.15, fov: 56, fovK: 9 },
+  boat: { d: 9.5, dk: 2.5, h: 3.0, hk: 0.5, look: 7, ly: 1.0, fov: 56, fovK: 8 },
+  foot: { d: 4.4, h: 2.1, side: 0.55, look: 5, ly: 1.45, fov: 58 },
+  // как быстро камера разворачивается за машиной (за катером, за героем); задним ходом — почти не разворачивается
+  turn: { car: 3.4, carF: 2.4, boat: 2.8, foot: 2.4, rev: 0.12 },
+  wall: { b: 1, cont: 1, wall: 1, tower: 1, ship: 1, crane: 1 }, // во что камера «Сзади» не залезает
+};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const UP = new THREE.Vector3(0, 1, 0), NORTH = new THREE.Vector3(0, 0, -1);
+const _e = new THREE.Vector3(), _t = new THREE.Vector3(), _sc = new THREE.Vector3();
+
+export class CamView {
+  constructor(engine, world, traffic, signals) {
+    this.e = engine; this.world = world; this.traffic = traffic; this.signals = signals;
+    this.yaw = CAM.yaw; this.snap = true; this.camD = 1; this.q = []; this.mode = 'iso'; this.out = { x: 0, z: 0, r: 0, pr: 0, cone: null }; this.cone = { x: 0, z: 0, fx: 0, fz: 1, cos2: 0.3, near2: 324 };
+  }
+  // какой вид сейчас: выбранный в настройках — в игре; в меню, в зале налёта (он задуман сверху) и для проверок с camAt — классика
+  pick(st, game) {
+    const want = CAM_MODES.includes(game.S.set.cam) ? game.S.set.cam : 'iso', h = game.hero;
+    if (!(st === 'play' || st === 'pause' || st === 'dead' || st === 'story' || st === 'pass' || st === 'shop' || st === 'comic')) return 'iso';
+    if (game.camAt || (game.halls.cur && game.halls.inside(h.x, h.z))) return 'iso';
+    return want;
+  }
+  basis(yaw, pitch) { VIEW.yaw = yaw; VIEW.pitch = pitch; VIEW.f.x = -Math.sin(yaw); VIEW.f.z = -Math.cos(yaw); VIEW.r.x = Math.cos(yaw); VIEW.r.z = -Math.sin(yaw); }
+  // луч от героя (машины) к камере «Сзади»: доля пути до первой стены — камера встаёт перед ней, а не в доме
+  ray(ax, az, bx, bz) {
+    const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.01) return 1;
+    let tm = 1; queryColliders((ax + bx) / 2, (az + bz) / 2, L / 2 + 2, this.q);
+    for (const o of this.q) {
+      if (!CAMV.wall[o.tag] || o.y1 !== undefined || o.dead) continue;
+      let t = 2;
+      if (o.t === 0) {
+        let t0 = 0, t1 = 1; const m = 0.35;
+        for (const [a, d, lo, hi] of [[ax, dx, o.x0 - m, o.x1 + m], [az, dz, o.z0 - m, o.z1 + m]]) {
+          if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) { t0 = 2; break; } continue; }
+          let ta = (lo - a) / d, tb = (hi - a) / d; if (ta > tb) { const q = ta; ta = tb; tb = q; } t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) { t0 = 2; break; }
+        }
+        t = t0;
+      } else if (o.t === 1) {
+        const fx = ax - o.x, fz = az - o.z, r = o.r + 0.35, A = dx * dx + dz * dz, B = 2 * (fx * dx + fz * dz), Cq = fx * fx + fz * fz - r * r, D = B * B - 4 * A * Cq;
+        if (D >= 0) { const s = (-B - Math.sqrt(D)) / (2 * A); if (s >= 0 && s <= 1) t = s; }
+      } else {
+        const ex = o.x1 - o.x0, ez = o.z1 - o.z0, den = dx * ez - dz * ex;
+        if (Math.abs(den) > 1e-9) { const s = ((o.x0 - ax) * ez - (o.z0 - az) * ex) / den, u = ((o.x0 - ax) * dz - (o.z0 - az) * dx) / den; if (s >= 0 && s <= 1 && u >= 0 && u <= 1) t = s; }
+      }
+      if (t < tm) tm = t;
+    }
+    return tm;
+  }
+  // поворот камеры за героем: в машине и на катере — по ходу (задним ходом почти не поворачивается);
+  // пешком — когда герой идёт от камеры: боком и к камере она стоит, иначе вид кружил бы вместе с героем
+  track(dt, game, mode) {
+    const h = game.hero; let want = this.yaw, rate = 0;
+    if (h.mode === 'car' && h.car) { const c = h.car; want = c.a + Math.PI; rate = (mode === 'chase' ? CAMV.turn.car : CAMV.turn.carF) * (c.vf < -0.5 ? CAMV.turn.rev : 1); }
+    else if (h.mode === 'boat' && h.boat) { const b = h.boat; want = b.a + Math.PI; rate = CAMV.turn.boat * ((b.vf || 0) < -0.5 ? CAMV.turn.rev : 1); }
+    else {
+      const sp = Math.hypot(h.vx || 0, h.vz || 0);
+      if (sp > 0.6 && !h.down) { want = Math.atan2(h.vx, h.vz) + Math.PI; const fwd = (h.vx * VIEW.f.x + h.vz * VIEW.f.z) / sp; rate = CAMV.turn.foot * clamp(fwd, 0, 1); }
+    }
+    if (this.snap) { this.yaw = want; this.snap = false; this.camD = 1; return; }
+    let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * (1 - Math.exp(-dt * rate));
+  }
+  // поставить камеру. Возвращает, где мелочи улиц и людей рисовать: середина (x, z), радиус мелочей r, радиус людей pr
+  aim(st, game, shx, dt) {
+    const e = this.e, mode = this.pick(st, game), O = this.out, q = e.quality; O.cone = null;
+    const far = mode === 'chase' ? (CAMV.far[q] || CAMV.far.mid) : 320;
+    if (mode !== e.mode || e.persp.far !== far) { e.setView(mode, far); this.signals.faceCam(mode === 'iso' ? null : e.camera); if (mode !== this.mode) { this.snap = true; if (mode === 'iso') for (const c of this.traffic.cars) if (c.mesh) c.mesh.visible = true; } }
+    this.mode = VIEW.mode = mode;
+    const cx = game.cam.x + shx + game.camK.x, cz = game.cam.z + shx * 0.6 + game.camK.z;
+    if (mode === 'iso') {
+      e.look(cx, cz, game.zoom, 0); this.basis(CAM.yaw, CAM.pitch); this.world.lodPass(null);
+      O.x = game.cam.x; O.z = game.cam.z; O.r = SPR.iso / game.zoom + SPR.isoPad; O.pr = Math.hypot(e.halfW, e.halfH / Math.sin(CAM.pitch)) + 6; return O;
+    }
+    this.track(dt, game, mode);
+    const h = game.hero, v = h.mode === 'car' ? h.car : h.mode === 'boat' ? h.boat : null, zf = game.zoom, y0 = v ? (v.el || 0) + (v.air || 0) * 0.5 : 0;
+    const foot = !v, kf = foot ? 1 : 0;
+    if (mode === 'top') { // сверху: север вверху
+      const H = CAMV.top.h / zf, half = H * Math.tan(CAMV.top.fov * DEG / 2) * Math.max(1, e.aspect) * 1.3; _t.set(cx, y0, cz); _e.set(cx, y0 + H, cz + 0.001);
+      e.lookPersp(_e, _t, NORTH, CAMV.top.fov, _t, half * 2); this.basis(0, Math.PI / 2); O.x = cx; O.z = cz; O.r = half + 8; O.pr = half + 4;
+    } else if (mode === 'follow') { // следом: сверху сзади, «вперёд» героя — вверх экрана
+      const F = CAMV.follow, yaw = this.yaw, Fx = -Math.sin(yaw), Fz = -Math.cos(yaw), d = F.d * (foot ? F.foot * 1.5 : h.mode === 'boat' ? F.boat : 1) / zf;
+      _t.set(cx, y0, cz); _e.set(cx - Fx * d * Math.cos(F.pitch), y0 + d * Math.sin(F.pitch), cz - Fz * d * Math.cos(F.pitch));
+      _sc.set(cx + Fx * d * 0.12, y0, cz + Fz * d * 0.12);
+      e.lookPersp(_e, _t, UP, F.fov, _sc, d * 1.6); this.basis(yaw, F.pitch); O.x = _sc.x; O.z = _sc.z; O.r = d * 1.05; O.pr = d * 1.05;
+    } else { // сзади, от третьего лица; если сзади стена — камера ближе и чуть выше
+      const yaw = this.yaw, Fx = -Math.sin(yaw), Fz = -Math.cos(yaw), Rx = Math.cos(yaw), Rz = -Math.sin(yaw), zk = clamp(game.S.set.zoom, 0.8, 1.3);
+      const pk = e.aspect < 1 ? 1 / Math.sqrt(Math.max(0.35, e.aspect)) : 1; // телефон стоя: экран узкий — камера дальше
+      const P = foot ? CAMV.foot : h.mode === 'boat' ? CAMV.boat : CAMV.car, sf = v ? clamp(v.speed / 18, 0, 1) : 0;
+      const px = v ? v.x : h.x, pz = v ? v.z : h.z, py = v ? y0 : (h.p && h.p.y) || 0;
+      const dist = (P.d + (P.dk || 0) * sf) * pk / zk, hgt = Math.min(3.4, (P.h + (P.hk || 0) * sf) * Math.sqrt(pk) / Math.sqrt(zk));
+      const sx = (P.side || 0) * kf * Math.min(1, e.aspect), ox = px + Rx * sx, oz = pz + Rz * sx; // пешком — через правое плечо (на узком экране — меньше)
+      const want = Math.max(foot ? 0.18 : 0.28, this.ray(px, pz, ox - Fx * dist, oz - Fz * dist) - 0.06);
+      this.camD += (want - this.camD) * (1 - Math.exp(-dt * (want < this.camD ? 30 : 2.5)));
+      const dd = dist * this.camD;
+      _e.set(ox - Fx * dd + shx, py + hgt + (1 - this.camD) * (foot ? 0.6 : 1.6), oz - Fz * dd + shx * 0.6);
+      _t.set(ox + Fx * P.look + game.camK.x * 0.5, py + P.ly, oz + Fz * P.look + game.camK.z * 0.5);
+      _sc.set(px + Fx * far * 0.17, py, pz + Fz * far * 0.17);
+      e.lookPersp(_e, _t, UP, P.fov + (P.fovK || 0) * sf, _sc, far >= 300 ? 120 : 92); this.basis(yaw, 0.25);
+      O.x = px + Fx * 40; O.z = pz + Fz * 40; O.r = SPR.persp * far; O.pr = 72;
+      // мелочи улиц — только перед камерой: в угле обзора по ширине (с запасом 12°) и всё в 18 м вокруг камеры (их тени)
+      { const K = this.cone, ha = Math.atan(Math.tan(e.persp.fov * DEG / 2) * e.aspect) + 0.21; K.x = e.camera.position.x; K.z = e.camera.position.z; K.fx = Fx; K.fz = Fz; K.cos2 = Math.cos(Math.min(1.45, ha)) ** 2; O.cone = K; }
+      // машины потока дальше 0,55 дальности не рисуются (они и так в дымке)
+      const cf = far * 0.55, cpx = e.camera.position.x, cpz = e.camera.position.z;
+      for (const c of this.traffic.cars) if (c.mesh) c.mesh.visible = Math.hypot(c.x - cpx, c.z - cpz) < cf;
+    }
+    if (mode !== 'chase' && this.mode === mode) for (const c of this.traffic.cars) if (c.mesh && !c.mesh.visible) c.mesh.visible = true;
+    this.world.lodPass(e.camera, e.persp.far, e.night);
+    return O;
+  }
+}

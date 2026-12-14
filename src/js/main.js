@@ -5,7 +5,8 @@ import { wallHit, WALLBEAM } from './wallbeam.js';
 import { SHOP_WINS, SHOPGLASS } from './shopglass.js';
 import { Engine } from './engine.js';
 import { U } from './gfx.js';
-import { CAM } from './config.js';
+import { CAM, CAM_MODES, CAM_NAMES, VIEW } from './config.js';
+import { CamView, CAMV } from './camview.js';
 import { buildWorld } from './build.js';
 import { People } from './people.js';
 import { loadModel, model, loadModels, MODELS, LOD, TEXQ, propMat } from './models.js';
@@ -105,7 +106,9 @@ async function boot() {
     // фоторежим (этап 11.2): из паузы (или клавишей в игре); мир стоит, камера облетает героя; выход — назад на паузу
     photo: () => { if (G.state === 'play') H.pause(); if (G.state !== 'pause') return; const h = game.hero, t = photoTarget(); photo.start(t.a, S.time, !!(h.car || h.boat));
       engine.post.fx.filter = 0; U.uSeeD.value.w = 0; engine.setView('chase', 320); ui.photoHide(); ui.photoLabels(PHOTO.filters[0][0], PHOTO.times[0][0]); ui.photoHint(id => keyLabel(input.map[id])); sound.play('click'); ui.show('photo'); },
-    photoExit: () => { if (G.state !== 'photo') return; S.time = photo.stop(); game.relight(); engine.post.fx.filter = 0; ui.photoHide(); engine.setView('iso'); sound.play('click'); showPause(); },
+    photoExit: () => { if (G.state !== 'photo') return; S.time = photo.stop(); game.relight(); engine.post.fx.filter = 0; ui.photoHide(); engine.setView('iso'); if (game.camv) game.camv.mode = 'photo'; sound.play('click'); showPause(); },
+    // вид камеры (этап 13): классика → следом → от третьего лица → сверху → классика
+    cam: (to) => { if (G.state !== 'play' && G.state !== 'pause') return; const i = CAM_MODES.indexOf(S.set.cam || 'iso'); S.set.cam = CAM_MODES.includes(to) ? to : CAM_MODES[(i + 1) % CAM_MODES.length]; save(); ui.camLabel(S.set.cam); if (G.state === 'play') ui.toast(`Вид: ${CAM_NAMES[S.set.cam]}`, 1.6); sound.play('click'); },
     photoFilter: () => { if (G.state !== 'photo') return; const f = photo.nextFilter(); engine.post.fx.filter = f[1]; ui.photoLabels(f[0], PHOTO.times[photo.time][0]); sound.play('click'); },
     photoTime: () => { if (G.state !== 'photo') return; const t = photo.nextTime(); S.time = t[1] == null ? photo.time0 : t[1]; game.relight(); ui.photoLabels(PHOTO.filters[photo.filter][0], t[0]); sound.play('click'); },
     photoShot: () => { if (G.state === 'photo') { G.snap = true; sound.play('shutter', 1); } },
@@ -114,6 +117,7 @@ async function boot() {
     opt: (k, v) => {
       if (k === 'quality') { S.set.quality = v; G.autoQ = null; applyQuality(); }
       else if (k === 'zoom') S.set.zoom = +v;
+      else if (k === 'cam') { if (CAM_MODES.includes(v)) { S.set.cam = v; ui.camLabel(v); } }
       else if (k === 'music') { S.set.music = +v; sound.setVol(S.set.music, S.set.sfx); }
       else if (k === 'sfx') { S.set.sfx = +v; sound.setVol(S.set.music, S.set.sfx); }
       else if (k === 'rain') { S.set.rain = !!v; game.weather.on = !!v; }
@@ -149,7 +153,7 @@ async function boot() {
     radio: () => { if (G.state === 'play' && game.hero.mode === 'car') { sound.nextTrack(); ui.toast('Радио: следующая песня', 1.4); } },
     next: () => { if (G.state === 'play') game.cycle(1); }, prev: () => { if (G.state === 'play') game.cycle(-1); },
     slot: () => { if (G.state === 'play') game.cycle(1, WORDER[input.slot - 1]); },
-    cam: () => {},
+    cam: () => H.cam(),
     replay: () => H.replay(),
     retry: () => H.retry(),
     photo: () => { if (G.state === 'photo') H.photoExit(); else H.photo(); }, // фоторежим (этап 11.2)
@@ -177,6 +181,7 @@ async function boot() {
   await Promise.race([firstModels, new Promise(r => setTimeout(r, 9000))]); // медленная сеть — поедем на машинах из кода
   game = new Game({ engine, world, signals, water, people, ui, input, sound, S, saveFn: save });
   const replay = game.replay = new Replay();
+  const camv = game.camv = new CamView(engine, world, game.traffic, signals); // виды камеры (этап 13)
   game.hall = new GarageHall(engine); // зал гаража «Палм Раш» (этап 4)
   if (Q.get('night') != null && Q.get('night') !== '') game.forceNight = clamp(+Q.get('night') || 0, 0, 1);
   if (Q.get('rain') != null && Q.get('rain') !== '') game.weather.force = clamp(+Q.get('rain') || 0, 0, 1);
@@ -271,9 +276,9 @@ async function boot() {
     const pt = st === 'photo' ? photoTarget() : null; // фоторежим (этап 11.2): камера с перспективой облетает героя
     if (pt) { const kd = dt * 0.35; if (input.held('left')) photo.drag(-kd, 0); if (input.held('right')) photo.drag(kd, 0); if (input.held('up')) photo.drag(0, kd * 0.6); if (input.held('down')) photo.drag(0, -kd * 0.6);
       photo.eye(pt, _pe, _pt); _ps.set(_pt.x, 0, _pt.z); engine.lookPersp(_pe, _pt, _up, photo.fov, _ps, 90); }
-    else engine.look(game.cam.x + shx + game.camK.x, game.cam.z + shx * 0.6 + game.camK.z, game.zoom, 0);
-    const vx = pt ? pt.x : game.cam.x, vz = pt ? pt.z : game.cam.z, vr = pt ? 70 : SPR.iso / game.zoom + SPR.isoPad;
-    sprops.update(vx, vz, vr); dress.update(vx, vz, vr);
+    const cv = pt ? null : camv.aim(st, game, shx, dt); // виды камеры (этап 13): классика, следом, от третьего лица, сверху
+    const vx = pt ? pt.x : cv.x, vz = pt ? pt.z : cv.z, vr = pt ? 70 : cv.r;
+    sprops.update(vx, vz, vr, cv && cv.cone); dress.update(vx, vz, vr, cv && cv.cone); // в виде от третьего лица — только перед камерой (этап 13)
     const play = st === 'play' || st === 'dead';
     game.dfx.update(play ? gdt : 0, car, engine, ng, play && !!car, wx.wet);
     game.fx.update(play ? gdt : 0, engine, ng);
@@ -281,7 +286,7 @@ async function boot() {
     if (st !== 'pause' && st !== 'photo') spinSites(world, dt, game.cam.x, game.cam.z);
     if (st === 'play' || st === 'dead' || st === 'story' || st === 'pass' || st === 'shop') game.hud(st === 'play' || st === 'dead' ? dt : 0, st === 'play' || st === 'dead' ? mini : null);
     ui.root.classList.toggle('driveby', !!car && h.armed && h.gun.gun === 1);
-    people.draw(vx, vz, pt ? 80 : Math.hypot(engine.halfW, engine.halfH / Math.sin(CAM.pitch)) + 6);
+    people.draw(vx, vz, pt ? 80 : cv.pr);
     // отражения на машинах: панорама города вокруг героя — по грани за кадр
     envHide.length = 0; if (car) envHide.push(car.group); for (const t of people.types) envHide.push(t.mesh);
     engine.env.update(engine.scene, h.x, 1.05, h.z, envHide, engine.night, wx.rain, !!engine.sun.shadow.map || !engine.sun.castShadow);
@@ -294,7 +299,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES }, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame();
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

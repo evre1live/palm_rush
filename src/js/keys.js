@@ -9,11 +9,11 @@ export const ACTS = [
   ['horn', 'Сигнал', 'KeyH'], ['radio', 'Радио: следующая песня', 'KeyR'],
   ['map', 'Карта', 'KeyM'], ['pause', 'Пауза', 'KeyP'],
   ['replay', 'Повтор прыжка', 'KeyV'], ['retry', 'Повторить сорванное дело', 'KeyT'],
-  ['photo', 'Фоторежим', 'KeyK'], ['mute', 'Музыка: вкл. и выкл.', 'KeyN'],
+  ['photo', 'Фоторежим', 'KeyK'], ['mute', 'Музыка: вкл. и выкл.', 'KeyN'], ['cam', 'Вид камеры', 'KeyC'],
 ];
 export const ALT = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', run: 'ShiftRight', enter: 'Enter', pause: 'Escape' };
 // действия-события (срабатывают в момент нажатия); остальные — удерживаемые (идти, бежать, стрелять)
-export const EVENTS = new Set(['enter', 'use', 'pause', 'horn', 'map', 'mute', 'radio', 'prev', 'next', 'replay', 'retry', 'photo']);
+export const EVENTS = new Set(['enter', 'use', 'pause', 'horn', 'map', 'mute', 'radio', 'prev', 'next', 'replay', 'retry', 'photo', 'cam']);
 // клавиши, которые не назначить: Esc отменяет выбор, 1–6 — оружие по номеру, системные клавиши браузера и ОС
 export const FIXED = /^(Escape|Digit[1-6]|Numpad[1-6]|Meta(Left|Right)|OS(Left|Right)|ContextMenu|F5|F11|F12|PrintScreen)$/;
 

@@ -5,7 +5,7 @@
 // Камера смотрит сверху под углом, поэтому вертолёт на высоте виден не над своей точкой на земле, а дальше по экрану;
 // чтобы он был над героем, он держится ближе к камере (FAR — на сколько), а пули ищут его там, где он виден (seenAt).
 import * as THREE from 'three';
-import { CF, CAM } from './config.js';
+import { CF, CAM, VIEW } from './config.js';
 import { groundY, surface } from './map.js';
 import { Batch } from './geom.js';
 import { makeMain, addKeepA } from './gfx.js';
@@ -13,7 +13,9 @@ import { makeMain, addKeepA } from './gfx.js';
 // alt — высота; v — скорость (догоняет и быструю машину); ring — радиус круга над героем; spot — радиус пятна;
 // lag — как быстро пятно догоняет цель, м/с; snipe — пауза снайпера [от, до]; mega — пауза громкоговорителя; cool — пауза после сбитого
 export const HELI = { stars: 4, alt: 26, v: 19, acc: 9, ring: 9, spot: 4.4, lag: 11, hp: 240, snipe: [2.3, 3.6], hit: 0.3, mega: [13, 19], cool: 45, come: 150, r: 2.6 };
-const FAR = (HELI.alt - 1) / Math.tan(CAM.pitch);
+const FAR0 = (HELI.alt - 1) / Math.tan(CAM.pitch);
+// в видах камеры с перспективой (этап 13) вертолёт виден там, где он есть: держаться ближе к камере не нужно
+const farK = () => VIEW.mode === 'iso' ? FAR0 : 0;
 const _v = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion();
 
 function gradTex(radial) {
@@ -65,12 +67,12 @@ export class Heli {
     this.spotM.visible = false; this.spotM.renderOrder = 7; this.scene.add(this.spotM);
   }
   // где вертолёт виден на земле (куда наводить прицел): точка, над которой он на экране
-  seenAt(out = {}) { const k = (this.y - 1) / Math.tan(CAM.pitch); out.x = this.x + CF.x * k; out.z = this.z + CF.z * k; return out; }
+  seenAt(out = {}) { if (VIEW.mode !== 'iso') { out.x = this.x; out.z = this.z; return out; } const k = (this.y - 1) / Math.tan(CAM.pitch); out.x = this.x + CF.x * k; out.z = this.z + CF.z * k; return out; }
   get alive() { return this.on && this.st !== 'crash'; }
   spawn(hx, hz) {
     // заходит со стороны, откуда его не видно: за кадром, сзади-сбоку
     const a = Math.random() * Math.PI * 2;
-    this.x = hx - CF.x * FAR + Math.sin(a) * HELI.come; this.z = hz - CF.z * FAR + Math.cos(a) * HELI.come; this.y = HELI.alt + 6;
+    const FAR = farK(); this.x = hx - CF.x * FAR + Math.sin(a) * HELI.come; this.z = hz - CF.z * FAR + Math.cos(a) * HELI.come; this.y = HELI.alt + 6;
     this.vx = this.vz = 0; this.vy = 0; this.hp = HELI.hp; this.st = 'come'; this.on = true; this.t = 0; this.sees = false; this.seenT = 0; this.snipeT = 3; this.megaT = 5;
     this.seenT = 99; this.sx = hx + Math.sin(a) * 30; this.sz = hz + Math.cos(a) * 30; this.group.visible = true; this.beam.visible = this.spotM.visible = true; this.stats.came++;
   }
@@ -98,7 +100,7 @@ export class Heli {
       this.ring += dt * 0.32;
       // летит на вызов — к герою (полиция по рации знает район); над местом — ищет пятном, нашёл — держит
       const come = this.st === 'come', hv = Math.hypot(hero.vx || 0, hero.vz || 0), seen = this.sees || this.seenT < 2.5, fol = seen || come, cx = fol ? hero.x + (hero.vx || 0) * 0.9 : last.x, cz = fol ? hero.z + (hero.vz || 0) * 0.9 : last.z;
-      const r = seen ? HELI.ring : 16; tx = cx + Math.sin(this.ring) * r - CF.x * FAR; tz = cz + Math.cos(this.ring) * r - CF.z * FAR;
+      const r = seen ? HELI.ring : 16, FAR = farK(); tx = cx + Math.sin(this.ring) * r - CF.x * FAR; tz = cz + Math.cos(this.ring) * r - CF.z * FAR;
       sp = Math.max(HELI.v, hv * 1.2); if (this.st === 'come' && Math.hypot(tx - this.x, tz - this.z) < 40) this.st = 'track';
       this.y += (HELI.alt - this.y) * Math.min(1, dt * 0.8);
       // прожектор: на героя, если тот на виду; иначе шарит вокруг места, где видели

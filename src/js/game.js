@@ -1,7 +1,7 @@
 // Игра: всё, что происходит в Неон-Бэй. Герой пешком, вплавь, за рулём и на катере, угон, драки и стрельба, прохожие, полиция и розыск,
 // налёты, подбираемые предметы, задания. Здесь модули связываются друг с другом; картинку кадра ведёт main.js.
 import * as THREE from 'three';
-import { CAM, CF, CR } from './config.js';
+import { CAM, CF, CR, VIEW } from './config.js';
 import { U, addKeepA } from './gfx.js';
 import { rng } from './geom.js';
 import { surface, surfaceR, groundY, seaAt, pushOut, queryColliders, rayHit, districtAt, curbPoi, routeTo, landAt, LANDS, MAIN, STAR, EAST, HZ, VX, VT, HT, RT, BEACH, PORT, DOCK, blocks, BRIDGES, CURB } from './map.js';
@@ -284,7 +284,7 @@ export class Game {
     const sig = c.sigU ? c.sigU.uSig.value : c.sig; if (!sig || sig.w >= 1) return false;
     sig.w = Math.min(1, sig.w + k); this.fx.glass(x, 1.15, z, dx, dz, 6 + 6 * k); this.say('glass', x, z, 0.85); return true;
   }
-  pan(x, z) { return clamp(((x - this.cam.x) * CR.x + (z - this.cam.z) * CR.z) / 28, -1, 1); }
+  pan(x, z) { return clamp(((x - this.cam.x) * VIEW.r.x + (z - this.cam.z) * VIEW.r.z) / 28, -1, 1); } // вправо по экрану — в любом виде камеры (этап 13)
   vol(x, z, r = 60) { return clamp(1 - Math.hypot(x - this.cam.x, z - this.cam.z) / r, 0, 1); }
   // ---------- стоянки ----------
   makeSpots() {
@@ -670,7 +670,14 @@ export class Game {
   }
   copDown(ag) { this.S.stats.cops++; this.police.crime('killcop', ag.p.x, ag.p.z, true); this.pickups.add(this.R() < 0.3 ? 'armor' : 'pistol', ag.p.x, ag.p.z, { val: 12, life: 45 }); }
   // ---------- бой ----------
-  screenToGround(sx, sy, y = 1) { const e = this.engine; _v.set(sx / e.width * 2 - 1, -(sy / e.height * 2 - 1), 0).unproject(e.camera); const d = e.dirF, t = (y - _v.y) / d.y; return { x: _v.x + d.x * t, z: _v.z + d.z * t }; }
+  screenToGround(sx, sy, y = 1) {
+    const e = this.engine, c = e.camera;
+    if (c.isOrthographicCamera) { _v.set(sx / e.width * 2 - 1, -(sy / e.height * 2 - 1), 0).unproject(c); const d = e.dirF, t = (y - _v.y) / d.y; return { x: _v.x + d.x * t, z: _v.z + d.z * t }; }
+    // камера с перспективой (виды этапа 13): луч из глаза камеры; выше горизонта и дальше 160 м — точка вдали по тому же направлению
+    _v.set(sx / e.width * 2 - 1, -(sy / e.height * 2 - 1), 0.5).unproject(c); const o = c.position; let dx = _v.x - o.x, dy = _v.y - o.y, dz = _v.z - o.z;
+    const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; const tmax = 160 / (Math.hypot(dx, dz) || 1); let t = dy < -0.005 ? (y - o.y) / dy : tmax; if (t < 0 || t > tmax) t = tmax;
+    return { x: o.x + dx * t, z: o.z + dz * t };
+  }
   get mouseMode() { const m = this.input.mouse; return !this.input.touch && m.used && (m.down || m.right || performance.now() - m.at < 6000); }
   // кого видно на линии прицела (угол до da рад) или просто перед героем: ближайшая подходящая цель
   pickTarget(ox, oz, dx, dz, range, cone, copsFirst) {
@@ -1027,13 +1034,13 @@ export class Game {
     return false;
   }
   // закрыт ли герой от камеры домом (камера смотрит с юго-востока сверху)
-  occluded(x, z) {
-    const L = 24, bx = x - CF.x * L, bz = z - CF.z * L, dx = bx - x, dz = bz - z; queryColliders((x + bx) / 2, (z + bz) / 2, L / 2 + 2, _cq);
+  occluded(x, z) { // к камере — против «вверх экрана»; луч поднимается на тангенс наклона камеры за метр (этап 13: и в виде «следом»)
+    const L = 24, F = VIEW.f, tp = Math.tan(VIEW.pitch), bx = x - F.x * L, bz = z - F.z * L, dx = bx - x, dz = bz - z; queryColliders((x + bx) / 2, (z + bz) / 2, L / 2 + 2, _cq);
     for (const o of _cq) {
       if (o.t !== 0 || (o.tag !== 'b' && o.tag !== 'cont' && o.tag !== 'ship') || o.y1 !== undefined) continue;
       let t0 = 0, t1 = 1;
       for (const [a, d, lo, hi] of [[x, dx, o.x0, o.x1], [z, dz, o.z0, o.z1]]) { if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) { t0 = 2; break; } continue; } let ta = (lo - a) / d, tb = (hi - a) / d; if (ta > tb) { const q = ta; ta = tb; tb = q; } t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) { t0 = 2; break; } }
-      if (t0 <= 1 && (o.h || (o.tag === 'ship' ? 12 : 7)) > 1.25 + 1.19 * t0 * L) return true; // луч к камере поднимается на 1,19 м за метр: дом выше луча — герой за ним не виден
+      if (t0 <= 1 && (o.h || (o.tag === 'ship' ? 12 : 7)) > 1.25 + tp * t0 * L) return true; // луч к камере поднимается на 1,19 м за метр: дом выше луча — герой за ним не виден
     }
     return false;
   }
@@ -1059,12 +1066,12 @@ export class Game {
     // район
     if ((this.zoneT -= dt) <= 0) { this.zoneT = 0.6; const z = districtAt(h.x, h.z); if (z !== this.zoneName) { this.zoneName = z; ui.zone(z); } ui.place(z); }
     // окно к герою: открывается, когда его (или его машину) закрыл дом, и закрывается чуть медленнее
-    { const car = h.mode === 'car' ? h.car : null, occ = this.occluded(h.x, h.z);
+    { const car = h.mode === 'car' ? h.car : null, see = VIEW.mode === 'iso' || VIEW.mode === 'follow', occ = see && this.occluded(h.x, h.z); // окно — в классике и «следом» (этап 13)
       this.seeK += ((occ ? 1 : 0) - this.seeK) * Math.min(1, dt * (occ ? 9 : 5)); if (this.seeK < 0.004 && !occ) this.seeK = 0;
       const k = this.seeK * this.seeK * (3 - 2 * this.seeK);
-      U.uSeeP.value.set(h.x, car ? (car.el || 0) + (car.air || 0) : h.p.y, h.z); U.uSeeD.value.w = k * (car ? Math.max(SEE_CAR, (car.len || 4.4) * 0.62) : SEE_FOOT); }
+      U.uSeeP.value.set(h.x, car ? (car.el || 0) + (car.air || 0) : h.p.y, h.z); U.uSeeD.value.w = see ? k * (car ? Math.max(SEE_CAR, (car.len || 4.4) * 0.62) : SEE_FOOT) : 0; U.uSeeD.value.x = VIEW.f.x; U.uSeeD.value.y = VIEW.f.z; U.uSeeD.value.z = Math.tan(VIEW.pitch); U.uSeeC.value = Math.cos(VIEW.pitch); } // в виде «следом» — по его камере
     // маяк цели
-    { const t = this.target, B = this.beacon; B.visible = !!t && !t.job; if (B.visible) { B.position.set(t.x, groundY(t.x, t.z) + 0.06, t.z); const k = (0.55 + 0.25 * Math.sin(this.time * 3)) * (0.6 + (U.uHdr.value - 1) * 0.08); B.userData.beam.material.opacity = k * 0.8; B.userData.ring.material.opacity = k; } }
+    { const t = this.target, B = this.beacon; B.visible = !!t && !t.job; if (B.visible) { B.position.set(t.x, groundY(t.x, t.z) + 0.06, t.z); { const cp = this.engine.camera.position; B.userData.beam.rotation.y = VIEW.mode === 'iso' ? CAM.yaw : Math.atan2(cp.x - t.x, cp.z - t.z); } const k = (0.55 + 0.25 * Math.sin(this.time * 3)) * (0.6 + (U.uHdr.value - 1) * 0.08); B.userData.beam.material.opacity = k * 0.8; B.userData.ring.material.opacity = k; } } // луч маяка — лицом к камере (этап 13)
     if (mini && (this.miniT = (this.miniT || 0) - dt) <= 0) { this.miniT = 0.07; mini.draw(h, this.blips(), this.route ? this.route.pts : null, this.time); }
   }
   blips() {

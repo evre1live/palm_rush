@@ -7,9 +7,9 @@ export const CR = { x: Math.cos(CAM.yaw), z: -Math.sin(CAM.yaw) };
 // Вид камеры сейчас (этап 11.1): режим и базис экрана на земле — куда смотрят «вверх» и «вправо» экрана. Меняется каждый кадр (main.js):
 // iso — классика (как всегда: сверху под углом, с юго-востока), follow — следом (сверху сзади, поворачивается с машиной),
 // chase — сзади (от третьего лица), top — сверху (север вверху)
-export const VIEW = { mode: 'iso', yaw: CAM.yaw, f: { x: CF.x, z: CF.z }, r: { x: CR.x, z: CR.z } };
+export const VIEW = { mode: 'iso', yaw: CAM.yaw, pitch: CAM.pitch, f: { x: CF.x, z: CF.z }, r: { x: CR.x, z: CR.z } }; // pitch — наклон камеры к земле (этап 13: у вида «следом» свой)
 export const CAM_MODES = ['iso', 'follow', 'chase', 'top'];
-export const CAM_NAMES = { iso: 'Классика', follow: 'Следом', chase: 'Сзади', top: 'Сверху' };
+export const CAM_NAMES = { iso: 'Классика', follow: 'Следом', chase: 'От третьего лица', top: 'Сверху' };
 
 export const C = {
   // земля

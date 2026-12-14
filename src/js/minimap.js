@@ -1,7 +1,7 @@
 // Радар в углу экрана и карта города на паузе. Город рисуется один раз на свой холст (2 точки на метр),
 // радар — его поворот под камеру (верх экрана — туда же, куда смотрит камера) и метки поверх.
 import { ISLANDS, BRIDGES, LANDS, BOUNDS, blocks, edges, nodes, colliders, VX, HZ, RT, VT, HT, MAIN, BEACH, PORT } from './map.js';
-import { CAM } from './config.js';
+import { VIEW } from './config.js';
 import { tr } from './lang.js';
 
 const BS = 2; // точек на метр на снимке города
@@ -38,7 +38,7 @@ export class Minimap {
   // hero: { x, z, a }; blips: [{ x, z, kind, col, r, edge (держать на краю, если далеко), blink, arrow }]; route: [[x, z]…]
   draw(hero, blips, route, t) {
     if (!this.base) this.bake();
-    const g = this.g, S = this.cv.width, R = S / 2, k = R / this.range, yaw = CAM.yaw;
+    const g = this.g, S = this.cv.width, R = S / 2, k = R / this.range, yaw = VIEW.yaw; // вверх радара — вверх экрана в любом виде камеры (этап 13)
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S);
     g.save(); g.beginPath(); g.arc(R, R, R - 1, 0, 7); g.clip();
     g.fillStyle = COL.water; g.fillRect(0, 0, S, S);

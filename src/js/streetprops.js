@@ -25,6 +25,8 @@ export const STREET = {
 export const STREET_IDS = Object.values(STREET).map(t => t.model);
 // сколько копий рисовать (на вид и перекраску) и на каком расстоянии от середины кадра
 export const SPR = { max: 220, iso: 34, isoPad: 14, persp: 0.42 };
+// вид «от третьего лица» (этап 13): мелочь вдали не видна — радиус по видам меньше; и рисуется только то, что перед камерой
+export const SPR_FAR = { planter: 0.5, fruit: 0.45, scooter: 0.6, surf: 0.6, bin: 0.65, bench: 0.75 };
 
 // основной цвет текстуры модели [тон, насыщенность, яркость]: самый частый тон среди насыщенных точек — его и перекрашиваем
 function paintOf(tex) {
@@ -79,13 +81,19 @@ export class StreetProps {
     return true;
   }
   // какие копии рисовать: ближе r к точке (cx, cz); пересчёт — когда точка сдвинулась на 3 м или изменился радиус
-  update(cx, cz, r) {
+  // cone (вид «от третьего лица», этап 13): { x, z — камера, fx, fz — куда смотрит, cos2 — квадрат косинуса половины угла обзора с запасом,
+  // near2 — квадрат радиуса вокруг камеры, где рисуется всё (тени сзади) }: что за камерой и сбоку от обзора — не рисуется
+  update(cx, cz, r, cone = null) {
     if (!this.on) return;
-    if (this.last && Math.hypot(cx - this.last[0], cz - this.last[1]) < 3 && Math.abs(r - this.last[2]) < 2) return;
-    this.last = [cx, cz, r]; let drawn = 0; const r2 = r * r;
+    const ck = cone ? Math.round(Math.atan2(cone.fx, cone.fz) * 18) : 1e9; // поворот камеры шагами по 3°
+    if (this.last && Math.hypot(cx - this.last[0], cz - this.last[1]) < 3 && Math.abs(r - this.last[2]) < 2 && ck === this.last[3]) return;
+    this.last = [cx, cz, r, ck]; let drawn = 0;
     for (const S of this.sets) { // S.gone — что сбито машиной и сейчас на месте не стоит (wreck.js)
-      const A = S.mesh.instanceMatrix.array, cap = A.length / 16; let c = 0;
-      for (let i = 0; i < S.n && c < cap; i++) { if (S.gone && S.gone[i]) continue; const dx = S.xs[i] - cx, dz = S.zs[i] - cz; if (dx * dx + dz * dz < r2) { A.set(S.mats.subarray(i * 16, i * 16 + 16), c * 16); c++; } }
+      const A = S.mesh.instanceMatrix.array, cap = A.length / 16, rr = cone ? r * (SPR_FAR[S.k] || 1) : r, r2 = rr * rr; let c = 0;
+      for (let i = 0; i < S.n && c < cap; i++) {
+        if (S.gone && S.gone[i]) continue; const dx = S.xs[i] - cx, dz = S.zs[i] - cz; if (dx * dx + dz * dz >= r2) continue;
+        if (cone) { const qx = S.xs[i] - cone.x, qz = S.zs[i] - cone.z, q2 = qx * qx + qz * qz; if (q2 > cone.near2) { const dot = qx * cone.fx + qz * cone.fz; if (dot <= 0 || dot * dot < cone.cos2 * q2) continue; } }
+        A.set(S.mats.subarray(i * 16, i * 16 + 16), c * 16); c++; }
       S.mesh.count = c; S.mesh.instanceMatrix.needsUpdate = true; drawn += c;
     }
     this.drawn = drawn;

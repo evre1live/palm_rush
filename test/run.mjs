@@ -1027,7 +1027,7 @@ await run('клавиши и фото', `
   const free = () => { if (h.car) { const o = h.car; g.leaveCar(true); V.remove(o); } P.clear(true); d.sim(0.1); };
   // ---------- свои клавиши ----------
   { d.H.kreset(); d.H.kback(); d.H.back(); eq(I.map.use === 'KeyE' && I.map.enter === 'KeyF' && g.keyName('use') === 'E', 'клавиши по умолчанию: «Дело» — E, «Сесть» — F');
-    d.H.pause(); d.H.settings(); eq(!!d.ui.el('set-body').querySelector('[data-a=keys]'), 'в настройках — кнопка «Клавиши»'); d.H.keys(); eq(d.G.state === 'keys' && d.ui.el('keys-body').querySelectorAll('.kr').length === 18, 'экран «Клавиши»: 18 действий');
+    d.H.pause(); d.H.settings(); eq(!!d.ui.el('set-body').querySelector('[data-a=keys]'), 'в настройках — кнопка «Клавиши»'); d.H.keys(); eq(d.G.state === 'keys' && d.ui.el('keys-body').querySelectorAll('.kr').length === 19, 'экран «Клавиши»: 19 действий (с этапа 13 — и вид камеры)');
     d.H.kset({ k: 'use' }); eq(!!I.capture && !!d.ui.el('keys-body').querySelector('.kr.wait'), 'щелчок по клавише — ждём новую');
     key('KeyF'); eq(I.map.use === 'KeyF' && I.map.enter === 'KeyE' && S.set.keys.use === 'KeyF' && S.set.keys.enter === 'KeyE', 'F для «Дела» — «Сесть» получило E (обмен): ' + d.ui.el('k-msg').textContent);
     d.H.kset({ k: 'map' }); key('Digit1'); eq(I.map.map === 'KeyM' && d.ui.el('k-msg').className.includes('bad'), '1–6 не назначить: ' + d.ui.el('k-msg').textContent);
@@ -1206,6 +1206,40 @@ await run('доделки', `
     const hb = B.broken.m; tp(B.x + B.nx * 8, B.z + B.nz * 8); B.broken.t = G.back + 1; d.sim(0.2); const stay = !!B.broken; tp(B.x + 90, B.z + 90); d.sim(0.2);
     eq(stay && !B.broken && !hb.visible && !!A.broken, 'через ' + G.back + ' с витрину вставляют, но не на глазах у героя');
     fresh(); eq(SG.brokenCount === 0 && SG.pool.every(m => !m.visible), 'новая игра — все витрины целые'); }
+`);
+
+// этап 13.1: виды камеры — классика, следом, от третьего лица, сверху
+await run('виды камеры', `
+  const CV = g.camv, E = d.engine, VW = d.CAMVIEW.VIEW, CAMV = d.CAMVIEW.CAMV, M = d.MAP, V = g.vehicles, aimNow = (n = 1) => { for (let i = 0; i < n; i++) CV.aim('play', g, 0, 1 / 30); };
+  const behind = (px, pz) => { const c = E.camera.position; return (c.x - px) * VW.f.x + (c.z - pz) * VW.f.z; };
+  fresh(); g.police.off = true; S.set.cam = 'iso'; d.input.on.cam(); const seq = [S.set.cam]; for (let i = 0; i < 3; i++) { d.input.on.cam(); seq.push(S.set.cam); }
+  eq(seq.join(' ') === 'follow chase top iso', 'клавиша вида камеры перебирает виды по кругу: ' + seq.join(' → '));
+  S.set.cam = 'chase'; CV.snap = true; aimNow(2);
+  eq(E.mode === 'chase' && E.camera === E.persp && E.sky.mesh.visible && VW.mode === 'chase', 'от третьего лица — камера с перспективой и небом');
+  { const c = E.camera.position, b = behind(h.x, h.z); eq(b < -2.5 && b > -6 && c.y > 1.2 && c.y < 3.6, 'пешком камера за спиной героя (' + (-b).toFixed(1).replace('.', ',') + ' м сзади, ' + c.y.toFixed(1).replace('.', ',') + ' м над землёй)'); }
+  { const K = d.input.keys, code = d.input.map.up; K.add(code); d.input.poll(); const mx = d.input.mx, mz = d.input.mz; K.delete(code); d.input.poll();
+    eq(Math.abs(mx - VW.f.x) < 0.01 && Math.abs(mz - VW.f.z) < 0.01, '«вперёд» — от камеры, куда она смотрит'); }
+  { const p = g.screenToGround(E.width / 2, E.height / 2, 1), f = (p.x - h.x) * VW.f.x + (p.z - h.z) * VW.f.z; eq(f > 6 && f < 161, 'мышь целится в точку перед героем, куда смотрит камера (' + f.toFixed(0) + ' м)'); }
+  { // спиной к стене дома: камера не уходит в дом, а встаёт ближе и чуть выше
+    const B = M.colliders.rects.filter(o => o.tag === 'b' && o.x1 - o.x0 > 8 && !o.dead).find(o => { const q = { x: (o.x0 + o.x1) / 2, z: o.z1 + 1.3 }, q0 = { ...q }; M.pushOut(q, 0.5); return Math.hypot(q.x - q0.x, q.z - q0.z) < 0.01 && M.surface(q.x, q.z) !== 'water'; });
+    tp((B.x0 + B.x1) / 2, B.z1 + 1.3); d.sim(0.1); CV.yaw = Math.PI; CV.snap = false; CV.camD = 1; aimNow(8);
+    const c = E.camera.position, q = { x: c.x, z: c.z }; M.pushOut(q, 0.05); const inside = Math.hypot(q.x - c.x, q.z - c.z) > 0.001 || (c.x > B.x0 && c.x < B.x1 && c.z > B.z0 && c.z < B.z1);
+    eq(CV.camD < 0.6 && !inside, 'спиной к дому камера встаёт перед стеной, а не в доме (' + (CV.camD * 100).toFixed(0) + ' % расстояния)'); }
+  { // в машине: камера за машиной, ниже светофоров; машины потока дальше 0,55 дальности не рисуются
+    fresh(); g.police.off = true; S.set.cam = 'chase'; const e = M.nearestEdge(h.x, h.z), c = V.spawn('sedan', null, e.px, e.pz, Math.atan2(e.e.dx, e.e.dz), {}); tp(c.x + e.e.dz * 1.6, c.z - e.e.dx * 1.6); d.sim(0.1); g.enter(); drive(0.6); d.sim(1.5); drive(0); CV.snap = true; aimNow(2);
+    const fx = Math.sin(c.a), fz = Math.cos(c.a), cp = E.camera.position, b = (cp.x - c.x) * fx + (cp.z - c.z) * fz; eq(h.car === c && b < -5 && cp.y < 4, 'в машине камера сзади: ' + (-b).toFixed(1).replace('.', ',') + ' м за машиной, ' + cp.y.toFixed(1).replace('.', ',') + ' м над дорогой');
+    const far = E.persp.far * 0.55, T = g.traffic.cars.filter(q => q.mesh), bad = T.filter(q => (Math.hypot(q.x - cp.x, q.z - cp.z) < far) !== q.mesh.visible).length;
+    eq(T.length > 5 && bad === 0, 'машины потока дальше ' + Math.round(far) + ' м не рисуются, ближе — рисуются'); }
+  S.set.cam = 'follow'; CV.snap = true; aimNow(2);
+  { const cp = E.camera.position, c = h.car; eq(E.mode === 'follow' && !E.sky.mesh.visible && cp.y > 15 && behind(c.x, c.z) < -8, 'следом — сверху и сзади (' + cp.y.toFixed(0) + ' м высоты)'); }
+  S.set.cam = 'top'; CV.snap = true; aimNow(2);
+  { const cp = E.camera.position; eq(E.mode === 'top' && cp.y > 15 && Math.abs(VW.f.x) < 1e-6 && Math.abs(VW.f.z + 1) < 1e-6 && Math.hypot(cp.x - g.cam.x, cp.z - g.cam.z) < 0.5, 'сверху — над героем, север вверху'); }
+  { const H = g.heli; H.x = h.x + 10; H.z = h.z + 5; H.y = 26; const s = H.seenAt({}); eq(s.x === H.x && s.z === H.z, 'вертолёт в видах с перспективой ловят там, где он есть'); }
+  S.set.cam = 'iso'; aimNow(2);
+  eq(E.mode === 'iso' && E.camera === E.ortho && !E.sky.mesh.visible && Math.abs(VW.yaw - 33 * Math.PI / 180) < 1e-6 && g.traffic.cars.every(q => !q.mesh || q.mesh.visible), 'классика — как была: изометрия, все машины видны');
+  { g.leaveCar(true); const bk = g.halls.byId.bank; g.halls.open(bk, 6000); const r = bk.rect; tp((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2); S.set.cam = 'chase'; aimNow(2);
+    eq(g.halls.inside(h.x, h.z) && E.mode === 'iso', 'в зале налёта — классика, даже если выбран вид от третьего лица'); g.halls.close(); aimNow(1); eq(E.mode === 'chase', 'вышли из зала — снова от третьего лица'); }
+  S.set.cam = 'iso'; aimNow(1);
 `);
 
 // этап 11.3: английский — словарь, шаблоны, кавычки, числа, перевод интерфейса на лету (группа последняя: включает английский)
