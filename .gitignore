@@ -5,3 +5,6 @@ shots/
 *.log
 art/tripo/raw/
 __pycache__/
+
+# библиотека клипов «Рыбака» (копия из «Такси» для tools/mocap.mjs с MOCAP_LIB=1) — в репозиторий не идёт
+/art/mocap/

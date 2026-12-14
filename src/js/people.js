@@ -8,6 +8,7 @@ const NY = { on: false };
 
 // люди-модели: чем человек занят, пока стоит; какие суставы берёт на себя взмах рукой
 const IDLES = ['relax', 'look', 'fold', 'relax', 'talk', 'look'];
+const HITS = ['hit', 'hitside', 'hitgut', 'hithead']; // клипы попаданий: второй не перебивает первый в начале
 const KI = Object.fromEntries(KEYS.map((k, i) => [k, i]));
 const WAVE = [KI.aR, KI.eR, KI.hR];
 const _qo = new Float32Array(KEYS.length * 4), _ho = new Float32Array(3); // разовое движение и падение
@@ -26,7 +27,11 @@ function twistUpper(q, th) { for (const [j, w] of TWIST) { const a = th * w / 2,
 export const ONCE = {
   box: { from: 0.1, to: 0.75, rate: 1.6, fin: 0.05, fout: 0.14 },
   bat: { from: 1.3, to: 2.5, rate: 2.0, fin: 0.06, fout: 0.2 },
-  hit: { from: 0.0, to: 0.9, rate: 1.3, fin: 0.04, fout: 0.2 }
+  hit: { from: 0.0, to: 0.9, rate: 1.3, fin: 0.04, fout: 0.2 },
+  // этап 14 (клипы Tripo): перекат-отскок, попадания в голову, в бок, в живот, испуг (прохожий отпрыгивает от выстрела)
+  dive: { from: 0.55, to: 2.45, rate: 2.5, fin: 0.04, fout: 0.12 },
+  hithead: { from: 0.0, to: 1.0, rate: 1.3, fin: 0.04, fout: 0.2 }, hitside: { from: 0.0, to: 0.85, rate: 1.2, fin: 0.04, fout: 0.2 },
+  hitgut: { from: 0.0, to: 1.05, rate: 1.3, fin: 0.04, fout: 0.2 }, fright: { from: 0.0, to: 1.3, rate: 1.4, fin: 0.06, fout: 0.2 }
 };
 // падение (клип fall, на спину): с какой и до какой секунды клипа, скорость, вход; подъём (сбитый встаёт) — тот же клип
 // назад, вровень с p.fall, который игра ведёт к нулю
@@ -229,6 +234,7 @@ export class People {
     let c, rate = 1;
     if (p.pose === 'sit') c = (p.idx % 3 ? L.sit : L.sit_talk) || L.sit;
     else if (p.pose === 'lie') { c = L.relax; rate = 0; }
+    else if (p.pose === 'crouch' && L.crouch) { c = L.crouch; rate = p.moving ? 1.7 : 1; } // в укрытии (этап 14): присел; вдоль укрытия — гусиным шагом
     else if (p.moving && L.walk) {
       // Походка и бег начинаются с одного и того же мига шага, поэтому смешиваются по фазе: до 1,5 м/с — шаг, к 2,9 м/с — бег,
       // между ними — трусца (пассажир спешит к машине). Путь за цикл известен: фаза идёт так, чтобы стопа на земле не скользила;
@@ -257,8 +263,15 @@ export class People {
   // разовое движение name (из ONCE) у человека p; t — с какой секунды отрезка, hold — стоять на этом кадре (снимки, проверки)
   once(p, name, o = {}) {
     const c = clips.list[name], d = ONCE[name]; if (!c || !d || (p.an && p.an.fall) || p.fall > 0) return false;
-    if (name === 'hit' && p.once && (p.once.name !== 'hit' || p.once.t - d.from < 0.35)) return false; // очередь пуль не дёргает его каждый кадр, удар не прерывается
+    if (HITS.includes(name) && p.once && (!HITS.includes(p.once.name) || p.once.t - p.once.d.from < 0.35)) return false; // очередь пуль не дёргает его каждый кадр, удар не прерывается
     p.once = { name, c, d, t: d.from + (o.t || 0), to: Math.min(c.dur, d.to), hold: !!o.hold }; return true;
+  }
+  has(name) { return !!clips.list[name]; } // пришёл ли клип
+  // попадание (этап 14): в голову — свой клип, иначе один из трёх (в корпус, в бок, в живот), если клипы пришли
+  hitOnce(p, head = false) {
+    const L = clips.list; let name = 'hit';
+    if (head && L.hithead) name = 'hithead'; else { const k = HITS[((p.idx || 0) + Math.floor(this.clock * 7)) % 3]; if (L[k]) name = k; }
+    return this.once(p, name);
   }
   // раз в кадр: позы и места тех, кто в круге радиуса r вокруг точки (cx, cz), — в таблицы видов; остальные не рисуются
   draw(cx, cz, r) {
@@ -351,7 +364,7 @@ export class People {
     } else if (o) { // удар, взмах битой, попадание: стоя — всем телом, на ходу — только верхом (ноги идут своим шагом)
       sampleClip(o.c, o.t, _qo, _ho);
       const k = Math.max(0, Math.min(1, (o.t - o.d.from) / o.d.fin, (o.to - o.t) / o.d.fout));
-      blendPose(q, hip, _qo, _ho, k * k * (3 - 2 * k), p.moving ? UPPER : null);
+      blendPose(q, hip, _qo, _ho, k * k * (3 - 2 * k), p.moving && o.name !== 'dive' ? UPPER : null); // перекат — всем телом и на ходу
     }
     if (p.act) { // бой: руки ставятся прямо, поворотами в осях человека (вокруг оси «вправо»: рука висит — 0, вперёд — −90°)
       if (q !== _q3) { _q3.set(q); }

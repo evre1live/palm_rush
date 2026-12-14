@@ -76,15 +76,15 @@ export class Input {
     zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
     this._R = R; draw();
     for (const [el, name, ev] of buttons) {
-      const dn = e => { this.touch = true; if (!ev) this.btn[name] = true; el.classList.add('on'); e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch (er) { /* */ } if (ev) this.fireEv(ev); };
-      const up = () => { if (!ev) this.btn[name] = false; el.classList.remove('on'); };
+      const dn = e => { this.touch = true; this.btn[name] = true; el.classList.add('on'); e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch (er) { /* */ } if (ev) this.fireEv(ev); };
+      const up = () => { this.btn[name] = false; el.classList.remove('on'); };
       el.addEventListener('pointerdown', dn); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     }
   }
   poll() {
     const K = this.keys, F = VIEW.f, Rr = VIEW.r;
-    let thr = 0, steer = 0, hand = false, sx = 0, sy = 0; this.abs = null;
-    if (!this.enabled) { this.thr = 0; this.steer = 0; this.hand = false; this.mx = this.mz = this.mag = 0; this.fire = false; this.run = false; return this; }
+    let thr = 0, steer = 0, hand = false, sx = 0, sy = 0, padWheel = false; this.abs = null;
+    if (!this.enabled) { this.thr = 0; this.steer = 0; this.hand = false; this.mx = this.mz = this.mag = 0; this.fire = false; this.run = false; this.wheelHold = false; return this; }
     if (this.held('up')) { thr += 1; sy += 1; }
     if (this.held('down')) { thr -= 1; sy -= 1; }
     if (this.held('right')) { steer += 1; sx += 1; }
@@ -114,6 +114,8 @@ export class Input {
       const press = (i, ev) => { const p = gp.buttons[i] && gp.buttons[i].pressed; if (p && !this['_g' + i]) this.fireEv(ev); this['_g' + i] = p; };
       press(3, 'enter'); press(0, 'use'); press(9, 'pause'); press(4, 'prev'); press(5, 'next');
       press(8, 'map'); press(14, 'prev'); press(15, 'next'); press(12, 'replay'); press(13, 'retry'); press(11, 'horn'); press(1, 'dodge'); // этап 11.2: Back — карта, крестовина — оружие и повторы, R3 — сигнал; этап 14: B пешком — отскок
+      { const on = lt > 0.5 && !this.inCar; if (on && !this._lt) this.fireEv('cover'); this._lt = on; } // этап 14.3: LT пешком — укрытие
+      padWheel = !!((gp.buttons[4] && gp.buttons[4].pressed) || (gp.buttons[5] && gp.buttons[5].pressed));
       this.pad = gp.id || 'pad';
       if (gp.buttons[1] && gp.buttons[1].pressed) hand = true;
       if (gp.buttons[2] && gp.buttons[2].pressed) fire = true;
@@ -123,6 +125,8 @@ export class Input {
     this.thr = Math.max(-1, Math.min(1, thr)); this.steer = Math.max(-1, Math.min(1, steer)); this.hand = hand;
     // пешком: направление в мире по экрану
     this.mx = Rr.x * sx + F.x * sy; this.mz = Rr.z * sx + F.z * sy; this.mag = mag; this.fire = fire; this.run = run;
+    this.sx = sx; this.sy = sy; // стик и клавиши в осях экрана (колесо оружия)
+    this.wheelHold = this.held('next') || this.held('prev') || !!this.btn.next || padWheel; // колесо оружия (этап 14.3): держат смену оружия
     return this;
   }
 }

@@ -26,6 +26,7 @@ export class Player {
     this.stepAcc = 0; this.events = [];
     this.swim = false; this.edgeT = 0; this.climbT = 0; this.boat = null; // в воде; сколько упирается в край; лодка, которой правит
     this.fly = null; this.dodge = null; this.dodgeCd = 0; // этап 14: отлетает от взрыва или машины; отскок в сторону
+    this.cover = null; this.peek = false; this.rollOk = false; this.coverFind = null; // этап 14.3: укрытие; перекат клипом, если он пришёл
   }
   get foot() { return this.mode !== 'car' && this.mode !== 'boat'; }
   get down() { return this.mode === 'down'; }
@@ -46,6 +47,7 @@ export class Player {
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     if (this.fly) return this.flyStep(dt);
     if (this.dodge) return this.dodgeStep(dt);
+    if (this.cover && this.coverStep(dt, inp, aim)) return;
     const p = this.p;
     let tx = 0, tz = 0, sp = 0;
     if (inp.mag > 0.1) { const l = Math.hypot(inp.mx, inp.mz) || 1; tx = inp.mx / l; tz = inp.mz / l; sp = (inp.run ? RUNV : WALK) * Math.min(1, inp.mag * 1.15); if (this.aimHold > 0 && this.armed) sp = Math.min(sp, 3.4); }
@@ -86,7 +88,7 @@ export class Player {
   // отлетает от взрыва или удара машиной: (dx, dz) — куда, v — скорость; летит на спине и встаёт на ноги
   knock(dx, dz, v) {
     if (this.mode !== 'foot' || this.swim || this.down) return false;
-    this.fly = { vx: dx * v, vz: dz * v, vy: 2.6 + v * 0.32, h: 0, t: 0 }; this.dodge = null; this.a = Math.atan2(-dx, -dz); // лицом к взрыву — падает на спину
+    this.leaveCover(); this.fly = { vx: dx * v, vz: dz * v, vy: 2.6 + v * 0.32, h: 0, t: 0 }; this.dodge = null; this.a = Math.atan2(-dx, -dz); // лицом к взрыву — падает на спину
     this.events.push({ t: 'knock' }); return true;
   }
   flyStep(dt) {
@@ -101,16 +103,54 @@ export class Player {
   // отскок в сторону (клавиша «Уклон»): короткий прыжок на два метра, пули полиции в это время почти не попадают
   startDodge(dx, dz) {
     if (this.mode !== 'foot' || this.swim || this.down || this.fly || this.dodge || this.dodgeCd > 0) return false;
-    const l = Math.hypot(dx, dz) || 1; this.dodge = { dx: dx / l, dz: dz / l, t: 0, T: STRAFE.dodgeT }; this.dodgeCd = STRAFE.dodgeCd; this.p.hop = 1; return true;
+    const l = Math.hypot(dx, dz) || 1, roll = this.rollOk; this.leaveCover();
+    this.dodge = { dx: dx / l, dz: dz / l, t: 0, T: roll ? ROLL.T : STRAFE.dodgeT, roll }; this.dodgeCd = STRAFE.dodgeCd + (roll ? ROLL.T - STRAFE.dodgeT : 0); this.p.hop = roll ? 0 : 1; return true;
   }
   dodgeStep(dt) {
-    const g = this.dodge, p = this.p; g.t += dt; const sp = STRAFE.dodgeV * (1 - 0.45 * g.t / g.T);
+    const g = this.dodge, p = this.p; g.t += dt; const sp = g.roll ? ROLL.v0 + (ROLL.v1 - ROLL.v0) * Math.min(1, g.t / g.T) : STRAFE.dodgeV * (1 - 0.45 * g.t / g.T);
     const q = _q; q.x = this.x + g.dx * sp * dt; q.z = this.z + g.dz * sp * dt; pushOut(q, 0.34); if (wadable(q.x, q.z)) { this.x = q.x; this.z = q.z; }
     p.x = this.x; p.z = this.z; p.y = floorY(this.x, this.z); p.a = this.a; p.moving = true; p.speed = 2.4; p.twist = 0; p.back = false;
-    const side = g.dx * Math.cos(this.a) - g.dz * Math.sin(this.a); p.lean = -side * 0.32 * Math.sin(Math.PI * Math.min(1, g.t / g.T)); // наклон в сторону отскока
+    const side = g.dx * Math.cos(this.a) - g.dz * Math.sin(this.a); p.lean = g.roll ? 0 : -side * 0.32 * Math.sin(Math.PI * Math.min(1, g.t / g.T)); // наклон в сторону отскока
+    if (g.roll) { p.a = Math.atan2(g.dx, g.dz); p.moving = false; p.act = null; p.gun = 0; } // перекат (клип dive): кувырок по ходу, всем телом
     this.vx = g.dx * sp; this.vz = g.dz * sp; this.speed = sp;
-    if (g.t >= g.T) { this.dodge = null; p.lean = 0; }
+    if (g.t >= g.T) { this.dodge = null; p.lean = 0; if (g.roll) p.a = this.a; }
     this.aimHold = Math.max(0, this.aimHold - dt); this.cool = Math.max(0, this.cool - dt);
+  }
+  // ---------- этап 14.3: укрытие ----------
+  // c — край укрытия от game.coverFind: точка (x, z) на краю, нормаль (nx, nz) от укрытия к герою, low — низкое (машина, ящик)
+  enterCover(c) {
+    if (this.mode !== 'foot' || this.swim || this.down || this.fly || this.dodge || !c) return false;
+    this.cover = { x: c.x, z: c.z, nx: c.nx, nz: c.nz, low: !!c.low, kind: c.kind, ref: c.ref || null, t: 0 };
+    this.x = c.x + c.nx * COVER.gap; this.z = c.z + c.nz * COVER.gap; this.vx = this.vz = 0; this.speed = 0; this.a = Math.atan2(-c.nx, -c.nz);
+    this.events.push({ t: 'cover' }); this.coverPose(false); return true;
+  }
+  leaveCover() { if (!this.cover) return; this.cover = null; this.peek = false; const p = this.p; if (p.pose === 'crouch') p.pose = null; }
+  coverPose(moving) { const p = this.p; p.x = this.x; p.z = this.z; p.y = floorY(this.x, this.z); p.a = this.a; p.moving = moving; p.speed = moving ? COVER.v : 0; p.twist = 0; p.back = false; p.pose = this.peek ? null : 'crouch'; }
+  // шаг в укрытии: вдоль края — гусиным шагом (до края укрытия, дальше не идёт), от укрытия — выход; прицел — встаёт и стреляет.
+  // Возвращает false, если укрытия больше нет (тогда идёт обычный шаг)
+  coverStep(dt, inp, aim) {
+    const c = this.cover; c.t += dt;
+    let mx = 0, mz = 0; if (inp.mag > 0.1) { const l = Math.hypot(inp.mx, inp.mz) || 1; mx = inp.mx / l; mz = inp.mz / l; }
+    if (inp.run || (inp.mag > 0.5 && mx * c.nx + mz * c.nz > COVER.out)) { this.leaveCover(); return false; } // побежал или пошёл прочь — вышел
+    const tx = -c.nz, tz = c.nx, along = (mx * tx + mz * tz) * Math.min(1, inp.mag * 1.2);
+    if (Math.abs(along) > 0.2 && this.coverFind) {
+      const step = Math.sign(along) * COVER.v * dt, f = this.coverFind(this.x + tx * step, this.z + tz * step, COVER.gap + 0.35);
+      if (f) { c.x = f.x; c.z = f.z; c.nx = f.nx; c.nz = f.nz; c.low = !!f.low; c.ref = f.ref || null; this.x = f.x + f.nx * COVER.gap; this.z = f.z + f.nz * COVER.gap; this.vx = tx * step / dt; this.vz = tz * step / dt; } // край кончился — стоит у угла
+      else { this.vx = this.vz = 0; }
+    } else { this.vx = this.vz = 0; }
+    // машина-укрытие уехала или укрытия рядом больше нет — выходит
+    if (this.coverFind && c.t > 0.25 && !this.coverFind(this.x, this.z, COVER.gap + 0.4)) { this.leaveCover(); return false; }
+    const moving = Math.hypot(this.vx, this.vz) > 0.3; this.speed = moving ? COVER.v : 0;
+    this.peek = this.aimHold > 0 && this.armed;
+    if (this.peek && aim) this.a = turn(this.a, Math.atan2(aim.x, aim.z), dt * 16);
+    else this.a = turn(this.a, Math.atan2(-c.nx, -c.nz), dt * 10); // лицом к укрытию — смотрит поверх
+    this.coverPose(moving); const p = this.p;
+    if (moving) { this.stepAcc += COVER.v * dt; if (this.stepAcc > 0.7) { this.stepAcc = 0; this.events.push({ t: 'step', run: false }); } }
+    this.aimHold = Math.max(0, this.aimHold - dt); this.cool = Math.max(0, this.cool - dt); this.still = moving ? 0 : this.still + dt;
+    const W = this.gun; p.wpn = W.id === 'fist' ? null : W.id;
+    if (this.peek) { if (p.act !== 'aim') { p.act = 'aim'; p.actT = 1; } p.gun = W.gun; } else if (p.act === 'aim') { p.act = null; p.gun = 0; }
+    if (p.act === 'punch' && p.actT > 0.34) p.act = null;
+    return true;
   }
   // ---------- в воде ----------
   // прыжок в воду по направлению (tx, tz): первая глубокая точка в пределах 2,5 м, ещё на полметра дальше
@@ -173,3 +213,8 @@ const _q = { x: 0, z: 0 };
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // ходьба с оружием и отскок (этап 14): ноги поворачиваются к ходу не больше чем на 80°, дальше 112° — пятится; отскок — 0,4 с, 6 м/с
 export const STRAFE = { max: 1.4, back: 1.95, dodgeT: 0.4, dodgeV: 6.2, dodgeCd: 0.7 };
+// перекат (этап 14.3, клип Tripo dive): длится T с, скорость от v0 до v1 м/с — около трёх метров
+export const ROLL = { T: 0.76, v0: 6.6, v1: 2.0 };
+// укрытие (этап 14.3): ищется в R м; герой встаёт в gap м от края; вдоль укрытия — v м/с; от укрытия — выход, если ввод
+// от него больше out; в укрытии пули с той стороны почти не попадают (k), высунулся стрелять — меньше (peek)
+export const COVER = { R: 1.6, gap: 0.46, v: 1.5, out: 0.72, k: 0.08, peek: 0.45 };

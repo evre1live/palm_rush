@@ -248,7 +248,7 @@ await run('рико и оружие', `
   S.guns.bat = 1; h.cycle(S, 1, 'bat'); d.sim(0.3); walk(0, 0, false, true); d.sim(0.1); walk(0, 0); const o2 = p.once && p.once.name; d.sim(0.9);
   eq(o1 === 'box' && !o1end && o2 === 'bat' && !p.once, 'удар кулаком — клип «box», взмах битой — «bat», оба кончаются сами: ' + o1 + ', ' + o2);
   g.god = false; h.health = 100; g.hurtHero(6, h.x + 2, h.z); const o3 = p.once && p.once.name; h.health = 100; g.god = true; d.sim(1.2);
-  eq(o3 === 'hit' && !p.once, 'попали в героя — он вздрагивает (клип «hit») и приходит в себя');
+  eq(['hit', 'hitside', 'hitgut'].includes(o3) && !p.once, 'попали в героя — он вздрагивает (клип «' + o3 + '», с этапа 14 — один из трёх) и приходит в себя');
   // падение: убитый — клипом «fall» до конца; сбитый машиной — падает и встаёт тем же клипом назад
   const near = g.peds.walkers.filter(w => w.st !== 'down' && !w.cop && !w.held).sort((a, b) => Math.hypot(a.p.x - h.x, a.p.z - h.z) - Math.hypot(b.p.x - h.x, b.p.z - h.z));
   const w1 = near[0], w2 = near[1]; tp(w1.p.x + 3, w1.p.z); w2.p.x = h.x - 1.5; w2.p.z = h.z + 2; g.peds.hurt(w1, 999, h.x, h.z, 'shot'); g.peds.hurt(w2, 1, w2.p.x + 1, w2.p.z, 'car'); d.sim(0.4);
@@ -1027,7 +1027,7 @@ await run('клавиши и фото', `
   const free = () => { if (h.car) { const o = h.car; g.leaveCar(true); V.remove(o); } P.clear(true); d.sim(0.1); };
   // ---------- свои клавиши ----------
   { d.H.kreset(); d.H.kback(); d.H.back(); eq(I.map.use === 'KeyE' && I.map.enter === 'KeyF' && g.keyName('use') === 'E', 'клавиши по умолчанию: «Дело» — E, «Сесть» — F');
-    d.H.pause(); d.H.settings(); eq(!!d.ui.el('set-body').querySelector('[data-a=keys]'), 'в настройках — кнопка «Клавиши»'); d.H.keys(); eq(d.G.state === 'keys' && d.ui.el('keys-body').querySelectorAll('.kr').length === 20, 'экран «Клавиши»: 20 действий (с этапа 13 — вид камеры, с этапа 14 — отскок)');
+    d.H.pause(); d.H.settings(); eq(!!d.ui.el('set-body').querySelector('[data-a=keys]'), 'в настройках — кнопка «Клавиши»'); d.H.keys(); eq(d.G.state === 'keys' && d.ui.el('keys-body').querySelectorAll('.kr').length === 21, 'экран «Клавиши»: 21 действие (с этапа 13 — вид камеры, с этапа 14 — перекат и укрытие)');
     d.H.kset({ k: 'use' }); eq(!!I.capture && !!d.ui.el('keys-body').querySelector('.kr.wait'), 'щелчок по клавише — ждём новую');
     key('KeyF'); eq(I.map.use === 'KeyF' && I.map.enter === 'KeyE' && S.set.keys.use === 'KeyF' && S.set.keys.enter === 'KeyE', 'F для «Дела» — «Сесть» получило E (обмен): ' + d.ui.el('k-msg').textContent);
     d.H.kset({ k: 'map' }); key('Digit1'); eq(I.map.map === 'KeyM' && d.ui.el('k-msg').className.includes('bad'), '1–6 не назначить: ' + d.ui.el('k-msg').textContent);
@@ -1327,8 +1327,9 @@ await run('бой от третьего лица', `
     const side = W(1, 0), back = W(0, -1), fwd = W(0, 1); h.aimHold = 0;
     eq(Math.abs(Math.abs(side.tw) - 1.4) < 0.05 && !side.back && back.back && Math.abs(back.tw) < 0.1 && !fwd.back && Math.abs(fwd.tw) < 0.05, 'ходьба с оружием: вбок — ноги по ходу, верх к прицелу (' + (side.tw * 57.3).toFixed(0) + '°); назад — пятится; вперёд — как обычно'); }
   { tp(e0.px, e0.pz); d.sim(0.3); const x0 = h.x, z0 = h.z, I = d.input; I.mx = -ez; I.mz = ex; const ok = g.dodge(); I.mx = 0; I.mz = 0;
-    for (let i = 0; i < 15; i++) h.walk(1 / 30, { mx: 0, mz: 0, mag: 0 }, null); const dd = Math.hypot(h.x - x0, h.z - z0);
-    eq(ok && dd > 1.5 && dd < 3.2 && !h.dodge && !g.dodge(), 'отскок в сторону: ' + dd.toFixed(1) + ' м за 0,4 с; второй сразу — нельзя'); }
+    const roll = !!(h.dodge && h.dodge.roll), clip = h.p.once && h.p.once.name, T = h.dodge ? h.dodge.T : 0;
+    for (let i = 0; i < 30 && h.dodge; i++) h.walk(1 / 30, { mx: 0, mz: 0, mag: 0 }, null); const dd = Math.hypot(h.x - x0, h.z - z0);
+    eq(ok && dd > 1.5 && dd < 3.8 && !h.dodge && !g.dodge() && (!d.people.folk || (roll && clip === 'dive')), (roll ? 'перекат (клип dive)' : 'отскок') + ' в сторону: ' + dd.toFixed(1) + ' м за ' + T.toFixed(2) + ' с; второй сразу — нельзя'); }
   { tp(e0.px, e0.pz); d.sim(0.3); for (let i = 0; i < 30; i++) h.walk(1 / 30, { mx: 0, mz: 0, mag: 0 }, null);
     const V = g.vehicles, c = V.spawn('sedan', null, h.x + ex * 4, h.z + ez * 4, 0, {}); const w = g.peds.walkers.filter(q => q.st !== 'down' && !q.held && !q.post)[3];
     w.p.x = c.x - ez * 3; w.p.z = c.z + ex * 3; w.p.y = 0; w.st = 'walk'; w.hp = 30; const pd0 = 3;
@@ -1338,6 +1339,39 @@ await run('бой от третьего лица', `
     eq(fly && !h.fly && maxH > 0.4 && hd > 6, 'взрыв машины в 4 м: герой отлетает (подлетел на ' + maxH.toFixed(1) + ' м) и встаёт в ' + hd.toFixed(1) + ' м от неё');
     eq(w.st === 'down' && pfly && maxP > 0.3 && wd > pd0 + 2 && !(g.flyers || []).length, 'прохожий, убитый взрывом, отлетает по дуге (' + maxP.toFixed(1) + ' м вверх) и падает в ' + wd.toFixed(1) + ' м от машины');
     V.remove(c); }
+  // этап 14.3: укрытие (у машины — присел, пули с той стороны — в машину; высунулся — стреляет; вдоль — гусиным шагом; прочь — вышел),
+  // колесо оружия (держат Tab — время медленнее, мышью к дробовику, отпустили — он в руке), попадания разными клипами, испуг прохожих
+  { tp(e0.px, e0.pz); d.sim(0.3); for (let i = 0; i < 30; i++) h.walk(1 / 30, { mx: 0, mz: 0, mag: 0 }, null);
+    const V = g.vehicles, nx = -ez, nz = ex, c = V.spawn('sedan', null, h.x - nx * 2.2, h.z - nz * 2.2, Math.atan2(ex, ez), {}); h.place(h.x + nx * 0.2, h.z + nz * 0.2, 0);
+    const ok = g.toggleCover(), cv = h.cover, gap = cv ? Math.hypot(h.x - cv.x, h.z - cv.z) : 0;
+    for (let i = 0; i < 6; i++) h.walk(1 / 30, { mx: 0, mz: 0, mag: 0 }, null);
+    eq(ok && cv && cv.kind === 'car' && cv.ref === c && Math.abs(gap - 0.46) < 0.02 && h.p.pose === 'crouch' && cv.nx * nx + cv.nz * nz > 0.9, 'укрытие у машины: прижался (' + gap.toFixed(2) + ' м от кузова) и присел');
+    const far = g.coverK(h.x - nx * 25, h.z - nz * 25), open = g.coverK(h.x + nx * 25, h.z + nz * 25), b0 = S.stats.coverBlock || 0, hp0 = h.health;
+    const ag = { p: { x: h.x - nx * 18, z: h.z - nz * 18, a: Math.atan2(nx, nz), y: 0 } }; g.god = false; for (let i = 0; i < 40; i++) g.copFire(ag, 'pistol'); g.god = true; const blocked = (S.stats.coverBlock || 0) - b0, lost = hp0 - h.health; h.health = hp0;
+    eq(far < 0.1 && open === 1 && blocked >= 20 && lost <= 50, 'пули из-за машины: попадание в ' + Math.round(1 / far) + ' раз реже, ' + blocked + ' из 40 — в кузов (Рико потерял ' + lost + '); с открытой стороны — как всегда');
+    for (let i = 0; i < 6; i++) { h.aimHold = 1; h.walk(1 / 30, { mx: 0, mz: 0, mag: 0 }, { x: -nx, z: -nz }); } const peek = h.peek && h.p.pose == null && h.p.act === 'aim', kp = g.coverK(h.x - nx * 25, h.z - nz * 25);
+    h.aimHold = 0; for (let i = 0; i < 4; i++) h.walk(1 / 30, { mx: 0, mz: 0, mag: 0 }, null);
+    eq(peek && kp > far && kp < 0.6 && h.p.pose === 'crouch', 'прицелился в укрытии — встаёт и стреляет (попадают в него чаще: ×' + kp.toFixed(2) + '), опустил — снова присел');
+    const x1 = h.x, z1 = h.z; for (let i = 0; i < 30; i++) h.walk(1 / 30, { mx: ex, mz: ez, mag: 1, run: false }, null); const sl = Math.hypot(h.x - x1, h.z - z1), g2 = Math.hypot(h.x - h.cover.x, h.z - h.cover.z);
+    eq(h.cover && sl > 1.2 && sl < 1.7 && Math.abs(g2 - 0.46) < 0.03 && h.p.pose === 'crouch', 'вдоль машины — гусиным шагом: ' + sl.toFixed(2) + ' м за секунду, всё так же у кузова');
+    for (let i = 0; i < 10; i++) h.walk(1 / 30, { mx: nx, mz: nz, mag: 1, run: false }, null);
+    eq(!h.cover && h.p.pose == null, 'пошёл прочь от машины — вышел из укрытия, встал'); V.remove(c);
+    tp(e0.px + nx * 0.2, e0.pz + nz * 0.2); d.sim(0.2); const C = []; M.queryColliders(h.x, h.z, 80, C); const B = C.find(o => o.tag === 'b' && o.t === 0);
+    let wall = false; if (B) for (const [fx, fz] of [[B.x1 + 1.1, (B.z0 + B.z1) / 2], [B.x0 - 1.1, (B.z0 + B.z1) / 2], [(B.x0 + B.x1) / 2, B.z1 + 1.1], [(B.x0 + B.x1) / 2, B.z0 - 1.1]]) { // середина стены: у угла бывает кадка ближе
+      tp(fx, fz); const f = g.coverFind(h.x, h.z); if (f && f.kind === 'b') { wall = g.toggleCover() && h.cover && h.cover.kind === 'b' && h.p.pose === 'crouch'; g.toggleCover(); break; } }
+    tp(e0.px, e0.pz); d.sim(0.1); const out = g.coverFind(h.x + nx * 40, h.z + nz * 40, 0.4);
+    eq(wall && !h.cover && !out, 'у стены дома — тоже укрытие; та же клавиша — выйти; в чистом поле укрытия нет'); }
+  { const W = d.WHEEL, I = d.input, U = d.ui; S.guns.shotgun = 1; S.ammo.shotgun = 14; g.cycle(1, 'pistol'); I.keys.clear(); I.stick.on = false; const lk0 = I.locked; I.locked = false; I.keys.add('Tab'); I.poll(); // клавиши и захват мыши от прошлых проверок — прочь
+    W.wheelTick(0.1, 'play'); const early = W.WH.open; W.wheelTick(0.3, 'play'); const open = W.WH.open && U.el('wheel').classList.contains('on') && g.wheelOpen, k = g.warp(1);
+    I.mouse.used = true; I.touch = false; I.mouse.x = innerWidth / 2 + Math.sin(4 * Math.PI / 3) * 120; I.mouse.y = innerHeight / 2 - Math.cos(4 * Math.PI / 3) * 120; W.wheelTick(0.02, 'play'); const sel = W.WH.sel;
+    I.keys.delete('Tab'); I.poll(); W.wheelTick(0.02, 'play'); I.mouse.used = false; I.mouse.at = -1e9; I.locked = lk0;
+    eq(!early && open && k <= 0.26 && sel === 4 && !W.WH.open && !g.wheelOpen && h.weapon === 'shotgun' && !U.el('wheel').classList.contains('on'), 'колесо оружия: держат Tab — открылось (время ×' + k.toFixed(2) + '), мышью влево-вниз — дробовик, отпустили — он в руке' + (h.weapon === 'shotgun' && sel === 4 && open && !early ? '' : ' [early ' + early + ', open ' + open + ', sel ' + sel + ', оружие ' + h.weapon + ', режим ' + h.mode + ', вниз ' + h.down + ', замер ' + d.BENCH.bench.on + ']')); g.cycle(1, 'pistol'); }
+  { const w = g.peds.walkers.filter(q => q.st !== 'down' && !q.held && !q.post)[5], P = d.people, got = new Set();
+    for (let i = 0; i < 12; i++) { w.p.once = null; P.clock += 0.15; P.hitOnce(w.p); if (w.p.once) got.add(w.p.once.name); } w.p.once = null; P.hitOnce(w.p, true); const head = w.p.once && w.p.once.name; w.p.once = null;
+    eq(!P.folk || (got.size >= 3 && head === 'hithead'), 'попадания — разными клипами: ' + [...got].join(', ') + '; в голову — ' + head); }
+  { let st = 0; const ws = g.peds.walkers.filter(q => q.st === 'walk' && !q.held && !q.post && !q.cop).slice(0, 30); for (const w of ws) { w.p.x = h.x + 6; w.p.z = h.z; w.startle = 0; } g.peds.scare(h.x, h.z, 12, 1);
+    for (const w of ws) if (w.startle > 0) st++; const fled = ws.filter(w => w.st === 'flee').length; for (const w of ws) { w.p.x += 300; w.p.dirty = true; }
+    eq(!d.people.folk || (fled === ws.length && st > 3 && st < ws.length * 0.6), 'выстрел рядом: все ' + fled + ' бегут, ' + st + ' сперва отпрыгивают (клип frightened)'); }
 `);
 
 // этап 1 «Замер и скорость»: проверка скорости по видам камеры, строка для чата, тень через кадр на средней графике, экран загрузки

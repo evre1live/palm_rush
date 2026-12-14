@@ -117,11 +117,11 @@ export class Police {
   // герой пересел в другую машину, пока его не видят: приметы не те — видят хуже, розыск тает быстрее (этап 9)
   swap() { if (!this.stars || this.seen || this.unseen < 1.5) return false; this.desc = 0; this.unseen += EVADE.swapBonus; this.stats9.swaps++; return true; }
   // урон полицейскому; true — убит
-  hurt(ag, dmg, fx, fz) {
+  hurt(ag, dmg, fx, fz, head = false) {
     if (ag.st === 'down') return false;
     ag.hp -= dmg;
     if (ag.hp <= 0) { ag.st = 'down'; ag.t = 0; const p = ag.p; p.moving = false; p.act = null; p.gun = 0; p.wpn = null; p.a = Math.atan2(fx - p.x, fz - p.z); if (ag.car) { ag.car.out = Math.max(0, (ag.car.out || 0) - 1); if (!ag.car.out) ag.car.halt = false; ag.car = null; } return true; }
-    if (!ag.car) this.people.once(ag.p, 'hit');
+    if (!ag.car) this.people.hitOnce(ag.p, head);
     return false;
   }
   step(ag, dx, dz, v, dt) {

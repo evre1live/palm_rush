@@ -46,6 +46,7 @@ import { pickLang, setLang, watch, LANG, loc, tr, untr, dict } from './lang.js';
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const QL = ['high', 'mid', 'low', 'min'];
+const WHEEL = { hold: 0.28, slow: 0.25 }, WH = { t: 0, open: false, sel: -1, ax: 0, ay: 0 }; // колесо оружия (этап 14.3)
 const AQ = { frames: 110, slow: 0.0275, skip: 50 }; // автоподбор графики: средний кадр за 110 кадров дольше 27,5 мс — уровнем ниже
 
 async function boot() {
@@ -164,7 +165,8 @@ async function boot() {
     next: () => { if (G.state === 'play') game.cycle(1); }, prev: () => { if (G.state === 'play') game.cycle(-1); },
     slot: () => { if (G.state === 'play') game.cycle(1, WORDER[input.slot - 1]); },
     cam: () => H.cam(),
-    dodge: () => { if (G.state === 'play' && !bench.on) game.dodge(); }, // отскок (этап 14)
+    dodge: () => { if (G.state === 'play' && !bench.on) game.dodge(); }, // перекат (этап 14)
+    cover: () => { if (G.state === 'play' && !bench.on) game.toggleCover(); }, // укрытие (этап 14.3)
     replay: () => H.replay(),
     retry: () => H.retry(),
     photo: () => { if (G.state === 'photo') H.photoExit(); else H.photo(); }, // фоторежим (этап 11.2)
@@ -173,7 +175,7 @@ async function boot() {
   input.onLock = (on) => { ui.root.classList.toggle('mlock', on); if (!on) G.unlockAt = performance.now(); if (!on && !G.lockSkip && G.state === 'play') H.pause(); G.lockSkip = false; }; // отпустили мышь (Esc) — пауза (этап 13.2)
   const _lk = { dx: 0, dy: 0, t: 0 }, _xp = new THREE.Vector3();
   const bench = new Bench(); bench.onDone = (line) => { ui.benchShow(false); sound.pause(true); sound.siren(0); ui.benchResult(line); };
-  input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-fire'), 'fire'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-hand'), 'hand'], [ui.el('tb-enter'), 'enter', 'enter'], [ui.el('tb-use'), 'use', 'use'], [ui.el('tb-wpn'), 'next', 'next'], [ui.el('tb-horn'), 'horn', 'horn'], [ui.el('tb-dodge'), 'dodge', 'dodge']]);
+  input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-fire'), 'fire'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-hand'), 'hand'], [ui.el('tb-enter'), 'enter', 'enter'], [ui.el('tb-use'), 'use', 'use'], [ui.el('tb-wpn'), 'next', 'next'], [ui.el('tb-horn'), 'horn', 'horn'], [ui.el('tb-dodge'), 'dodge', 'dodge'], [ui.el('tb-cover'), 'cover', 'cover']]);
   if (coarse) { input.touch = true; ui.setTouch(true); }
   input.setKeys(S.set.keys); ui.setKeys(input.map); ui.applyPad(S.set.tb); input.padK = ui.padK; // свои клавиши и кнопки телефона (этап 11.2)
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !ui.touch) { input.touch = true; ui.setTouch(true); if (mini) mini.resize(Math.round(150 * ui.hs)); } }, true);
@@ -252,6 +254,20 @@ async function boot() {
   const envHide = [];
   let last = performance.now();
   // поворот камеры мышью и пальцем (этап 13.2): мышь захвачена только от третьего лица в игре; палец — в видах «следом» и «от третьего лица»
+  // колесо оружия (этап 14.3): смену оружия (Q, Tab, «Оружие», LB/RB) держат дольше WHEEL.hold — колесо, время идёт вчетверо
+  // медленнее; мышью, стиком или клавишами — к оружию; отпустили — оно в руке (если есть)
+  function wheelTick(dt, st) {
+    const h = game.hero, can = st === 'play' && h.mode === 'foot' && !h.swim && !h.down && !bench.on;
+    if (!(input.wheelHold && can)) { if (WH.open) wheelClose(can); WH.t = 0; return; }
+    WH.t += dt;
+    if (!WH.open) { if (WH.t < WHEEL.hold) return; WH.open = true; WH.ax = WH.ay = 0; WH.sel = WORDER.indexOf(h.weapon); game.wheelOpen = true; ui.wheel(true, S, WH.sel); sound.play('click'); }
+    let dx = 0, dy = 0;
+    if (input.locked) { WH.ax += input.look.dx; WH.ay += input.look.dy; input.look.dx = input.look.dy = 0; const l = Math.hypot(WH.ax, WH.ay); if (l > 80) { WH.ax *= 80 / l; WH.ay *= 80 / l; } if (l > 20) { dx = WH.ax; dy = WH.ay; } }
+    else if (input.mouse.used && !input.touch) { dx = input.mouse.x - innerWidth / 2; dy = input.mouse.y - innerHeight / 2; if (Math.hypot(dx, dy) < 40) dx = dy = 0; }
+    if (Math.hypot(input.sx || 0, input.sy || 0) > 0.4) { dx = input.sx; dy = -input.sy; }
+    if (dx || dy) { const i = ((Math.round(Math.atan2(dx, -dy) / (Math.PI / 3)) % 6) + 6) % 6; if (i !== WH.sel) { WH.sel = i; ui.wheel(true, S, i); sound.play('click', 0.35); } }
+  }
+  function wheelClose(pick) { WH.open = false; game.wheelOpen = false; ui.wheel(false); if (pick && WH.sel >= 0 && WORDER[WH.sel] !== game.hero.weapon) game.cycle(1, WORDER[WH.sel]); }
   function camLook(st) {
     input.syncLock(); const L = input.takeLook(_lk); camv.locked = input.locked; if (st === 'play') camv.look(L.dx, L.dy, S.set.look || 1);
     input.lockWant = st === 'play' && camv.mode === 'chase' && !input.touch && !bench.on; input.lookOn = st === 'play' && (camv.mode === 'chase' || camv.mode === 'follow');
@@ -302,7 +318,7 @@ async function boot() {
     const pt = st === 'photo' ? photoTarget() : null; // фоторежим (этап 11.2): камера с перспективой облетает героя
     if (pt) { const kd = dt * 0.35; if (input.held('left')) photo.drag(-kd, 0); if (input.held('right')) photo.drag(kd, 0); if (input.held('up')) photo.drag(0, kd * 0.6); if (input.held('down')) photo.drag(0, -kd * 0.6);
       photo.eye(pt, _pe, _pt); _ps.set(_pt.x, 0, _pt.z); engine.lookPersp(_pe, _pt, _up, photo.fov, _ps, 90); }
-    camLook(st);
+    wheelTick(dt, st); camLook(st);
     const cv = pt ? null : camv.aim(st, game, shx, dt); // виды камеры (этап 13): классика, следом, от третьего лица, сверху
     camXhair(st);
     const vx = pt ? pt.x : cv.x, vz = pt ? pt.z : cv.z, vr = pt ? 70 : cv.r;
@@ -328,7 +344,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN }, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN }, WHEEL: { WHEEL, WH, wheelTick }, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame(); G.loadT = performance.now(); // для проверки скорости (этап 1): от начала загрузки страницы до меню
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

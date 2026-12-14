@@ -24,7 +24,15 @@
         "box_01": "b2923275-1e08-49be-8ca8-ea7e7692e496",
         "fall": "047ba094-a9c6-4ca7-8d3a-e783313e26f6",
         "hit_to_body_01": "6ade2339-cdef-4786-984c-c779a62d1de0",
-        "flee_01": "3e6a328a-323a-4f39-a328-b67c85386cb1"
+        "flee_01": "3e6a328a-323a-4f39-a328-b67c85386cb1",
+        "dive": "1c913502-2079-4b9c-8da6-048958754810",
+        "hit_to_head": "a5c191e5-3a0e-4895-88b4-17a8614e8329",
+        "hit_to_side": "44adb3ab-26f0-442a-a73c-2046822d91e1",
+        "hit_to_stomach": "d51ba08f-585a-4ed4-bd03-f2d232ed6a62",
+        "scared_01": "7ee7849d-4688-4d96-8160-c557dc957d7e",
+        "frightened": "025b31ff-9eab-4efc-a619-2575fb67a6e5",
+        "hurt": "0d47ecc3-79f8-4dd6-ac81-0915176a93a0",
+        "shoot": "2a100c50-e367-4bb2-b3f9-e462e71ebce0"
       }
     },
     "pr-rush": {
@@ -674,6 +682,62 @@
       "type": "animate_rig",
       "task": "13cb5a20-ffd3-483e-9b80-c00595585ae2",
       "credits": 25
+    },
+    {
+      "at": "2026-12-14T20:20:15.347Z",
+      "label": "pd-rico движение dive",
+      "type": "animate_retarget",
+      "task": "1c913502-2079-4b9c-8da6-048958754810",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-14T20:20:46.792Z",
+      "label": "pd-rico движение hit_to_head",
+      "type": "animate_retarget",
+      "task": "a5c191e5-3a0e-4895-88b4-17a8614e8329",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-14T20:21:01.000Z",
+      "label": "pd-rico движение hit_to_side",
+      "type": "animate_retarget",
+      "task": "44adb3ab-26f0-442a-a73c-2046822d91e1",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-14T20:21:35.939Z",
+      "label": "pd-rico движение hit_to_stomach",
+      "type": "animate_retarget",
+      "task": "d51ba08f-585a-4ed4-bd03-f2d232ed6a62",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-14T20:22:11.056Z",
+      "label": "pd-rico движение scared_01",
+      "type": "animate_retarget",
+      "task": "7ee7849d-4688-4d96-8160-c557dc957d7e",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-14T20:22:25.028Z",
+      "label": "pd-rico движение frightened",
+      "type": "animate_retarget",
+      "task": "025b31ff-9eab-4efc-a619-2575fb67a6e5",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-14T20:22:56.111Z",
+      "label": "pd-rico движение hurt",
+      "type": "animate_retarget",
+      "task": "0d47ecc3-79f8-4dd6-ac81-0915176a93a0",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-14T20:23:10.142Z",
+      "label": "pd-rico движение shoot",
+      "type": "animate_retarget",
+      "task": "2a100c50-e367-4bb2-b3f9-e462e71ebce0",
+      "credits": 10
     }
   ]
 }

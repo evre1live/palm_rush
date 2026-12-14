@@ -26,14 +26,14 @@ export class Foes {
   remove(a) { const i = this.list.indexOf(a); if (i >= 0) this.list.splice(i, 1); if (a.p) { a.p.foe = null; a.p.act = null; a.p.gun = 0; a.p.wpn = null; } }
   alive(a) { return a.st !== 'down'; }
   // урон: from — откуда пришёл (x, z); true — убит
-  hurt(a, dmg, fx, fz, cause = 'shot') {
+  hurt(a, dmg, fx, fz, cause = 'shot', head = false) {
     if (a.st === 'down') return false;
     a.hp -= dmg;
     if (a.hp <= 0) {
       const p = a.p; a.st = 'down'; a.t = 0; a.hostile = false; p.moving = false; p.act = null; p.gun = 0; p.wpn = null; p.a = Math.atan2(fx - p.x, fz - p.z);
       if (a.o.onDown) a.o.onDown(a, cause); return true;
     }
-    if (cause !== 'car') this.g.people.once(a.p, 'hit');
+    if (cause !== 'car') this.g.people.hitOnce(a.p, head);
     if (a.o.onHurt) a.o.onHurt(a, cause);
     return false;
   }

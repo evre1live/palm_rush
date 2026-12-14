@@ -28,13 +28,19 @@ const TRIPO = {
   bat: { src: 'pd-rico', preset: 'slash' },
   box: { src: 'pd-rico', preset: 'box_01' },
   fall: { src: 'pd-rico', preset: 'fall' },
-  hit: { src: 'pd-rico', preset: 'hit_to_body_01' }
+  hit: { src: 'pd-rico', preset: 'hit_to_body_01' },
+  // этап 14: перекат, попадания в голову, в бок, в живот, испуг (прохожий отпрыгивает от выстрела)
+  dive: { src: 'pd-rico', preset: 'dive' }, hithead: { src: 'pd-rico', preset: 'hit_to_head' }, hitside: { src: 'pd-rico', preset: 'hit_to_side' },
+  hitgut: { src: 'pd-rico', preset: 'hit_to_stomach' }, fright: { src: 'pd-rico', preset: 'frightened' }
+  // куплены на этапе 14, но в игру пока не взяты: scared_01 (сжался от страха), hurt (раненый на земле, 13,8 с),
+  // shoot (присед и стрельба, 9 с) — файлы в art/tripo/raw, задачи — в art/tripo/state.json
   // flee_01 (бегство) куплен, но цикл в нём один и стык плохой (21° на сустав) — в игру не взят
 };
 // клипы из библиотеки «Рыбака»: имя в игре → имя там
 const FROM_LIB = process.env.MOCAP_LIB ? {
   relax: 'standing_relax', look: 'look_around', sit: 'u_sit', sit_talk: 'u_sit_talk', fold: 'u_fold', talk: 'u_talk', call: 'u_call',
-  yes: 'u_yes', no: 'u_no', clap: 'clap', cheer: 'cheer', dance1: 'dance_01', dance2: 'dance_02', sad: 'frustrated_01'
+  yes: 'u_yes', no: 'u_no', clap: 'clap', cheer: 'cheer', dance1: 'dance_01', dance2: 'dance_02', sad: 'frustrated_01',
+  crouch: 'u_crouch' // этап 14: присел в укрытии (есть ещё u_kneel и u_throw — пока не нужны)
 } : {};
 const NAMES = {
   hips: /Hips$/, spine: /Spine$/, spine1: /Spine1$/, spine2: /Spine2$/, neck: /Neck$/, head: /Head$/,

@@ -10,17 +10,27 @@ export const ACTS = [
   ['map', 'Карта', 'KeyM'], ['pause', 'Пауза', 'KeyP'],
   ['replay', 'Повтор прыжка', 'KeyV'], ['retry', 'Повторить сорванное дело', 'KeyT'],
   ['photo', 'Фоторежим', 'KeyK'], ['mute', 'Музыка: вкл. и выкл.', 'KeyN'], ['cam', 'Вид камеры', 'KeyC'],
-  ['dodge', 'Отскок в сторону', 'KeyZ'],
+  ['dodge', 'Перекат в сторону', 'KeyZ'], ['cover', 'Укрытие', 'KeyX'],
 ];
 export const ALT = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', run: 'ShiftRight', enter: 'Enter', pause: 'Escape' };
 // действия-события (срабатывают в момент нажатия); остальные — удерживаемые (идти, бежать, стрелять)
-export const EVENTS = new Set(['enter', 'use', 'pause', 'horn', 'map', 'mute', 'radio', 'prev', 'next', 'replay', 'retry', 'photo', 'cam', 'dodge']);
+export const EVENTS = new Set(['enter', 'use', 'pause', 'horn', 'map', 'mute', 'radio', 'prev', 'next', 'replay', 'retry', 'photo', 'cam', 'dodge', 'cover']);
 // клавиши, которые не назначить: Esc отменяет выбор, 1–6 — оружие по номеру, системные клавиши браузера и ОС
 export const FIXED = /^(Escape|Digit[1-6]|Numpad[1-6]|Meta(Left|Right)|OS(Left|Right)|ContextMenu|F5|F11|F12|PrintScreen)$/;
 
 // клавиши действий: по умолчанию, поверх — изменённые (чужие и пустые значения отбрасываются)
 export function keyMap(over) {
   const m = {}; for (const [id, , def] of ACTS) m[id] = over && typeof over[id] === 'string' && /^[A-Za-z0-9]+$/.test(over[id]) && !FIXED.test(over[id]) ? over[id] : def;
+  // новое действие (этап 14), а его клавишу по умолчанию игрок уже отдал другому: новое берёт освободившуюся клавишу того действия
+  for (let n = 0; n < ACTS.length; n++) {
+    let moved = false;
+    for (const [id, , def] of ACTS) {
+      if (m[id] !== def || (over && typeof over[id] === 'string')) continue; // своё (сохранённое) действие игрока не трогаем
+      const o = ACTS.find(([j, , dj]) => j !== id && m[j] === def && m[j] !== dj);
+      if (o && !Object.values(m).includes(o[2])) { m[id] = o[2]; moved = true; }
+    }
+    if (!moved) break;
+  }
   if (new Set(Object.values(m)).size !== ACTS.length) for (const [id, , def] of ACTS) m[id] = def; // одна клавиша у двух действий (испорченное сохранение) — всё по умолчанию
   return m;
 }
