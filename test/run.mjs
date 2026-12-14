@@ -1567,6 +1567,31 @@ await run('тюнинг и стиль', `
   eq(['pw-cap', 'pw-fedora', 'pt-wing'].every(id => MD[id]) && MD['pd-rico'].native && MD['pd-rico'].native.top === '48c9a4', 'модели Tripo: кепка, шляпа, антикрыло; у Рико маски рубашки, цветов и стёкол (родная рубашка ' + (MD['pd-rico'].native || {}).top + ')');
 `);
 
+// этап 19 (недоделанное этапа 16 «больше разных прохожих»): пенсионер, бегунья, сёрфер и деловая дама — модели Tripo,
+// перекрашиваются по маскам, как прежние; если модель не пришла — рисуется похожим прежним видом
+await run('новые прохожие', `
+  fresh();
+  const P = d.people, F = d.FOLKP, ids = ['pd-retiree', 'pd-jogger', 'pd-surfer', 'pd-yuppie'], nw = ['retiree', 'jogger', 'surfer', 'yuppie'];
+  { const have = []; for (const id of ids) { const r = await fetch('models/' + id + '.mesh.json'); if (r.ok) { const j = await r.json(); if (j.bones && j.bones.length >= 20) have.push(id); } }
+    eq(have.length === 4, 'четыре новых вида прохожих — модели со скелетом: ' + have.join(', ')); }
+  { const M = d.MODELS, nat = ids.map(id => M[id] && M[id].native), hue = (x) => { const c = new d.THREE.Color(parseInt(x, 16)), o = {}; c.getHSL(o); return o.h * 360; };
+    eq(nw.every((k, i) => F.CAST[k] === ids[i]) && ids.every(id => M[id] && M[id].kind === 'folk' && d.FOLK_IDS.includes(id)), 'новые виды — в списке видов и среди людей манифеста');
+    eq(nat.every(n => n && hue(n.top) > 130 && hue(n.top) < 195 && hue(n.bottom) > 170 && hue(n.bottom) < 240), 'маски перекраски легли на одежду: родной верх мятный, низ голубой (' + nat.map(n => n && n.top + '/' + n.bottom).join(', ') + ')'); }
+  { const n = {}, N = 3000; for (let i = 0; i < N; i++) { const c = F.castOf(F.randomLook(F.rng(1000 + i * 7), {})); n[c] = (n[c] || 0) + 1; }
+    const f = (k) => (n[k] || 0) / N, s = (l) => l.map(k => k + ' ' + Math.round(f(k) * 100) + '%').join(', ');
+    eq(nw.every(k => f(k) > 0.015) && ['guy', 'suit', 'girl', 'lady', 'tourist'].every(k => f(k) > 0.04), 'на улицах видны все: новые — ' + s(nw) + '; прежние — ' + s(['guy', 'suit', 'girl', 'lady', 'tourist'])); }
+  { const B = (o) => F.castOf({ h: 1, top: 0x123456, legs: 'shorts', ...o });
+    eq(B({ cop: true }) === 'cop' && B({ apron: true }) === 'vendor' && ['beachF', 'beachM'].includes(B({ beach: true })) && B({ legs: 'dress', hairLong: true }) === 'lady', 'полицейский, продавец, пляж и платье — прежними видами');
+    let sk = 0, sh = 0; for (let i = 0; i < 400; i++) { const L = { h: 0.93 + i * 0.0003, top: i * 977, hairLong: true }; if (F.castOf({ ...L, legs: 'skirt' }) === 'yuppie') sk++; if (F.castOf({ ...L, legs: 'shorts' }) === 'jogger') sh++; }
+    eq(sk > 60 && sk < 340 && sh > 100 && sh < 400, 'юбка — то девушка, то деловая дама (' + sk + ' из 400); шорты с длинными волосами — чаще бегунья (' + sh + ' из 400)'); }
+  { const saved = { folk: P.folk, by: P.byCast, types: P.types };
+    P.byCast = { tourist: { id: 'pd-tourist' }, guy: { id: 'pd-guy' }, girl: { id: 'pd-girl' } }; P.types = [P.byCast.guy];
+    const t = (k) => P.typeFor({ cast: k }).id;
+    eq(t('retiree') === 'pd-tourist' && t('surfer') === 'pd-guy' && t('jogger') === 'pd-girl' && t('yuppie') === 'pd-girl', 'модели нового вида нет — пенсионер рисуется туристом, сёрфер — парнем, бегунья и деловая дама — девушкой');
+    P.byCast = { ...saved.by, retiree: { id: 'pd-retiree' } }; eq(t('retiree') === 'pd-retiree', 'модель пришла — пенсионер своей моделью');
+    P.byCast = saved.by; P.types = saved.types; P.folk = saved.folk; }
+`);
+
 await run('английский', `
   fresh(); const Lg = d.lang;
   eq(Lg.LANG === 'ru' && Lg.tr('Новая игра') === 'Новая игра', 'проверки идут по-русски: перевод выключен');

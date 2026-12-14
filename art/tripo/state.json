@@ -365,6 +365,58 @@
       ],
       "concept": "2ad91625-ed8f-4a40-9d4e-787f638f8bd8",
       "model": "c54a5a44-8581-48a7-b41e-d8babaf49a9a"
+    },
+    "pd-jogger": {
+      "concepts": [
+        {
+          "task": "dc1e6df7-728d-49c8-b1b7-bfb4d864e8d6",
+          "file": "art/tripo/raw/pd-jogger-concept1.jpg"
+        },
+        {
+          "task": "7222c8e7-8a64-45e0-a400-e1ed2c54eae4",
+          "file": "art/tripo/raw/pd-jogger-concept2.jpg"
+        }
+      ],
+      "concept": "7222c8e7-8a64-45e0-a400-e1ed2c54eae4",
+      "model": "8ef1d2e1-cbc3-4501-a7f5-420405467c8d",
+      "rig1": "92ddaa37-5971-423b-b776-3ca88e17a426"
+    },
+    "pd-surfer": {
+      "concepts": [
+        {
+          "task": "83ab7147-943b-4b1f-9e4b-420a5f1ec96c",
+          "file": "art/tripo/raw/pd-surfer-concept1.jpg"
+        }
+      ],
+      "concept": "83ab7147-943b-4b1f-9e4b-420a5f1ec96c",
+      "model": "3522bd72-713c-4300-9237-f1b9f46bdd19",
+      "rig1": "d4fe71b9-c149-4796-a11a-e0f06fe6b825"
+    },
+    "pd-retiree": {
+      "concepts": [
+        {
+          "task": "2e6dbdca-3190-4698-bb34-9f8403df1465",
+          "file": "art/tripo/raw/pd-retiree-concept1.jpg"
+        },
+        {
+          "task": "3aff24c0-5da8-42e4-be25-aefdf5ab1c2e",
+          "file": "art/tripo/raw/pd-retiree-concept2.jpg"
+        }
+      ],
+      "concept": "3aff24c0-5da8-42e4-be25-aefdf5ab1c2e",
+      "model": "ec1f87cd-3092-4848-b442-b37860c888aa",
+      "rig1": "55e56896-8901-4e72-a80a-d205cfccc194"
+    },
+    "pd-yuppie": {
+      "concepts": [
+        {
+          "task": "2551d2c0-48bb-4c86-a3a1-ab09a431ebc2",
+          "file": "art/tripo/raw/pd-yuppie-concept1.jpg"
+        }
+      ],
+      "concept": "2551d2c0-48bb-4c86-a3a1-ab09a431ebc2",
+      "model": "4e837444-4d70-425e-bc8b-00204de1b066",
+      "rig1": "4fc92d4e-4d5e-46ad-99d9-6ed7563a3f49"
     }
   },
   "ledger": [
@@ -1018,6 +1070,104 @@
       "type": "image_to_model",
       "task": "8a1b4c24-8e98-4dbf-acfa-60e1ba441cf8",
       "credits": 40
+    },
+    {
+      "at": "2026-12-14T22:58:35.861Z",
+      "label": "pd-jogger образец",
+      "type": "text_to_image",
+      "task": "dc1e6df7-728d-49c8-b1b7-bfb4d864e8d6",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T22:58:40.097Z",
+      "label": "pd-surfer образец",
+      "type": "text_to_image",
+      "task": "83ab7147-943b-4b1f-9e4b-420a5f1ec96c",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T22:58:40.101Z",
+      "label": "pd-retiree образец",
+      "type": "text_to_image",
+      "task": "2e6dbdca-3190-4698-bb34-9f8403df1465",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T22:58:44.471Z",
+      "label": "pd-yuppie образец",
+      "type": "text_to_image",
+      "task": "2551d2c0-48bb-4c86-a3a1-ab09a431ebc2",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T22:59:10.385Z",
+      "label": "pd-retiree образец",
+      "type": "text_to_image",
+      "task": "3aff24c0-5da8-42e4-be25-aefdf5ab1c2e",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T22:59:14.769Z",
+      "label": "pd-jogger образец",
+      "type": "text_to_image",
+      "task": "7222c8e7-8a64-45e0-a400-e1ed2c54eae4",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T23:01:47.189Z",
+      "label": "pd-surfer модель",
+      "type": "image_to_model",
+      "task": "3522bd72-713c-4300-9237-f1b9f46bdd19",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-14T23:01:50.871Z",
+      "label": "pd-retiree модель",
+      "type": "image_to_model",
+      "task": "ec1f87cd-3092-4848-b442-b37860c888aa",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-14T23:02:05.216Z",
+      "label": "pd-jogger модель",
+      "type": "image_to_model",
+      "task": "8ef1d2e1-cbc3-4501-a7f5-420405467c8d",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-14T23:02:07.947Z",
+      "label": "pd-yuppie модель",
+      "type": "image_to_model",
+      "task": "4e837444-4d70-425e-bc8b-00204de1b066",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-14T23:02:35.554Z",
+      "label": "pd-retiree скелет v1.0",
+      "type": "animate_rig",
+      "task": "55e56896-8901-4e72-a80a-d205cfccc194",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-14T23:02:36.630Z",
+      "label": "pd-surfer скелет v1.0",
+      "type": "animate_rig",
+      "task": "d4fe71b9-c149-4796-a11a-e0f06fe6b825",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-14T23:02:37.644Z",
+      "label": "pd-jogger скелет v1.0",
+      "type": "animate_rig",
+      "task": "92ddaa37-5971-423b-b776-3ca88e17a426",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-14T23:02:56.773Z",
+      "label": "pd-yuppie скелет v1.0",
+      "type": "animate_rig",
+      "task": "4fc92d4e-4d5e-46ad-99d9-6ed7563a3f49",
+      "credits": 25
     }
   ]
 }

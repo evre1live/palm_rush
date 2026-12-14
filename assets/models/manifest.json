@@ -5752,6 +5752,74 @@
    "W": 2.3,
    "H": 0.514,
    "name": "Пеликан в полёте"
+  },
+  "pd-retiree": {
+   "id": "pd-retiree",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4990,
+   "verts": 3256,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.72,
+   "native": {
+    "top": "5ccec9",
+    "bottom": "477071",
+    "skin": "e58e54",
+    "hair": "70543c"
+   },
+   "name": "Пенсионер"
+  },
+  "pd-jogger": {
+   "id": "pd-jogger",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4954,
+   "verts": 3592,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.68,
+   "native": {
+    "top": "84ddc3",
+    "bottom": "588ffe",
+    "skin": "eaa074",
+    "hair": "754823"
+   },
+   "name": "Бегунья"
+  },
+  "pd-surfer": {
+   "id": "pd-surfer",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4934,
+   "verts": 3677,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.8,
+   "native": {
+    "top": "7fe3ca",
+    "bottom": "4f99f4",
+    "skin": "c47549",
+    "hair": "7b3e25"
+   },
+   "name": "Сёрфер"
+  },
+  "pd-yuppie": {
+   "id": "pd-yuppie",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4986,
+   "verts": 3639,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.72,
+   "native": {
+    "top": "68d79e",
+    "bottom": "4d90ea",
+    "skin": "d7824c",
+    "hair": "4d3731"
+   },
+   "name": "Деловая дама"
   }
  }
 }

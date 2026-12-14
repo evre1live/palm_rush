@@ -67,12 +67,17 @@ export function randomLook(R, o = {}) {
 // Кто кем выглядит. Вид человека (модель из Tripo) выбирается по описанию: форма — полицейский, фартук — продавец,
 // пляж — в купальном, платье и юбка — женщины, брюки — чаще костюм, шорты — парень или турист.
 export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop', rico: 'pd-rico', mech: 'pd-mech', cashier: 'pd-cashier', thug1: 'pd-thug1', thug2: 'pd-thug2', guard: 'pd-guard', teller: 'pd-teller',
-  miguel: 'pd-miguel', rosa: 'pd-rosa', lola: 'pd-lola', burke: 'pd-burke', victor: 'pd-victor' }; // герои сюжета (этап 16): модели по сценкам-комиксам // rico — герой (этап 2): модель по концептам, со своими цветами; громилы банд, охранник и кассир банка — этап 9
+  miguel: 'pd-miguel', rosa: 'pd-rosa', lola: 'pd-lola', burke: 'pd-burke', victor: 'pd-victor', retiree: 'pd-retiree', jogger: 'pd-jogger', surfer: 'pd-surfer', yuppie: 'pd-yuppie' }; // герои сюжета (этап 16): модели по сценкам-комиксам // rico — герой (этап 2): модель по концептам, со своими цветами; громилы банд, охранник и кассир банка — этап 9
+// если модели нового вида нет — кем его рисовать (этап 19)
+const CAST_ALT = { retiree: 'tourist', surfer: 'guy', jogger: 'girl', yuppie: 'girl' };
 export function castOf(L) {
   if (L.cast) return L.cast;
   const pick = (L.h * 131.7 + ((L.top >>> 0) & 255) * 0.0137) % 1, fem = L.hairLong || L.legs === 'skirt' || L.legs === 'dress';
-  return L.cast = L.cop ? 'cop' : L.apron ? 'vendor' : L.beach ? (fem || pick > 0.56 ? 'beachF' : 'beachM') : L.legs === 'dress' ? 'lady' : fem ? 'girl'
-    : L.legs === 'pants' ? (pick < 0.55 ? 'suit' : 'guy') : pick < 0.36 ? 'tourist' : 'guy';
+  // этап 19: ещё четыре вида — пенсионер и сёрфер (шорты), бегунья (шорты, длинные волосы), деловая дама (юбка); q — второе число из того же
+  const q = (pick * 7.31) % 1;
+  return L.cast = L.cop ? 'cop' : L.apron ? 'vendor' : L.beach ? (fem || pick > 0.56 ? 'beachF' : 'beachM') : L.legs === 'dress' ? 'lady'
+    : fem ? (L.legs === 'skirt' && q < 0.45 ? 'yuppie' : L.legs === 'shorts' && q < 0.75 ? 'jogger' : 'girl')
+    : L.legs === 'pants' ? (pick < 0.55 ? 'suit' : 'guy') : pick < 0.36 ? (q < 0.4 ? 'retiree' : 'tourist') : q < 0.35 ? 'surfer' : 'guy';
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
@@ -244,7 +249,7 @@ export class People {
   // части фигурок (кроме шляп, очков и сумок) не рисуются вовсе, пока люди — модели: это два десятка вызовов отрисовки
   bodies(on) { if (this.bodyOn === on) return; this.bodyOn = on; for (const k in this.m) if (!ACC.includes(k)) this.m[k].visible = on; }
   // вид человека по его описанию; если нужная модель не пришла — парень или любая, какая есть
-  typeFor(L) { return this.byCast[castOf(L)] || this.byCast.guy || this.types[0]; }
+  typeFor(L) { const c = castOf(L); return this.byCast[c] || this.byCast[CAST_ALT[c]] || this.byCast.guy || this.types[0]; } // новый вид не загрузился — похожий прежний
   typeOf(p) { return this.typeFor(p.look); }
   // время движений одного человека: какой клип идёт, с какой скоростью, плавная смена
   animate(p, dt) {

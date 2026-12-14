@@ -524,6 +524,225 @@
    "note": "тюнинг в зале гаража (этап 19)",
    "deskew": false,
    "whole": true
+  },
+  {
+   "id": "pd-retiree",
+   "group": "person",
+   "lead": "person",
+   "name": "Пенсионер",
+   "h": 1.72,
+   "prompt": "an elderly man in his seventies, a Miami retiree, five and a half heads tall, slim, neat short white hair and a white mustache, light tanned skin, a plain mint green short-sleeve polo shirt tucked in, a brown belt, plain medium blue denim knee-length shorts, white socks pulled up high and brown leather sandals",
+   "note": "прохожие, этап 19 (недоделанное этапа 16: больше разных прохожих)",
+   "tint": {
+    "top": {
+     "hue": [
+      158,
+      195
+     ],
+     "sat": 0.25,
+     "val": 0.3,
+     "y": [
+      0.555,
+      0.88
+     ]
+    },
+    "bottom": {
+     "hue": [
+      135,
+      235
+     ],
+     "sat": 0.25,
+     "val": 0.15,
+     "y": [
+      0.28,
+      0.585
+     ]
+    }
+   },
+   "tintNote": "рубашка бирюзовее обычного (оттенок 170–180°), а у шорт низ зеленоватый — части разделены по высоте (ремень на 0,56 роста)"
+  },
+  {
+   "id": "pd-jogger",
+   "group": "person",
+   "lead": "person",
+   "name": "Бегунья",
+   "h": 1.68,
+   "prompt": "a fit young adult woman in her twenties, a morning jogger, six heads tall with long legs, big curly blonde hair held back by a white terry cloth headband, natural light tan skin on her face, arms and legs, a plain mint green sleeveless crop top, plain light blue running shorts, white socks and white sneakers",
+   "note": "прохожие, этап 19",
+   "tint": {
+    "top": {
+     "hue": [
+      140,
+      188
+     ],
+     "sat": 0.2,
+     "val": 0.3,
+     "y": [
+      0.57,
+      0.8
+     ]
+    },
+    "skin": [
+     {
+      "hue": [
+       5,
+       42
+      ],
+      "sat": 0.18,
+      "satMax": 0.75,
+      "val": 0.5,
+      "y": [
+       0,
+       0.74
+      ]
+     },
+     {
+      "hue": [
+       5,
+       33
+      ],
+      "sat": 0.18,
+      "satMax": 0.75,
+      "val": 0.5,
+      "y": [
+       0.74,
+       1.0
+      ]
+     }
+    ]
+   },
+   "tintNote": "топ мятный (оттенок 160–170°, часть выше общего порога 165°) — свой верх с ограничением по высоте; светлые волосы (30–50°) не должны попасть в кожу: выше плеч кожа только до 33°; образец перекрашен из сиреневой кожи в загар (pd-jogger-concept2-skin.jpg)"
+  },
+  {
+   "id": "pd-surfer",
+   "group": "person",
+   "lead": "person",
+   "name": "Сёрфер",
+   "h": 1.8,
+   "prompt": "a lean young adult man in his early twenties, a beach surfer, six heads tall with long legs, shaggy sun-bleached blond hair, deeply tanned skin, a plain mint green sleeveless tank top, plain light blue knee-length board shorts, a thin shell necklace and simple flip-flops",
+   "note": "прохожие, этап 19",
+   "tint": {
+    "top": {
+     "hue": [
+      140,
+      188
+     ],
+     "sat": 0.2,
+     "val": 0.3,
+     "y": [
+      0.43,
+      0.82
+     ]
+    },
+    "skin": [
+     {
+      "hue": [
+       5,
+       42
+      ],
+      "sat": 0.18,
+      "satMax": 0.75,
+      "val": 0.5,
+      "y": [
+       0,
+       0.8
+      ]
+     },
+     {
+      "hue": [
+       5,
+       34
+      ],
+      "sat": 0.18,
+      "satMax": 0.75,
+      "val": 0.5,
+      "y": [
+       0.8,
+       1.0
+      ]
+     }
+    ]
+   },
+   "tintNote": "майка мятная с уходом в бирюзу (оттенок 160–175°, выше общего порога 165°) — свой верх с ограничением по высоте; светлые волосы (40–60°) не должны попасть в кожу: выше плеч кожа только до 34°"
+  },
+  {
+   "id": "pd-yuppie",
+   "group": "person",
+   "lead": "person",
+   "name": "Деловая дама",
+   "h": 1.72,
+   "prompt": "a confident adult woman in her thirties, a 1980s businesswoman, six heads tall with long legs, big voluminous dark brown hair, warm medium brown skin, small gold earrings, a plain mint green blazer with big shoulder pads over a white blouse, a plain light blue knee-length pencil skirt and white pumps",
+   "note": "прохожие, этап 19",
+   "tint": {
+    "top": [
+     {
+      "hue": [
+       80,
+       165
+      ],
+      "sat": 0.3,
+      "val": 0.15
+     },
+     {
+      "hue": [
+       190,
+       260
+      ],
+      "sat": 0.15,
+      "val": 0.2,
+      "y": [
+       0.64,
+       0.8
+      ],
+      "x": [
+       0.15,
+       0.45
+      ]
+     }
+    ],
+    "bottom": {
+     "hue": [
+      195,
+      260
+     ],
+     "sat": 0.3,
+     "val": 0.15,
+     "y": [
+      0.25,
+      0.64
+     ]
+    },
+    "hair": [
+     {
+      "hue": [
+       340,
+       45
+      ],
+      "sat": 0.12,
+      "val": 0.1,
+      "valMax": 0.48,
+      "y": [
+       0.7,
+       1.1
+      ],
+      "close": 3
+     },
+     {
+      "hue": [
+       190,
+       250
+      ],
+      "sat": 0.1,
+      "val": 0.05,
+      "valMax": 0.5,
+      "y": [
+       0.8,
+       1.1
+      ]
+     }
+    ]
+   },
+   "tintNote": "у тёмных волос синеватый блик (оттенок 210–220°): он идёт в волосы, а не в юбку — юбка ограничена по высоте (пояс до 0,64 роста); синее пятно на левом рукаве (x 0,2–0,4) — в верх, цветом жакета"
   }
  ]
 }
