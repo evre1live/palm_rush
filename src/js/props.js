@@ -55,7 +55,7 @@ export function palmProto(seed, o = {}) {
   const pts = [];
   for (let i = 0; i <= n; i++) { const t = i / n; pts.push([lx * t * t, h * t, lz * t * t]); }
   const r0 = o.r || 0.27;
-  b.tube(pts, t => r0 * (1.0 - 0.42 * t) + (t < 0.14 ? (0.14 - t) * 0.9 * r0 : 0), 6, (i) => (i % 2 ? C.trunk : C.trunk2), { s: t => t * t * 0.1 });
+  b.tube(pts, t => r0 * (1.0 - 0.42 * t) + (t < 0.14 ? (0.14 - t) * 0.9 * r0 : 0), 6, (i) => (i % 2 ? C.trunk : C.trunk2), { s: t => 0.012 + t * t * 0.1 }); // 0,012 — весь ствол «листва»: у самой камеры тает (этап 15)
   const top = pts[n];
   b.ball(top[0], top[1] + 0.1, top[2], 0.42, 0.55, 0.42, C.palm3, { ws: 6, hs: 4, s: 0.1 });
   const nf = o.fronds || 12;

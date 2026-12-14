@@ -570,6 +570,54 @@
    "door": 0.0,
    "name": "Гидроцикл"
   },
+  "pd-thug1": {
+   "id": "pd-thug1",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6904,
+   "verts": 4469,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.86,
+   "native": {},
+   "name": "Громила «Кобр»"
+  },
+  "pd-thug2": {
+   "id": "pd-thug2",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6788,
+   "verts": 4625,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.88,
+   "native": {},
+   "name": "Громила «Акул»"
+  },
+  "pd-guard": {
+   "id": "pd-guard",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6926,
+   "verts": 4688,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.84,
+   "native": {},
+   "name": "Охранник"
+  },
+  "pd-teller": {
+   "id": "pd-teller",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6934,
+   "verts": 4996,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.76,
+   "native": {},
+   "name": "Кассир банка"
+  },
   "bt-police": {
    "id": "bt-police",
    "group": "prop",
@@ -627,6 +675,124 @@
    "cRoof": "a25c39",
    "door": 0.0,
    "name": "Сумка через плечо"
+  },
+  "pd-miguel": {
+   "id": "pd-miguel",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6870,
+   "verts": 4834,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.68,
+   "native": {},
+   "name": "Дядя Мигель"
+  },
+  "pd-lola": {
+   "id": "pd-lola",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6724,
+   "verts": 4923,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.74,
+   "native": {},
+   "name": "Лола Монтана"
+  },
+  "pd-burke": {
+   "id": "pd-burke",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6920,
+   "verts": 4732,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.88,
+   "native": {},
+   "name": "Капитан Бёрк"
+  },
+  "pd-rosa": {
+   "id": "pd-rosa",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6880,
+   "verts": 5107,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.56,
+   "native": {},
+   "name": "Тётя Роза"
+  },
+  "pd-victor": {
+   "id": "pd-victor",
+   "group": "person",
+   "kind": "folk",
+   "tris": 6990,
+   "verts": 4986,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.84,
+   "native": {},
+   "name": "Виктор Соль"
+  },
+  "pp-trash": {
+   "id": "pp-trash",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 5697,
+   "verts": 4854,
+   "bin": 97326,
+   "tex": 512,
+   "webp": 26984,
+   "webpS": 11274,
+   "box": [
+    -0.51,
+    -0.56,
+    0.56,
+    0.56
+   ],
+   "wall": [
+    -0.5,
+    -0.54,
+    0.5,
+    0.54
+   ],
+   "H": 1.07,
+   "roofY": 0.52,
+   "cWall": "4e4d4e",
+   "cRoof": "3c3a39",
+   "door": 0.0,
+   "name": "Мешки с мусором"
+  },
+  "pp-boxes": {
+   "id": "pp-boxes",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 5283,
+   "verts": 4157,
+   "bin": 85782,
+   "tex": 512,
+   "webp": 35458,
+   "webpS": 14180,
+   "box": [
+    -0.39,
+    -0.38,
+    0.62,
+    0.58
+   ],
+   "wall": [
+    -0.38,
+    -0.38,
+    0.38,
+    0.38
+   ],
+   "H": 1.22,
+   "roofY": 1.08,
+   "cWall": "be946f",
+   "cRoof": "9e7147",
+   "door": 0.0,
+   "name": "Картонные коробки"
   },
   "taxi-palma": {
    "id": "taxi-palma",
@@ -5495,114 +5661,6 @@
    "W": 2.3,
    "H": 0.514,
    "name": "Пеликан в полёте"
-  },
-  "pd-thug1": {
-   "id": "pd-thug1",
-   "group": "person",
-   "kind": "folk",
-   "tris": 6904,
-   "verts": 4469,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.86,
-   "native": {},
-   "name": "Громила «Кобр»"
-  },
-  "pd-thug2": {
-   "id": "pd-thug2",
-   "group": "person",
-   "kind": "folk",
-   "tris": 6788,
-   "verts": 4625,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.88,
-   "native": {},
-   "name": "Громила «Акул»"
-  },
-  "pd-guard": {
-   "id": "pd-guard",
-   "group": "person",
-   "kind": "folk",
-   "tris": 6926,
-   "verts": 4688,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.84,
-   "native": {},
-   "name": "Охранник"
-  },
-  "pd-teller": {
-   "id": "pd-teller",
-   "group": "person",
-   "kind": "folk",
-   "tris": 6934,
-   "verts": 4996,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.76,
-   "native": {},
-   "name": "Кассир банка"
-  },
-  "pd-miguel": {
-   "id": "pd-miguel",
-   "group": "person",
-   "kind": "folk",
-   "tris": 6870,
-   "verts": 4834,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.68,
-   "native": {},
-   "name": "Дядя Мигель"
-  },
-  "pd-lola": {
-   "id": "pd-lola",
-   "group": "person",
-   "kind": "folk",
-   "tris": 6724,
-   "verts": 4923,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.74,
-   "native": {},
-   "name": "Лола Монтана"
-  },
-  "pd-burke": {
-   "id": "pd-burke",
-   "group": "person",
-   "kind": "folk",
-   "tris": 6920,
-   "verts": 4732,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.88,
-   "native": {},
-   "name": "Капитан Бёрк"
-  },
-  "pd-rosa": {
-   "id": "pd-rosa",
-   "group": "person",
-   "kind": "folk",
-   "tris": 6880,
-   "verts": 5107,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.56,
-   "native": {},
-   "name": "Тётя Роза"
-  },
-  "pd-victor": {
-   "id": "pd-victor",
-   "group": "person",
-   "kind": "folk",
-   "tris": 6990,
-   "verts": 4986,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.84,
-   "native": {},
-   "name": "Виктор Соль"
   }
  }
 }

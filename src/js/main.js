@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { swellAt, openAt, SWELL } from './water.js';
 import { wallHit, WALLBEAM } from './wallbeam.js';
 import { SHOP_WINS, SHOPGLASS } from './shopglass.js';
-import { BACKWIN } from './buildings.js';
+import { BACKWIN, BACKKIT } from './buildings.js';
 import { Bench, BENCH, BENCH_NAMES, gpuName } from './bench.js';
 import { Engine } from './engine.js';
 import { U } from './gfx.js';
@@ -356,7 +356,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN }, WHEEL: { WHEEL, WH, wheelTick }, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame(); G.loadT = performance.now(); // для проверки скорости (этап 1): от начала загрузки страницы до меню
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

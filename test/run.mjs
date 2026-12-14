@@ -1430,6 +1430,17 @@ await run('люди крупным планом', `
   S.mission = 0; Ms.placeJob();
 `);
 
+// этап 15 «Город вблизи»: на задних стенах — кондиционеры и пожарные лестницы; у стен — мешки с мусором и коробки; листва и стволы
+// пальм у самой камеры тают (проверка — по данным, картинку смотрел глазами)
+await run('город вблизи', `
+  fresh(); g.police.off = true; g.god = true;
+  { const K = d.CAMVIEW.BACKKIT, s = K.spots[0]; eq(K.ac > 100 && K.fire > 10 && s && Number.isFinite(s.x), 'задние стены: кондиционеров ' + K.ac + ', пожарных лестниц ' + K.fire); }
+  { const T = d.DRESS.trash.list(), B = d.DRESS.boxes.list(), all = [...T, ...B]; let bad = 0, col = 0;
+    for (const q of all) { if (d.PLACES.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 4.4)) bad++; if (q.col) col++; }
+    eq(T.length > 25 && B.length > 25 && !bad && col === all.length, 'у стен: мешков с мусором ' + T.length + ', коробок ' + B.length + '; у входов в заведения — нет; на каждом месте препятствие'); }
+  { const T = d.DRESS.trash.list(); let walk = 0; for (const q of T) if (M.surface(q.x, q.z) === 'walk') walk++; eq(walk === T.length, 'мусор стоит на тротуаре, не на дороге'); }
+`);
+
 await run('английский', `
   fresh(); const Lg = d.lang;
   eq(Lg.LANG === 'ru' && Lg.tr('Новая игра') === 'Новая игра', 'проверки идут по-русски: перевод выключен');

@@ -112,9 +112,13 @@ export function makeMain(opts = {}) {
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
     patchCommon(sh, true);
-    sh.vertexShader = 'varying vec3 vWPw;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));\n vGlow = aFx.x;\n vWPw = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.vertexShader = 'varying vec3 vWPw;\nvarying float vSwy;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));\n vGlow = aFx.x;\n vSwy = aFx.y;\n vWPw = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uHdr;\nuniform float uTime;\nvarying float vGlow;\nvarying vec3 vWPw;\nuniform samplerCube uEnv; uniform vec4 uEnvK; float gWin = 0.0;')
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uHdr;\nuniform float uTime;\nuniform float uBill;\nvarying float vGlow;\nvarying float vSwy;\nvarying vec3 vWPw;\nuniform samplerCube uEnv; uniform vec4 uEnvK; float gWin = 0.0;')
+      // листва у самой камеры (этап 15): в видах с перспективой кроны пальм и кусты ближе 6,5 м тают сеткой точек — не закрывают героя
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (vSwy > 0.0 && uBill > 0.5) { float dc = distance(vWPw, cameraPosition), kf = smoothstep(2.2, 6.5, dc);
+    if (kf < 1.0 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) > kf) discard; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (vGlow > 0.02) {
     float hk = 1.0 + (uHdr - 1.0) * uNight;
@@ -140,10 +144,10 @@ export function makeMain(opts = {}) {
     float wf = (0.14 + 0.86 * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 4.0)) * gWin * uEnvK.x;
     outgoingLight = mix(outgoingLight, we, wf * 0.85);
   }`);
-    sh.uniforms.uEnv = U.uEnv; sh.uniforms.uEnvK = U.uEnvK;
+    sh.uniforms.uEnv = U.uEnv; sh.uniforms.uEnvK = U.uEnvK; sh.uniforms.uBill = U.uBill;
     aoPatch(sh); lightPatch(sh); seePatch(sh, noCut);
   };
-  m.customProgramCacheKey = () => 'main13s' + (opts.side || 0) + (opts.transparent ? 't' : '') + (noCut ? 'n' : '');
+  m.customProgramCacheKey = () => 'main15s' + (opts.side || 0) + (opts.transparent ? 't' : '') + (noCut ? 'n' : '');
   return m;
 }
 export function makeDepth(noCut = false) {

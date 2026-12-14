@@ -438,6 +438,22 @@
     "skin": [],
     "hair": []
    }
+  },
+  {
+   "id": "pp-trash",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Мешки с мусором",
+   "prompt": "a pile of four bulging shiny black plastic garbage bags tied at the top, leaning against each other, one small torn bag with a crumpled paper coffee cup and a squashed soda can lying beside the pile",
+   "h": 0.95
+  },
+  {
+   "id": "pp-boxes",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Картонные коробки",
+   "prompt": "a small stack of three worn brown cardboard boxes with brown packing tape, the top box open with flaps up, a flattened cardboard box leaning against the stack, a few crumpled newspapers on the ground in front",
+   "h": 1.1
   }
  ]
 }

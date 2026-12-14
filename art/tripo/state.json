@@ -315,6 +315,26 @@
       "concept": "7e6a554a-d385-4095-a110-68e9b7882f05",
       "model": "c6b76b72-2cf9-4810-a5b4-a4f62050538f",
       "rig1": "0d903f32-b9b2-47c8-aa9e-21678ca30dba"
+    },
+    "pp-trash": {
+      "concepts": [
+        {
+          "task": "7c931115-c035-4be2-8875-b6d1637720f7",
+          "file": "art/tripo/raw/pp-trash-concept1.jpg"
+        }
+      ],
+      "concept": "7c931115-c035-4be2-8875-b6d1637720f7",
+      "model": "c3ed9bd3-b481-4a11-8ab7-3c8b3c8a4695"
+    },
+    "pp-boxes": {
+      "concepts": [
+        {
+          "task": "5cc6e67f-2b09-4bcc-b759-b1a488527df8",
+          "file": "art/tripo/raw/pp-boxes-concept1.jpg"
+        }
+      ],
+      "concept": "5cc6e67f-2b09-4bcc-b759-b1a488527df8",
+      "model": "19c7724c-c2ca-4301-93e9-5ca888f83969"
     }
   },
   "ledger": [
@@ -898,6 +918,34 @@
       "type": "animate_rig",
       "task": "fffdbc7e-8158-47b6-ab87-38b7b0c39b64",
       "credits": 25
+    },
+    {
+      "at": "2026-12-14T21:24:23.381Z",
+      "label": "pp-trash образец",
+      "type": "text_to_image",
+      "task": "7c931115-c035-4be2-8875-b6d1637720f7",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T21:24:23.500Z",
+      "label": "pp-boxes образец",
+      "type": "text_to_image",
+      "task": "5cc6e67f-2b09-4bcc-b759-b1a488527df8",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T21:26:54.624Z",
+      "label": "pp-trash модель",
+      "type": "image_to_model",
+      "task": "c3ed9bd3-b481-4a11-8ab7-3c8b3c8a4695",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-14T21:27:02.600Z",
+      "label": "pp-boxes модель",
+      "type": "image_to_model",
+      "task": "19c7724c-c2ca-4301-93e9-5ca888f83969",
+      "credits": 40
     }
   ]
 }

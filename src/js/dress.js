@@ -8,14 +8,17 @@ import { rng } from './geom.js';
 import { halo, pool, GL } from './props.js';
 import { stanchion, rope } from './deco.js';
 import { hallCuts } from './halls.js';
+import { RAMPS } from './ramps.js';
 
 // места моделей: { x, y, z, ry, sc, v } — v — номер перекраски (см. paint)
-export const DRESS_SPOTS = { planter: [], scooter: [], fruit: [], surf: [] };
+export const DRESS_SPOTS = { planter: [], scooter: [], fruit: [], surf: [], trash: [], boxes: [] };
 export const DRESS = {
   planter: { model: 'pp-planter', list: () => DRESS_SPOTS.planter, paint: [null, 0xff7a3c, 0xb46cff, 0xff3f6a] }, // бугенвиллея розовая, оранжевая, сиреневая, алая
   scooter: { model: 'pp-scooter', list: () => DRESS_SPOTS.scooter, paint: [null, 0xff8fa8, 0xffc94a, 0x6fb8e0, 0xf4efe6] },
   fruit: { model: 'pp-fruit', list: () => DRESS_SPOTS.fruit },
   surf: { model: 'pp-surf', list: () => DRESS_SPOTS.surf },
+  trash: { model: 'pp-trash', list: () => DRESS_SPOTS.trash }, // этап 15: мешки с мусором и коробки у стен — город вблизи живой
+  boxes: { model: 'pp-boxes', list: () => DRESS_SPOTS.boxes },
 };
 export const DRESS_IDS = Object.values(DRESS).map(t => t.model);
 // плотность: вазон между пальмами и фонарями у бордюра — с такой вероятностью (по районам), мотороллеры — пачкой у входов
@@ -77,6 +80,19 @@ export function dressCity(world, beach) {
       for (let s = 14; s < e.len - 14; s += R.range(6.5, 9.5)) { if (R() > pk) continue; const p = P(s, side * (e.hw + SW - 0.75)); if (nearPlace(p[0], p[1], 3.4) || surface(p[0], p[1]) !== 'walk') continue; planter(p[0], p[1], R() * 6.28); }
     }
   }
+  // 1в) у стен (этап 15): мешки с мусором и коробки — реже вазонов, не у входов; свой счётчик случайностей: остальное — как было
+  // у трамплинов (этап 10.2) — ничего: разгон и полёт свободны (40 м назад от трамплина и 60 м вперёд, полоса 9 м)
+  const nearRamp = (x, z) => RAMPS.some(r => { const dx = x - r.x, dz = z - r.z, u = dx * r.fx + dz * r.fz, v = Math.abs(dx * r.fz - dz * r.fx); return u > -40 && u < 60 && v < 9; });
+  { const Rt = rng(1515), litter = (k, x, z, ry) => { if (nearRamp(x, z) || !clear(x, z, 0.7)) return false; const q = put(k, x, z, ry, { sc: Rt.range(0.9, 1.1) }); q.col = addCircle(x, z, 0.5, 'crate', 0, 1.0); return true; };
+    for (const e of edges) {
+      if (e.bridge || e.hwy || e.gen) continue;
+      const a = nodes[e.a], dx = e.dx, dz = e.dz, P = (s, l) => [a.x + dx * s - dz * l, a.z + dz * s + dx * l];
+      for (const side of [-1, 1]) {
+        const mid = P(e.len / 2, side * (e.hw + SW + 1.2)); if (surface(mid[0], mid[1]) !== 'block') continue;
+        for (let s = 9; s < e.len - 9; s += Rt.range(16, 28)) { if (Rt() > 0.38) continue; const p = P(s, side * (e.hw + SW - 0.6)); if (nearPlace(p[0], p[1], 4.5) || surface(p[0], p[1]) !== 'walk') continue;
+          litter(Rt() < 0.55 ? 'trash' : 'boxes', p[0], p[1], Math.atan2(dx, dz) + (side > 0 ? Math.PI : 0) + Rt.range(-0.4, 0.4)); }
+      }
+    } }
   // 2) у входов в заведения: вазоны по бокам двери, у кафе, клуба и отеля — мотороллеры у бордюра
   for (const p of PLACES) {
     if (!['rob', 'gun', 'spray', 'spot', 'home', 'hospital', 'repair', 'police'].includes(p.kind) || p.id === 'lane' || p.id === 'export') continue;

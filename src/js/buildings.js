@@ -311,6 +311,35 @@ function backWins(b, M, u0, u1, floors, gh, fh, frame, Rb, ground) {
   }
   b.pop(); BACKWIN.n += n; return n;
 }
+// задние стены вблизи (этап 15): кондиционеры под окнами верхних этажей, на высоких домах — пожарная лестница в одном пролёте:
+// железные площадки на каждом этаже с перилами и лестница между ними. Те же пролёты, что у окон (backWins)
+export const BACKKIT = { ac: 0, fire: 0, spots: [] }; // сколько всего; spots — где пожарные лестницы (x, z, нормаль; для проверок и снимков)
+const IRON = 0x2f2a36, ACC = 0xdcd8ce, GRILL = 0x67626e, ALL5 = 31;
+function backKit(b, M, u0, u1, floors, gh, fh, R) {
+  const Wd = u1 - u0; if (Wd < 3 || floors < 2) return;
+  const nb = Math.max(1, Math.round(Wd / 4.3)), bw = Wd / nb, fk = floors >= 3 && R() < 0.55 ? (R() * nb) | 0 : -1;
+  b.push(M);
+  for (let f = 1; f < floors; f++) {
+    const fl = gh + (f - 1) * fh, wv = fl + 0.95; // пол этажа и низ окна
+    for (let k = 0; k < nb; k++) {
+      const u = u0 + (k + 0.5) * bw;
+      if (k === fk) {
+        const w = Math.min(bw - 0.3, 3.0), L = u - w / 2, Rr = u + w / 2, y = fl - 0.02;
+        b.box(u, y - 0.07, 0.6, w, 0.07, 1.1, IRON, { f: ALL5 }); // площадка
+        for (const hy of [0.5, 0.98]) { b.box(u, y + hy, 1.13, w, 0.045, 0.045, IRON, { f: ALL5 }); for (const ex of [L, Rr]) b.box(ex, y + hy, 0.6, 0.045, 0.045, 1.1, IRON, { f: ALL5 }); } // перила
+        for (const px of [L, u, Rr]) b.box(px, y, 1.13, 0.05, 1.0, 0.05, IRON, { f: ALL5 }); for (const ex of [L, Rr]) b.box(ex, y, 0.08, 0.05, 1.0, 0.05, IRON, { f: ALL5 }); // стойки
+        if (f >= 2) { const lx = L + 0.45, y0 = fl - fh; for (const sx of [-0.22, 0.22]) b.box(lx + sx, y0, 0.75, 0.05, fh, 0.05, IRON, { f: ALL5 }); for (let r = 0.3; r < fh - 0.1; r += 0.32) b.box(lx, y0 + r, 0.75, 0.44, 0.035, 0.05, IRON, { f: ALL5 }); } // лестница вниз
+        if (f === 1) { BACKKIT.fire++; const e = M.elements; if (BACKKIT.spots.length < 40) BACKKIT.spots.push({ x: e[0] * u + e[8] * 1.2 + e[12], z: e[2] * u + e[10] * 1.2 + e[14], nx: e[8], nz: e[10], floors }); }
+      } else if (R() < 0.2) {
+        const ox = (R() - 0.5) * 0.7, y = wv - 0.66;
+        b.box(u + ox, y, 0.26, 0.8, 0.52, 0.48, ACC, { f: ALL5 }); b.box(u + ox, y + 0.07, 0.505, 0.64, 0.38, 0.012, GRILL, { f: 16 }); // корпус и решётка
+        for (const s of [-0.3, 0.3]) b.box(u + ox + s, y - 0.07, 0.26, 0.05, 0.07, 0.48, IRON, { f: ALL5 }); // кронштейны
+        BACKKIT.ac++;
+      }
+    }
+  }
+  b.pop();
+}
 export function building(world, x0, z0, x1, z1, o = {}) {
   const R = rng(o.seed || 1);
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
@@ -425,7 +454,9 @@ export function building(world, x0, z0, x1, z1, o = {}) {
   // были гладкими. Окна простые — рамка, подоконник и стекло (ночью часть светится); свой счётчик случайностей: остальной город тот же
   if (o.backWin !== false) { const Rb = rng((o.seed || 1) * 7 + 13), Hf = floors;
     backWins(b, frameN(x1, z0, y0), 0.3, x1 - x0 - 0.3, Hf, gh, fh, frame, Rb, o.baseY === undefined);
-    backWins(b, frameW(x0, z0, y0), 0.3, z1 - z0 - 0.3, Hf, gh, fh, frame, Rb, o.baseY === undefined); }
+    backWins(b, frameW(x0, z0, y0), 0.3, z1 - z0 - 0.3, Hf, gh, fh, frame, Rb, o.baseY === undefined);
+    const Rk = rng((o.seed || 1) * 11 + 29); // этап 15: кондиционеры и пожарные лестницы — свой счётчик случайностей
+    backKit(b, frameN(x1, z0, y0), 0.3, x1 - x0 - 0.3, Hf, gh, fh, Rk); backKit(b, frameW(x0, z0, y0), 0.3, z1 - z0 - 0.3, Hf, gh, fh, Rk); }
 
   // --- крыша
   if (roof === 'flat') {
