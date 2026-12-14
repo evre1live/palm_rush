@@ -1,5 +1,5 @@
 {
- "about": "Звуки PALM RUSH. Записи ElevenLabs: этап 5 — холст «PALM RUSH — звуки (этап 5)» (vZTBTCetHi6CNRGWzCcr); этапы 8–9 — холст «PALM RUSH — звуки (этапы 8–9)» (d7nE4JZ6Dr92xQJuDWGB); звуки, петли и музыка из «Такси» (from_game: taxi) — его холсты (поле flow). Исходники — art/audio/raw/<имя>-<дубль>.mp3. lufs — громкость в игре; use — какие дубли брать; from — из каких записей собран звук; fx — обработка (megaphone — рупор, street — эхо улицы, radio — полицейская рация); maxDur — сколько секунд записи брать; keep — петля или тема уже собрана (из «Такси») и берётся как есть из assets/audio.",
+ "about": "Звуки PALM RUSH. Записи ElevenLabs: этап 5 — холст «PALM RUSH — звуки (этап 5)» (vZTBTCetHi6CNRGWzCcr); этапы 8–9 — холст «PALM RUSH — звуки (этапы 8–9)» (d7nE4JZ6Dr92xQJuDWGB); звуки, петли и музыка из «Такси» (from_game: taxi) — его холсты (поле flow). Исходники — art/audio/raw/<имя>-<дубль>.mp3. lufs — громкость в игре; use — какие дубли брать; from — из каких записей собран звук; fx — обработка (megaphone — рупор, street — эхо улицы, radio — полицейская рация); maxDur — сколько секунд записи брать; keep — петля или тема уже собрана (из «Такси») и берётся как есть из assets/audio. Этап 18 — холст «PALM RUSH — музыка погони (этап 18)» (WX2HDCgwcK0xsdIDrST4): heat — темы погони (ls…le — петля, xfade — сведение шва), stings — короткие музыкальные сигналы.",
  "flow": "vZTBTCetHi6CNRGWzCcr",
  "sfx": [
   {
@@ -1450,6 +1450,91 @@
    "note": "латинский фристайл, майами-бас 112"
   }
  ],
+ "heat": [
+  {
+   "name": "heat_1",
+   "flow": "WX2HDCgwcK0xsdIDrST4",
+   "node": "UU5TvqziEVYsTRSFTN4v",
+   "sec": 64,
+   "takes": 1,
+   "gens": [
+    "LuwMN3m6cH0nXmU1uQtF"
+   ],
+   "lufs": -18,
+   "ls": 8.0,
+   "le": 64.0,
+   "xfade": 1.0,
+   "note": "напряжение: 1–2 звезды и поиск, когда полиция потеряла из виду; синти-вейв, 120 ударов в минуту, ре минор"
+  },
+  {
+   "name": "heat_3",
+   "flow": "WX2HDCgwcK0xsdIDrST4",
+   "node": "cLZsK4R8HyI9QFzgOfPt",
+   "sec": 64,
+   "takes": 1,
+   "gens": [
+    "F4w0zb7fzKb3xlQwkuFi"
+   ],
+   "lufs": -16.5,
+   "ls": 8.0,
+   "le": 64.0,
+   "xfade": 1.0,
+   "note": "погоня: 3–4 звезды; тот же темп и тональность"
+  },
+  {
+   "name": "heat_5",
+   "flow": "WX2HDCgwcK0xsdIDrST4",
+   "node": "nk94ltRMevbiIPHXCFou",
+   "sec": 64,
+   "takes": 1,
+   "gens": [
+    "7E4MLLeuJGsd7W7th5Em"
+   ],
+   "lufs": -15,
+   "ls": 8.0,
+   "le": 64.0,
+   "xfade": 1.0,
+   "note": "перестрелка: 5 звёзд или по герою стреляют (полиция, банды)"
+  }
+ ],
+ "stings": [
+  {
+   "name": "sting_wasted",
+   "flow": "WX2HDCgwcK0xsdIDrST4",
+   "node": "xV5D9hrKjp4ungpfbmFP",
+   "sec": 5,
+   "takes": 1,
+   "gens": [
+    "eTEipPFk51QjIw0mcvRe"
+   ],
+   "lufs": -15,
+   "note": "«Потрачено»: удар меди с падением высоты"
+  },
+  {
+   "name": "sting_busted",
+   "flow": "WX2HDCgwcK0xsdIDrST4",
+   "node": "PRo9PZlPIVUbg0JcnHdM",
+   "sec": 5,
+   "takes": 1,
+   "gens": [
+    "BwGWJQIZAgbjvSA9bQrR"
+   ],
+   "lufs": -15,
+   "note": "«Арестован»: три удара меди вниз и низкий аккорд, после щелчка наручников"
+  },
+  {
+   "name": "sting_lost",
+   "flow": "WX2HDCgwcK0xsdIDrST4",
+   "node": "tvAEwlBFk6j2beCXdEx1",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "VMGhzgrYxQ0jo9AvcgV0"
+   ],
+   "lufs": -17,
+   "note": "«Вы оторвались от погони»: светлый аккорд"
+  }
+ ],
  "spent": {
   "stage5": {
    "sfx": 62,
@@ -1472,6 +1557,10 @@
   "stage17": {
    "tts": 1701,
    "note": "40 телефонных реплик этапа 17 (20 русских и 20 английских, eleven_v3, по одному дублю): по счётчику аккаунта осталось 26 752 → 25 051"
+  },
+  "stage18": {
+   "music": 1561,
+   "note": "три темы погони по 64 с (по 480) и три коротких сигнала (38, 38, 45), eleven_music_v2_5, по одному дублю; холст «PALM RUSH — музыка погони (этап 18)» (WX2HDCgwcK0xsdIDrST4)"
   }
  }
 }

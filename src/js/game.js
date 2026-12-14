@@ -67,6 +67,9 @@ const RECOIL = { pistol: 0.16, auto: 0.07, shotgun: 0.42, boom: 0.9 };
 export const HEAD = { y: 1.5, k: 3 }; // в голову (этап 14): выше 1,5 м над ногами, урон втрое
 export const KICK = { pistol: 0.028, auto: 0.012, shotgun: 0.05, max: 0.14 }; // отдача поднимает взгляд камеры от третьего лица (рад)
 export const CINE = { shot: 4.5, back: 1.9, dolly: 0.35, fov: 38 }; // сцена перед делом (этап 17): смена плана, отступ камеры за плечо, наезд, угол зрения
+// музыка погони (этап 18): стрельба по герою (полиция, банды, охрана) копится в fightK и тает за tau секунд; больше fight — идёт перестрелка;
+// полиция не видит героя дольше calm секунд — музыка стихает до напряжения; под мостом — не дальше edge метров от края настила
+export const HEATG = { tau: 4, fight: 1.5, calm: 5, edge: 0.6 };
 // что годится в укрытие (этап 14.3): прямоугольники карты и круги (ящики, кадки, скамьи, телефонные будки)
 const COVER_BOX = { b: 1, cont: 1, stall: 1, crate: 1, wall: 1, tower: 1, ship: 1 }, COVER_RND = { crate: 1, pot: 1, bench: 1, booth: 1 };
 const SLOW = { jump: 0.5, jumpT: 2.2, jumpV: 11, dead: 0.35, deadT: 1.3, out: 0.3 };
@@ -409,6 +412,7 @@ export class Game {
   // полицейский стреляет в героя
   copFire(ag, gun) {
     const h = this.hero, p = ag.p, d = Math.hypot(h.x - p.x, h.z - p.z), smg = gun === 'smg';
+    if (d < 60) this.fightK = (this.fightK || 0) + 1; // по герою стреляют — музыка перестрелки (этап 18)
     this.sound.play(smg ? 'smg' : 'shot', 0.75 * this.vol(p.x, p.z, 70), this.pan(p.x, p.z));
     const mx = p.x + Math.sin(p.a) * 0.6, mz = p.z + Math.cos(p.a) * 0.6, my = p.y + 1.25; this.fx.muzzle(mx, my, mz, Math.sin(p.a), Math.cos(p.a), 0.8, this.night);
     let chance = clamp(0.62 - d * 0.018, 0.14, 0.6); if (h.mode === 'car' || h.mode === 'boat') chance = 0.75; else if (h.swim) chance *= 0.6; else if (h.speed > 3.5) chance *= 0.55; if (h.dodge) chance *= 0.15; // в отскоке (этап 14)
@@ -644,6 +648,20 @@ export class Game {
     if ((this.popT || 0) < this.time) { this.popT = this.time + 6; this.ui.toast(`Шипы! Пробито колёс: ${car.flat} — машина рыскает, нужен ремонт`, 2.8, 'bad'); }
   }
   // где герой прячется: в зале, под мостом (на воде), под навесами рынка, между контейнерами, в машине на стоянке
+  // уровень музыки погони (этап 18): 0 — нет, 1 — напряжение (1–2 звезды; полиция потеряла из виду), 2 — погоня (3–4), 3 — перестрелка (5 звёзд или стрельба)
+  heatLevel(h, dt) {
+    const P = this.police, s = P.stars; this.fightK = (this.fightK || 0) * Math.exp(-dt / HEATG.tau); const fight = this.fightK > HEATG.fight && !h.down;
+    if (!s) return fight ? 3 : 0;
+    let L = s >= 5 ? 3 : s >= 3 ? 2 : 1;
+    if (P.search && P.unseen > HEATG.calm) L = 1; else if (fight) L = Math.min(3, L + 1);
+    return L;
+  }
+  // герой в воде или в катере под настилом моста (этап 18: звук глуше)
+  underBridge(h = this.hero) {
+    if (!(h.mode === 'boat' || h.swim) || !seaAt(h.x, h.z)) return false;
+    for (const B of BRIDGES) if (Math.abs(h.z - B.z) < B.half + HEATG.edge && h.x > B.x0 && h.x < B.x1) return true;
+    return false;
+  }
   coverAt(h) {
     if (h.down) return null;
     if (this.halls.cur && this.halls.inside(h.x, h.z)) return COVER.hall;
@@ -1054,6 +1072,7 @@ export class Game {
     this.foes.update(dt, h); for (const e of this.foes.events) if (e.t === 'runover') { snd.play('thud', clamp(e.v / 12, 0.4, 1), this.pan(e.x, e.z)); this.fx.bonk(e.x, 1.1, e.z); if (!e.killed) this.police.crime('runover', e.x, e.z); } this.foes.events.length = 0;
     this.gangs.update(dt, h, this.aim); this.citizens.update(dt, h); this.blocks.update(dt, h, this.police.stars);
     { const ch = this.police.stars >= 3 && !h.down; if (ch !== snd.chase) { snd.chase = ch; if (h.mode === 'car') snd.retune(); } } // в погоне — своя музыка
+    this.heatL = this.heatLevel(h, dt); snd.heat(this.heatL, h.down ? 'off' : h.mode === 'car' || h.mode === 'boat' ? 'drive' : 'foot'); // музыка растёт с розыском (этап 18)
     { const A = this.shopAlarm; snd.shopAlarm(A && this.time < A.until && !h.down ? this.vol(A.x, A.z, 70) : 0, A ? this.pan(A.x, A.z) : 0); } // звонок сигнализации магазина
     this.police.update(dt, h); this.fleet.update(dt, h, this.police.stars);
     this.places.update(dt, h, this.night); this.missions.update(dt, h);

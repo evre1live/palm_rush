@@ -15,6 +15,14 @@ const NOZ = { beach: 0, port: 0, market: 0, club: 0, downtown: 0 };
 const PANNED = { siren: 1, burn: 1, alarm: 1, heli: 1, siren_amb: 1, alarm_shop: 1 }; // эти петли слышны с той стороны, где источник
 // радио за рулём (этап 9): днём — по очереди старые и новые темы, ночью — ночная и синти-вейв, в погоне (три звезды и выше) — погоня
 const RADIO = { day: ['radio_day_1', 'radio_rush_2', 'radio_day_2', 'radio_rush_4'], night: ['radio_night', 'radio_rush_1'], chase: ['radio_rush_3', 'radio_rush_1'] };
+// музыка погони (этап 18): тема на каждый уровень розыска — 1 напряжение, 2 погоня, 3 перестрелка. Все три — 120 ударов в минуту,
+// одна сетка (доля 0,5 с, такт 2 с) и одна длина, поэтому переход идёт в долю (вверх) или в такт (вниз) с того же места темы.
+// Темы держатся в памяти раскодированными с частотой rate (так в полтора раза легче, чем 48 кГц), лишние выгружаются через keep секунд.
+// Пешком тема звучит с первой звезды, за рулём и в катере — с трёх (до того играет радио); раз начавшись, держится до конца розыска.
+// up / down / stop — длина перехода, с; hold — сколько ждать, прежде чем стихнуть на уровень ниже; quiet — пауза после короткого сигнала.
+export const HEATM = { cue: [null, 'heat_1', 'heat_3', 'heat_5'], up: 0.9, down: 2.4, stop: 1.8, hold: 6, beat: 0.5, bar: 2, keep: 45, rate: 32000, fadeIn: 0.35 };
+// под мостом (этап 18): звуки города глуше (срез верхов, Гц) и с коротким отзвуком бетонного свода; музыка не меняется
+export const BRIDGE = { lp: 1800, rev: 0.3, room: 0.85 };
 
 export class Sound {
   constructor() {
@@ -22,6 +30,7 @@ export class Sound {
     this.raw = {}; this.bank = null; this.shift = 0; this.L = {}; this.scene = null; this.wantScene = 'menu'; this.nightK = 0; this.track = null; this.recMusic = !!(MAN.music && MAN.music.menu); this.ambNext = 0; this.dayFlip = 0;
     this.plays = {}; this.recs = {}; this.sirenK = 0; this.wetK = 0; this.pumpOn = false; this.chargeOn = false; // что и сколько раз просили сыграть — для проверок
     this.vbank = null; this.vclips = new Map(); this.vtok = 0; this.vmode = 'clip'; // голоса: сжатая дорожка, последние раскодированные реплики, номер последней просьбы
+    this.HB = {}; this.HBload = {}; this.HBfail = {}; this.HBused = {}; this.hv = null; this.hdownT = 0; this.quiet = 0; this.heatLog = []; // музыка погони (этап 18)
   }
   // ---------- записи ----------
   // файлы качаются заранее (пока строится город), раскодируются после первого нажатия, когда браузер разрешит звук
@@ -165,7 +174,7 @@ export class Sound {
     this.fadeTo(0, 0.12); clearTimeout(this.sw); this.sw = setTimeout(() => this.nextTrack(true), 450);
   }
   // погоня началась или кончилась (этап 9): за рулём — сразу другая тема
-  retune() { if (!this.mel || this.scene !== 'drive' || !this.recMusic) return; this.fadeTo(0, 0.15); clearTimeout(this.sw); this.sw = setTimeout(() => { if (this.scene === 'drive') this.nextTrack(); }, 500); }
+  retune() { if (!this.mel || this.scene !== 'drive' || !this.recMusic || this.hv) return; this.fadeTo(0, 0.15); clearTimeout(this.sw); this.sw = setTimeout(() => { if (this.scene === 'drive') this.nextTrack(); }, 500); }
   fadeTo(v, tau) { const g = this.mfade.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, tau); }
   nextTrack(back) {
     const a = this.mel; if (!a || !this.recMusic) return; clearTimeout(this.sw);
@@ -183,7 +192,7 @@ export class Sound {
     a.src = url; g.cancelScheduledValues(t); g.setValueAtTime(0.0001, t); g.setTargetAtTime(this.tm.gain || 1, t, 0.25);
     this.playMusic();
   }
-  playMusic() { const a = this.mel; if (!a || !this.recMusic || !this.musicOn || this.muted || document.hidden || this.scene === 'foot') return; const p = a.play(); if (p && p.catch) p.catch(() => {}); }
+  playMusic() { const a = this.mel; if (!a || !this.recMusic || !this.musicOn || this.muted || document.hidden || this.scene === 'foot' || this.hv) return; const p = a.play(); if (p && p.catch) p.catch(() => {}); }
   // за секунду с небольшим до конца записи — плавный уход и следующая тема
   musicTime() {
     const a = this.mel, m = this.tm; if (!m) return;
@@ -206,6 +215,72 @@ export class Sound {
     }).catch(() => { if (this.tm === tok) this.musicOff(); });
   }
   musicOff() { if (this.recMusic) { this.recMusic = false; if (this.mel) this.mel.pause(); console.warn('Музыка не загрузилась — играет музыка из кода.'); } }
+  // ---------- музыка погони (этап 18) ----------
+  // L — уровень розыска для музыки (0…3, считает game.heatLevel), place — 'foot' пешком, 'drive' за рулём или в катере, 'off' — не в игре
+  heat(L, place) {
+    const c = this.ctx; if (!c || !MAN.heat) return; const now = c.currentTime;
+    if (L >= 1) { for (const n of [HEATM.cue[Math.min(3, L)], HEATM.cue[Math.min(3, L + 1)]]) { this.heatLoad(n); if (this.HB[n]) this.HBused[n] = now; } this.stingLoad(); } // эта тема и следующая — наготове
+    if (now > (this.hgc || 0)) { this.hgc = now + 5; for (const n of Object.keys(this.HB)) if ((!this.hv || this.hv.name !== n) && now - (this.HBused[n] || 0) > HEATM.keep) delete this.HB[n]; }
+    let want = place === 'foot' ? L : place === 'drive' ? (this.hv || L >= 2 ? L : 0) : 0;
+    if (now < this.quiet || !this.musicOn || this.muted || this.mv <= 0.001) want = 0;
+    let name = HEATM.cue[want] || null; while (name && !MAN.heat[name] && want > 1) name = HEATM.cue[--want]; // нет темы — ближайшая ниже
+    if (name && !MAN.heat[name]) name = null;
+    const cur = this.hv ? this.hv.name : null; if (cur) this.HBused[cur] = now;
+    if (name === cur) { this.hdownT = 0; return; }
+    const lv = n => n ? HEATM.cue.indexOf(n) : 0;
+    if (lv(name) < lv(cur) && place !== 'off' && now >= this.quiet) { if (!this.hdownT) this.hdownT = now + HEATM.hold; if (now < this.hdownT) return; } // стихает не сразу
+    this.hdownT = 0;
+    if (name && !this.HB[name]) return; // тема ещё грузится — пока играет прежняя
+    this.heatSwitch(name, !cur ? HEATM.fadeIn : !name ? (place === 'off' || now < this.quiet ? 0.3 : HEATM.stop) : lv(name) > lv(cur) ? HEATM.up : HEATM.down);
+  }
+  // место в теме через t секунд после её нуля: вступление (до ls) играет один раз, дальше — круг ls…le
+  heatPos(m, t) { return t < m.le ? Math.max(0, t) : m.ls + (t - m.ls) % (m.le - m.ls); }
+  heatSwitch(name, xf) {
+    const c = this.ctx, now = c.currentTime, old = this.hv; let at = now + 0.03, off = 0;
+    if (old && name) { // вверх — с ближайшей доли, вниз — с ближайшего такта; новая тема — с того же места, что и прежняя
+      const q = HEATM.cue.indexOf(name) > HEATM.cue.indexOf(old.name) ? HEATM.beat : HEATM.bar, p = now - old.t0;
+      const k = Math.ceil((p + 0.06) / q) * q; at = old.t0 + k; off = this.heatPos(MAN.heat[name], this.heatPos(old.m, k));
+    }
+    if (old) { const g = old.g.gain, t0 = old && name ? at : now; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setValueAtTime(g.value, t0); g.linearRampToValueAtTime(0, t0 + xf); try { old.src.stop(t0 + xf + 0.05); } catch (e) { /* уже остановлена */ } }
+    this.hv = null;
+    if (name) {
+      const m = MAN.heat[name], src = c.createBufferSource(), g = c.createGain(); src.buffer = this.HB[name]; src.loop = true; src.loopStart = m.ls; src.loopEnd = m.le;
+      g.gain.value = 0; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(m.gain || 1, at + xf); src.connect(g); g.connect(this.hbus);
+      src.start(at, off); this.hv = { name, src, g, m, t0: at - off }; this.HBused[name] = now;
+    }
+    this.heatLog.push({ t: now, at, name, off, xf }); if (this.heatLog.length > 40) this.heatLog.shift();
+    this.radioHeat(!!name, name ? 0 : xf);
+  }
+  // радио на время погони молчит: запоминает, где остановилось, и потом продолжает с того же места
+  radioHeat(on, wait) {
+    if (!this.mel || this.scene !== 'drive') return;
+    if (on) { if (this.mel.paused) return; if (this.track && this.track !== 'menu') this.radioAt = { name: this.track, t: this.mel.currentTime }; this.fadeTo(0, 0.25); clearTimeout(this.sw); this.sw = setTimeout(() => { if (this.hv && this.mel) this.mel.pause(); }, 900); }
+    else { clearTimeout(this.sw); this.sw = setTimeout(() => { if (this.scene === 'drive' && !this.hv) this.nextTrack(true); }, Math.max(0.4, wait + Math.max(0, this.quiet - this.ctx.currentTime)) * 1000); }
+  }
+  heatLoad(name) {
+    const m = name && MAN.heat && MAN.heat[name]; if (!m || this.HB[name] || this.HBload[name] || this.HBfail[name] || typeof fetch !== 'function') return;
+    this.HBload[name] = fetch(BASE + m.file).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => this.decLow(b)).then(ab => { this.HB[name] = ab; this.HBused[name] = this.ctx.currentTime; })
+      .catch(e => { this.HBfail[name] = true; console.warn('Музыка погони ' + name + ' не загрузилась.', e && e.message); }).then(() => { delete this.HBload[name]; });
+  }
+  // раскодировать с меньшей частотой: буфер из «тихого» контекста играет и в обычном (браузер пересчитает частоту сам)
+  decLow(buf) {
+    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (OC && HEATM.rate) { try { const oc = new OC(2, 1, HEATM.rate); return new Promise((res, rej) => { const r = oc.decodeAudioData(buf, res, rej); if (r && r.catch) r.catch(() => {}); }).catch(() => this.dec(buf)); } catch (e) { /* такой частоты нет — как обычно */ } }
+    return this.dec(buf);
+  }
+  stingLoad() {
+    if (this.SB || !MAN.sting || typeof fetch !== 'function') return; this.SB = {};
+    for (const [n, m] of Object.entries(MAN.sting)) fetch(BASE + m.file).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => this.dec(b)).then(ab => { this.SB[n] = ab; }).catch(() => {});
+  }
+  // короткий музыкальный сигнал: 'wasted', 'busted', 'lost'; тема погони уходит, радио ждёт, пока он отзвучит. false — сигнала нет (играет прежний звук)
+  sting(kind, delay = 0) {
+    const c = this.ctx, n = 'sting_' + kind, m = MAN.sting && MAN.sting[n], ab = this.SB && this.SB[n]; if (!c || !m || !ab || !this.musicOn || this.muted || this.mv <= 0.001) return false;
+    const t = c.currentTime + delay, src = c.createBufferSource(), g = c.createGain(); src.buffer = ab; g.gain.value = m.gain || 1; src.connect(g); g.connect(this.hbus); src.start(t);
+    this.quiet = t + m.dur * (kind === 'lost' ? 0.6 : 1); this.stings = (this.stings || 0) + 1; this.lastSting = kind;
+    if (this.hv) this.heatSwitch(null, kind === 'lost' ? HEATM.stop : 0.3);
+    else if (this.mel && this.scene === 'drive' && !this.mel.paused) { this.radioHeat(true, 0); this.radioHeat(false, 0); } // радио смолкает на время сигнала
+    return true;
+  }
   // вкладку свернули — тишина; вернулись или нажали что-нибудь — звук продолжается
   watch() {
     document.addEventListener('visibilitychange', () => {
@@ -228,8 +303,10 @@ export class Sound {
       // ограничитель на самом выходе: несколько громких звуков разом не должны хрипеть
       this.lim = c.createDynamicsCompressor(); this.lim.threshold.value = -4; this.lim.knee.value = 0; this.lim.ratio.value = 20; this.lim.attack.value = 0.001; this.lim.release.value = 0.12;
       this.master.connect(this.lim); this.lim.connect(c.destination);
-      this.sfx = c.createGain(); this.sfx.gain.value = this.sv; this.sfx.connect(this.master);
+      this.sfx = c.createGain(); this.sfx.gain.value = this.sv;
+      this.muff = c.createBiquadFilter(); this.muff.type = 'lowpass'; this.muff.frequency.value = 20000; this.muff.Q.value = 0.5; this.sfx.connect(this.muff); this.muff.connect(this.master); // под мостом — глуше
       this.mus = c.createGain(); this.mus.gain.value = this.mv * MUS; this.mus.connect(this.master);
+      this.hbus = c.createGain(); this.hbus.gain.value = 1; this.hbus.connect(this.mus); // музыка погони и короткие сигналы
       this.syn = c.createGain(); this.syn.gain.value = 0.55; this.syn.connect(this.mus); // музыка из кода (запас) звучит тише записанной
       // эхо для музыки
       this.delay = c.createDelay(1.5); this.delay.delayTime.value = 0.45; this.fb = c.createGain(); this.fb.gain.value = 0.33; const dl = c.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 2600;
@@ -318,7 +395,9 @@ export class Sound {
   }
   // пространство: 'open' — город; 'hall' — зал гаража: ко всем звукам добавляется отзвук помещения
   space(kind) {
-    if (kind === this.spaceK) return; this.spaceK = kind; const c = this.ctx; if (!c) return; const t = c.currentTime;
+    if (kind === this.spaceK) return; const was = this.spaceK; this.spaceK = kind; const c = this.ctx; if (!c) return; const t = c.currentTime;
+    if (kind === 'bridge' || was === 'bridge') this.bridge(kind === 'bridge');
+    if (kind === 'bridge') return;
     clearTimeout(this.revOff);
     if (kind === 'hall') {
       if (!this.rev) { this.rev = c.createConvolver(); this.rev.buffer = this.room(1.4); this.revg = c.createGain(); this.revg.gain.value = 0; this.sfx.connect(this.rev); this.rev.connect(this.revg); this.revg.connect(this.master); }
@@ -327,6 +406,14 @@ export class Sound {
       this.revg.gain.setTargetAtTime(0, t, 0.2);
       this.revOff = setTimeout(() => { if (this.spaceK !== 'hall' && this.rev) { try { this.sfx.disconnect(this.rev); } catch (e) { /* уже отключена */ } this.rev = null; this.revg = null; } }, 2500);
     }
+  }
+  // под мостом (этап 18): у звуков города срезаны верхи, к ним — короткий отзвук свода; вышел — через пару секунд свёртка отключается
+  bridge(on) {
+    const c = this.ctx; if (!c || !this.muff) return; const t = c.currentTime; clearTimeout(this.brevOff);
+    this.muff.frequency.cancelScheduledValues(t); this.muff.frequency.setTargetAtTime(on ? BRIDGE.lp : 20000, t, on ? 0.15 : 0.3);
+    if (on && !this.brev) { this.brev = c.createConvolver(); this.brev.buffer = this.room(BRIDGE.room); this.brevg = c.createGain(); this.brevg.gain.value = 0; this.sfx.connect(this.brev); this.brev.connect(this.brevg); this.brevg.connect(this.muff); }
+    if (this.brevg) this.brevg.gain.setTargetAtTime(on ? BRIDGE.rev : 0, t, 0.2);
+    if (!on && this.brev) this.brevOff = setTimeout(() => { if (this.spaceK !== 'bridge' && this.brev) { try { this.sfx.disconnect(this.brev); } catch (e) { /* уже отключена */ } this.brev = null; this.brevg = null; } }, 2500);
   }
   // отклик помещения для отзвука: шум с затуханием, ранние отражения чуть громче
   room(sec) {
@@ -464,7 +551,9 @@ export class Sound {
       case 'shot': case 'smg': case 'rifle': case 'shotgun': case 'explode': if (R(name, k, jit(0.08), pan)) return; break;
       case 'glass': case 'ping': case 'clang': case 'wood': case 'punch': case 'thud': case 'swing': case 'empty': case 'fire': case 'bag': if (R(name, k, jit(0.1), pan)) return; break;
       case 'notes': R('notes', k, jit(0.08), pan); return; // шелест купюр — только записью: без неё хватает кассы
-      case 'busted': if (R('busted')) { for (const [f, d] of [[392, 0], [311, 0.18], [233, 0.36]]) this.tone('square', f, f, t + 0.5 + d, 0.16, 0.07); return; } break; // наручники, потом прежний сигнал
+      case 'busted': if (R('busted')) { if (!this.sting('busted', 0.45)) for (const [f, d] of [[392, 0], [311, 0.18], [233, 0.36]]) this.tone('square', f, f, t + 0.5 + d, 0.16, 0.07); return; } break; // наручники, потом музыкальный сигнал (этап 18) или прежний
+      case 'wasted': if (this.sting('wasted')) return; break; // «Потрачено» — музыкальный сигнал (этап 18); нет его — прежний синтез
+      case 'clear': if (this.sting('lost')) return; break; // оторвались от погони
       case 'alarm': if (this.alarm(6, k, pan)) return; name = 'shop_alarm'; break; // автосигнализация воет 6 с
       case 'mission': if (R('fanfare')) return; name = 'buy'; break;
       case 'jack': R('door_open', 1, jit(0.1)); return;
@@ -556,7 +645,7 @@ export class Sound {
   }
   // ---------- музыка ----------
   tick() {
-    const c = this.ctx; if (!c || this.recMusic || !this.musicOn || this.muted || this.mv <= 0.001 || c.state !== 'running') { if (c) this.next = Math.max(this.next, c.currentTime + 0.1); return; }
+    const c = this.ctx; if (!c || this.recMusic || this.hv || !this.musicOn || this.muted || this.mv <= 0.001 || c.state !== 'running') { if (c) this.next = Math.max(this.next, c.currentTime + 0.1); return; }
     const S16 = 60 / 100 / 4;
     if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.3) { this.seq(this.step, this.next, S16); this.step++; this.next += S16; }

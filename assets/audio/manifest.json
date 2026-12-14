@@ -2269,5 +2269,48 @@
     0.1622
    ]
   }
+ },
+ "heat": {
+  "heat_1": {
+   "file": "heat-heat_1.mp3",
+   "dur": 64.3,
+   "ls": 8.0,
+   "le": 64.0,
+   "bar": 2.0,
+   "gain": 0.598
+  },
+  "heat_3": {
+   "file": "heat-heat_3.mp3",
+   "dur": 64.3,
+   "ls": 8.0,
+   "le": 64.0,
+   "bar": 2.0,
+   "gain": 0.623
+  },
+  "heat_5": {
+   "file": "heat-heat_5.mp3",
+   "dur": 64.3,
+   "ls": 8.0,
+   "le": 64.0,
+   "bar": 2.0,
+   "gain": 0.614
+  }
+ },
+ "sting": {
+  "sting_wasted": {
+   "file": "sting-sting_wasted.mp3",
+   "dur": 4.201,
+   "gain": 1
+  },
+  "sting_busted": {
+   "file": "sting-sting_busted.mp3",
+   "dur": 5.258,
+   "gain": 1
+  },
+  "sting_lost": {
+   "file": "sting-sting_lost.mp3",
+   "dur": 5.201,
+   "gain": 1
+  }
  }
 }

@@ -31,11 +31,11 @@ import { carMaterials } from './car.js';
 import { Car } from './cars.js';
 import { CARS } from './vehicles.js';
 import { GarageHall } from './garage.js';
-import { Sound } from './audio.js';
+import { Sound, HEATM, BRIDGE } from './audio.js';
 import { Input } from './input.js';
 import { UI, LOAD_TIPS } from './ui.js';
 import { Minimap } from './minimap.js';
-import { Game } from './game.js';
+import { Game, HEATG } from './game.js';
 import { S, load, save, reset, hasSave, exportCode, importCode, adopt } from './save.js';
 import { WORDER } from './combat.js';
 import { Replay } from './replay.js';
@@ -300,12 +300,13 @@ async function boot() {
     ui.tick(dt);
     const gdt = live ? game.warp(dt) : dt; // остановка кадра на ударе и замедление на трюке: игра идёт медленнее настоящего времени
     if (live) { const n = G.steps || 1; for (let i = 0; i < n; i++) game.step(gdt); } else if (st === 'menu') game.idle(dt);
+    if (!live) sound.heat(0, 'off'); // меню, сцена, гараж — музыка погони уходит (этап 18)
     if (st === 'replay') { if (!car || !replay.step(dt, car)) H.replayexit(); else { const k = 1 - Math.exp(-dt * 6); game.cam.x += (car.x - game.cam.x) * k; game.cam.z += (car.z - game.cam.z) * k; game.zoom += (S.set.zoom * replay.zoomK() - game.zoom) * k; } }
     { const rt = st === 'play' && game.missions.canRetry(); ui.retryOffer(rt); ui.replayOffer(!rt && st === 'play' && !!car && !!replay.offer && game.time < replay.offer.until); }
     U.uTime.value = game.time;
     if (st === 'garage' && game.hall) { sound.ambient(game.night, 0, 'garage', 0); sound.space('hall'); game.hall.update(dt); hallMech(true); game.hall.render(); window.__frames = (window.__frames || 0) + 1; return; } // зал гаража (этап 4): свой гул и отзвук (этап 5)
     hallMech(false); // механик вернулся к воротам гаража (этап 16)
-    sound.space('open');
+    sound.space(st === 'play' && game.underBridge() ? 'bridge' : 'open'); // под мостом звук глуше (этап 18)
     const ng = game.night, wx = game.weather, at = game.atmos;
     // звук: мотор, море, дождь
     if (st === 'play' && car) { sound.boat(0, 0, false); sound.engine(car.speed / car.P.vmax, input.abs ? input.abs.mag : (Math.abs(car.speed) < 1 || input.thr * car.vf > 0 ? Math.abs(input.thr) : 0), car.skid, true); }
@@ -360,7 +361,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame(); G.loadT = performance.now(); // для проверки скорости (этап 1): от начала загрузки страницы до меню
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

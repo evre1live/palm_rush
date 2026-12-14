@@ -371,6 +371,40 @@ def build():
         shutil.copyfile(src, os.path.join(OUT, f)); n = os.path.getsize(os.path.join(OUT, f))
         man['music'][s['name']] = {'file': f, 'dur': round(len(x) / SR, 2), 'start': round(max(0, a / SR - 0.02), 2), 'end': round(end, 2), 'gain': round(gain, 3)}
         print(f"  {f}: {len(x) / SR:.1f} с, играет {a / SR:.2f}–{end:.2f}, громкость {lk:.1f} LUFS → усиление {gain:.2f} → {lk + db(gain):.1f}, {n // 1024} КБ")
+    # ---- музыка погони (этап 18): три темы одного темпа (120 ударов в минуту, такт 2 с, фраза 8 с) — игра держит
+    #      их в памяти и крутит отрезок ls…le по кругу; при первом входе тема играет с начала. Шов сведён здесь:
+    #      последняя секунда петли плавно переходит в секунду перед ls, а после le в файле лежит начало петли —
+    #      поэтому прыжок le → ls не слышен, даже если раскодировщик браузера сдвинет запись на десятки миллисекунд
+    man['heat'] = {}
+    for s in cfg.get('heat', []):
+        files = takes(s['name'])
+        if not files: print(f"  {s['name']}: нет записи"); continue
+        x = decode(os.path.join(raw_dir(), files[(s.get('use') or [1])[0] - 1]), 2).astype(np.float64)
+        a, b = int(round(s['ls'] * SR)), min(len(x), int(round(s['le'] * SR))); nx = int(round(s.get('xfade', 1.0) * SR))
+        y = x[:b].copy(); w = (0.5 - 0.5 * np.cos(np.linspace(0, np.pi, nx)))[:, None]
+        y[b - nx: b] = y[b - nx: b] * (1 - w) + x[a - nx: a] * w
+        y = np.concatenate([y, x[a: a + int(0.3 * SR)]])
+        lk = loud_gated(y[:b]); gain = float(np.clip(amp(s.get('lufs', -16.0) - lk), 0.3, 1.0))
+        pk = np.abs(y).max()
+        if pk > 0.97: y *= 0.97 / pk
+        f = f"heat-{s['name']}.mp3"; n = encode(y.astype(np.float32), os.path.join(OUT, f), s.get('kbps', 160))
+        man['heat'][s['name']] = {'file': f, 'dur': round(len(y) / SR, 3), 'ls': round(a / SR, 6), 'le': round(b / SR, 6), 'bar': s.get('bar', 2.0), 'gain': round(gain, 3)}
+        print(f"  {f}: петля {a / SR:.2f}–{b / SR:.2f} с, шов {nx / SR:.2f} с, громкость {lk:.1f} LUFS → усиление {gain:.2f}, {n // 1024} КБ")
+    # ---- короткие музыкальные сигналы (этап 18): «Потрачено», «Арестован», «Оторвались» — тишина по краям срезана, конец затухает
+    man['sting'] = {}
+    for s in cfg.get('stings', []):
+        files = takes(s['name'])
+        if not files: print(f"  {s['name']}: нет записи"); continue
+        x = decode(os.path.join(raw_dir(), files[(s.get('use') or [1])[0] - 1]), 2).astype(np.float64)
+        a, b = active(x.mean(1), -48)
+        y = x[max(0, a - int(0.005 * SR)): min(len(x), b + int(0.05 * SR))].copy()
+        if s.get('max'): y = y[: int(s['max'] * SR)]
+        fo = min(len(y) // 3, int(s.get('fade', 0.6) * SR)); y[-fo:] *= (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, fo)))[:, None]
+        # громкость выравнивается в самом файле (тихий сигнал можно и усилить), пик — не выше −1 дБ
+        lk = loud_gated(y); k = min(amp(s.get('lufs', -16.0) - lk), amp(-1.0) / max(np.abs(y).max(), 1e-6)); y *= k
+        f = f"sting-{s['name']}.mp3"; n = encode(y.astype(np.float32), os.path.join(OUT, f), s.get('kbps', 160))
+        man['sting'][s['name']] = {'file': f, 'dur': round(len(y) / SR, 3), 'gain': 1}
+        print(f"  {f}: {len(y) / SR:.2f} с (звучало {a / SR:.2f}–{b / SR:.2f}), громкость {lk:.1f} → {loud_gated(y):.1f} LUFS ({db(k):+.1f} дБ), пик {db(np.abs(y).max()):.1f} дБ, {n // 1024} КБ")
     json.dump(man, open(os.path.join(OUT, 'manifest.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     tot = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith('.mp3'))
     print(f"манифест: assets/audio/manifest.json; всего {tot / 1e6:.2f} МБ")
@@ -449,6 +483,17 @@ def check():
     for n, m in man['music'].items():
         ok = os.path.exists(os.path.join(OUT, m['file'])) and 0 <= m['start'] < m['end'] <= m['dur'] + 0.01 and 0.3 <= m['gain'] <= 1.0
         if not ok: print('  музыка: непорядок в описании', n, m); bad += 1
+    for n, m in man.get('heat', {}).items():  # темы погони (этап 18): после конца петли в файле — её начало, ступенька на шве не больше обычной
+        z = decode(os.path.join(OUT, m['file']), 2); i, j, k = int(round(m['le'] * SR)), int(round(m['ls'] * SR)), int(0.25 * SR)
+        sa, sb = z[i: i + k].mean(1), z[j: j + k].mean(1); cc = float(np.dot(sa, sb) / (np.linalg.norm(sa) * np.linalg.norm(sb) + 1e-9))
+        st = float(np.abs(z[i - 1] - z[j]).max()); typ = float(np.percentile(np.abs(np.diff(z[j - k: j + k], axis=0)).max(1), 99))
+        ok = cc > 0.9 and st <= typ and 0 < m['ls'] < m['le'] <= m['dur'] and 0.3 <= m['gain'] <= 1.0
+        print(f"  {m['file']}: после конца петли — её начало (схожесть {cc:.3f}), ступенька на шве {st:.4f} (99 % обычных — до {typ:.4f})" + ('' if ok else ' — НЕ ТАК'))
+        bad += not ok
+    for n, m in man.get('sting', {}).items():
+        z = decode(os.path.join(OUT, m['file']), 2); tail = db(np.abs(z[-int(0.05 * SR):]).max()); pk = db(np.abs(z).max())
+        ok = 1.0 < m['dur'] < 12 and tail < pk - 20 and pk < 0.5
+        print(f"  {m['file']}: {m['dur']:.2f} с, пик {pk:.1f} дБ, конец {tail:.1f} дБ" + ('' if ok else ' — НЕ ТАК')); bad += not ok
     print('проверка пройдена' if not bad else f'замечаний: {bad}')
     return bad
 
@@ -458,8 +503,8 @@ def fake():
     cfg = json.load(open(os.path.join(A, 'sounds.json'), encoding='utf8'))
     d = os.path.join(A, 'raw-fake'); os.makedirs(d, exist_ok=True)
     k = 0
-    for grp in ('sfx', 'loops', 'music'):
-        for s in cfg[grp]:
+    for grp in ('sfx', 'loops', 'music', 'heat', 'stings'):
+        for s in cfg.get(grp, []):
             for t in range(1, s.get('takes', 1) + 1):
                 n = int(s['sec'] * SR); tt = np.arange(n) / SR; f0 = 220 * 2 ** ((k % 24) / 12); k += 1
                 x = 0.5 * np.sin(2 * np.pi * f0 * tt)

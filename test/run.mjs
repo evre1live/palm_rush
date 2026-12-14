@@ -1469,6 +1469,54 @@ await run('сцены на движке', `
   P.hasCast = hc; S.mission = 0; Ms.placeJob();
 `);
 
+await run('музыка погони', `
+  // этап 18: тема на каждый уровень розыска, переходы в долю и в такт, радио молчит на время погони, короткие сигналы, звук под мостом
+  fresh(); g.police.off = true; g.god = true; const snd = d.sound, MF = snd.manifest(), HM = d.HEAT.HEATM, HG = d.HEAT.HEATG, BR = d.HEAT.BRIDGE, P = g.police;
+  const wait = ms => new Promise(r => setTimeout(r, ms)), last = () => snd.heatLog[snd.heatLog.length - 1], hold0 = HM.hold, mu0 = snd.muted, mo0 = snd.musicOn;
+  snd.muted = false; snd.musicOn = true; snd.quiet = 0; snd.heat(0, 'off');
+  eq(HM.cue.slice(1).every(n => MF.heat[n] && MF.heat[n].ls === 8 && MF.heat[n].le === 64 && MF.heat[n].gain > 0.3) && ['sting_wasted', 'sting_busted', 'sting_lost'].every(n => MF.sting[n] && MF.sting[n].dur > 3), 'в описи три темы погони (петля 8–64 с) и три коротких сигнала');
+  // уровни: звёзды, поиск, стрельба
+  { const lv = () => g.heatLevel(h, 1 / 60); P.stars = 0; g.fightK = 0; const L0 = lv(); P.search = false; P.unseen = 0;
+    P.stars = 1; const L1 = lv(); P.stars = 3; const L3 = lv(); P.stars = 5; const L5 = lv(); P.stars = 3; P.search = true; P.unseen = HG.calm + 1; const Ls = lv(); P.search = false; P.unseen = 0;
+    P.stars = 1; g.fightK = 0; const ag = { p: { x: h.x + 12, z: h.z, y: 0, a: -Math.PI / 2 } }; g.copFire(ag, 'pistol'); g.copFire(ag, 'pistol'); const Lf = lv(); P.stars = 0; const Lg = lv(); g.fightK = 0; const Lq = lv();
+    eq(L0 === 0 && L1 === 1 && L3 === 2 && L5 === 3 && Ls === 1 && Lf === 2 && Lg === 3 && Lq === 0, 'уровни музыки: нет звёзд — 0, одна — 1, три — 2, пять — 3; полиция потеряла из виду — 1; по герою стреляют — на ступень выше (' + Lf + '), перестрелка с бандой без звёзд — 3'); }
+  // темы грузятся заранее и раскодируются с меньшей частотой
+  snd.heat(1, 'foot'); for (let i = 0; i < 150 && !(snd.HB.heat_1 && snd.HB.heat_3 && snd.hv); i++) { await wait(100); snd.heat(1, 'foot'); }
+  { const b = snd.HB.heat_1; eq(!!b && !!snd.HB.heat_3 && Math.abs(b.duration - MF.heat.heat_1.dur) < 0.1 && b.sampleRate === HM.rate, 'одна звезда: «напряжение» и следующая тема раскодированы заранее — ' + (b ? b.duration.toFixed(1) + ' с, ' + b.sampleRate + ' Гц' : 'нет')); }
+  const v1 = snd.hv, e1 = snd.heatLog.filter(e => e.name === 'heat_1').pop();
+  eq(v1 && v1.name === 'heat_1' && e1 && e1.off === 0 && e1.xf === HM.fadeIn && v1.src.loop && v1.src.loopStart === 8 && v1.src.loopEnd === 64, 'пешком с одной звезды — «напряжение» с начала темы, дальше по кругу 8–64 с');
+  { const n0 = snd.ctx.currentTime; snd.heat(2, 'foot'); const v2 = snd.hv, e = last(), k = (e.at - v1.t0) / HM.beat;
+    eq(v2 && v2.name === 'heat_3' && Math.abs(k - Math.round(k)) < 0.01 && e.at - n0 < HM.beat + 0.1 && Math.abs(e.off - snd.heatPos(MF.heat.heat_3, e.at - v1.t0)) < 0.01 && e.xf === HM.up && Math.abs(v2.t0 - v1.t0) < 1e-6,
+      'три звезды — «погоня» с ближайшей доли (через ' + (e.at - n0).toFixed(2) + ' с) и с того же места темы (' + e.off.toFixed(2) + ' с)'); }
+  { HM.hold = 0.4; snd.heat(1, 'foot'); const still = snd.hv.name === 'heat_3'; await wait(520); snd.heat(1, 'foot'); const e = last(), k = (e.at - snd.hv.t0) / HM.bar;
+    eq(still && snd.hv.name === 'heat_1' && e.xf === HM.down && Math.abs(k - Math.round(k)) < 0.01, 'розыск упал — тема держится ' + HM.hold + ' с и уходит к «напряжению» с начала такта'); }
+  { snd.heat(0, 'foot'); await wait(450); snd.heat(0, 'foot'); const off = !snd.hv && last().name === null && last().xf === HM.stop; await wait(100);
+    snd.heat(1, 'drive'); const radio = !snd.hv; snd.heat(2, 'drive'); const on = snd.hv && snd.hv.name === 'heat_3'; HM.hold = 0.2; snd.heat(1, 'drive'); await wait(260); snd.heat(1, 'drive'); const keep = snd.hv && snd.hv.name === 'heat_1';
+    snd.heat(0, 'drive'); await wait(260); snd.heat(0, 'drive');
+    eq(off && radio && on && keep && !snd.hv, 'звёзд нет — музыка стихла; за рулём одна звезда — радио, три — «погоня»; начавшись, тема за рулём держится до конца розыска'); }
+  { snd.setScene('drive'); for (let i = 0; i < 30 && !(snd.mel && !snd.mel.paused); i++) await wait(100); const was = !!(snd.mel && !snd.mel.paused);
+    snd.heat(2, 'drive'); await wait(1100); const quiet = snd.mel && snd.mel.paused, at = snd.radioAt;
+    snd.heat(0, 'off'); for (let i = 0; i < 20 && snd.mel && snd.mel.paused; i++) await wait(100); const back = snd.mel && !snd.mel.paused;
+    eq(!was || (quiet && at && at.name && back), was ? 'радио смолкло на время погони (запомнило «' + (at && at.name) + '», ' + (at ? at.t.toFixed(1) : '?') + ' с) и потом заиграло дальше' : 'радио в этом браузере не играет — проверено без него');
+    snd.setScene('foot'); }
+  // короткие сигналы: «Потрачено», «Оторвались», «Арестован»
+  for (let i = 0; i < 60 && !(snd.SB && Object.keys(snd.SB).length === 3 && snd.HB.heat_5); i++) { snd.heat(2, 'foot'); await wait(100); }
+  { snd.quiet = 0; snd.heat(3, 'foot'); const hot = snd.hv && snd.hv.name === 'heat_5', s0 = snd.stings || 0; snd.play('wasted');
+    const st = snd.stings === s0 + 1 && snd.lastSting === 'wasted' && !snd.hv && snd.quiet > snd.ctx.currentTime + 3; snd.heat(3, 'foot');
+    eq(hot && st && !snd.hv, 'пять звёзд — «перестрелка»; «Потрачено» — музыкальный сигнал, тема смолкла и не вернётся, пока он звучит'); }
+  { snd.quiet = 0; snd.play('clear'); const lost = snd.lastSting === 'lost'; snd.quiet = 0; const r0 = snd.recs.busted || 0; snd.play('busted');
+    eq(lost && snd.lastSting === 'busted' && (snd.recs.busted || 0) > r0, 'оторвались от погони — светлый аккорд; арест — щелчок наручников и сигнал'); snd.quiet = 0; }
+  // в игре: уровень считает шаг игры, тема меняется сама
+  { HM.hold = 0.2; P.stars = 3; P.search = false; d.sim(0.2); const a = g.heatL === 2 && snd.hv && snd.hv.name === 'heat_3'; P.stars = 0; d.sim(0.1); await wait(260); d.sim(0.1);
+    eq(a && g.heatL === 0 && !snd.hv, 'в игре три звезды пешком — «погоня», звёзды ушли — тишина'); }
+  // под мостом: вплавь или на катере под настилом — звук глуше и с отзвуком
+  { const B = M.BRIDGES.find(b => M.seaAt((b.x0 + b.x1) / 2, b.z)), x = (B.x0 + B.x1) / 2; h.stopSwim(); h.startSwim(x, B.z, 0); const under = g.underBridge();
+    h.startSwim(x, B.z + B.half + 8, 0); const out = !g.underBridge(); h.stopSwim(); tp(place('home').x, place('home').z); const land = !g.underBridge();
+    snd.space('bridge'); await wait(700); const f1 = snd.muff.frequency.value, r1 = snd.brevg ? snd.brevg.gain.value : 0; snd.space('open'); await wait(1200); const f2 = snd.muff.frequency.value;
+    eq(under && out && land && f1 < BR.lp * 1.3 && r1 > BR.rev * 0.8 && f2 > 15000, 'под мостом «' + B.name + '»: звуки глуше (срез ' + Math.round(f1) + ' Гц), отзвук ' + r1.toFixed(2) + '; выплыл — снова ' + Math.round(f2) + ' Гц'); }
+  HM.hold = hold0; P.stars = 0; snd.heat(0, 'off'); snd.quiet = 0; snd.muted = mu0; snd.musicOn = mo0;
+`);
+
 await run('английский', `
   fresh(); const Lg = d.lang;
   eq(Lg.LANG === 'ru' && Lg.tr('Новая игра') === 'Новая игра', 'проверки идут по-русски: перевод выключен');
