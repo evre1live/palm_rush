@@ -42,7 +42,7 @@ await build({
   minify: !dev,
   sourcemap: dev ? 'inline' : false,
   outfile: join(out, 'app.js'),
-  define: { __BUILD__: JSON.stringify(stamp) },
+  define: { __BUILD__: JSON.stringify(stamp), __VERSION__: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version) },
   logLevel: 'info',
 });
 

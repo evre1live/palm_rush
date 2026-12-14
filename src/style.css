@@ -339,3 +339,21 @@ canvas{display:block}
 /* язык (этап 11.3): кнопка в главном меню — слева вверху */
 .m-lang{position:absolute;left:16px;top:14px;pointer-events:auto;padding:.45em 1em;border-radius:1em;border:2px solid var(--line);background:rgba(42,16,70,.7);color:#fff;font-weight:800;font-size:clamp(13px,2vmin,16px)}
 .m-lang:hover{border-color:#ffb0d2}
+
+/* этап 1: экран загрузки — картинка из сценок под тёмной вуалью, советы; экран до загрузки игры (#boot) */
+#boot{position:fixed;inset:0;z-index:50;background:#170b24;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4em}
+.ld-bg{position:absolute;inset:0;background:#170b24 var(--boot-img) center/cover no-repeat;opacity:.55;filter:saturate(1.1)}
+.ld-bg::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(23,11,36,.25),rgba(23,11,36,.9) 75%),linear-gradient(180deg,rgba(23,11,36,.2),rgba(23,11,36,.85))}
+#s-load{overflow:hidden}#s-load>*:not(.ld-bg){position:relative}
+.boot-logo{position:relative;font:400 3.2em Pacifico,cursive;color:#ff4f9a;text-shadow:0 0 18px rgba(255,79,154,.6)}
+.boot-logo .lg-rush{font:700 1em Oswald,sans-serif;color:#62f0e0;margin-left:.15em}
+.boot-dots{position:relative;display:flex;gap:.5em}.boot-dots i{width:.6em;height:.6em;border-radius:50%;background:#ffd84a;animation:bootdot 1s ease-in-out infinite}
+.boot-dots i:nth-child(2){animation-delay:.15s}.boot-dots i:nth-child(3){animation-delay:.3s}
+@keyframes bootdot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-.4em)}}
+#ld-tip{max-width:34em;margin:1.1em auto 0;padding:0 1em;text-align:center;color:#ffe9a8;font-weight:600;min-height:2.6em;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+/* этап 1: проверка скорости — окно хода поверх игры и строка итога */
+.benchbox{position:absolute;left:50%;top:5.2em;transform:translateX(-50%);display:none;align-items:center;gap:.8em;padding:.5em .6em .5em 1em;border-radius:1.2em;background:rgba(23,11,36,.82);color:#fff;box-shadow:0 2px 12px rgba(0,0,0,.4);pointer-events:auto;white-space:nowrap}
+.benchbox b{color:#ffd84a}.benchbox em{font-style:normal;color:#d6bede;font-size:.85em}.port .benchbox em{display:none}.benchbox .btn{padding:.35em .9em;font-size:.85em}
+#ui.bench .benchbox{display:flex}#ui.bench .lockhint{display:none!important}
+#bench-line{width:100%;min-height:7em;margin:.6em 0;padding:.6em;border-radius:.6em;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);color:#fff;font:600 .85em/1.4 'Fira Sans',sans-serif;resize:none}
+.bn-p{margin:.2em 0 0;color:#d6bede;font-size:.92em}

@@ -65,7 +65,7 @@ export class Engine {
     this.sun.castShadow = q !== 'min'; // на самом слабом уровне теней нет вовсе
     if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     this.sun.shadow.radius = weak ? 1.2 : 2.2;
-    this.shadowSkip = q === 'low'; this.renderer.shadowMap.autoUpdate = !this.shadowSkip; this.renderer.shadowMap.needsUpdate = true;
+    this.syncShadowSkip();
     // обработка кадра (свечение, цвет) — на средней и высокой графике; на слабой кадр идёт прямо на экран, как раньше
     this.post.on = this.post.ok && !weak && !this.noPost; this.post.samples = q === 'high' ? 4 : 2; if (!this.post.on) this.post.dispose();
     this.post.aoOn = q === 'high'; // затенение в углах проходом по кадру (этап 13.2) — только на высокой графике
@@ -98,7 +98,7 @@ export class Engine {
   setView(mode, far = 320) {
     const iso = mode === 'iso';
     this.mode = mode; this.camera = iso ? this.ortho : this.persp;
-    U.uBill.value = iso ? 0 : 1;
+    U.uBill.value = iso ? 0 : 1; this.syncShadowSkip();
     this.sky.mesh.visible = mode === 'chase';
     const f = this.scene.fog;
     this.viewFar = far; this.mistK = -1; // туман пересчитает setMist
@@ -106,6 +106,8 @@ export class Engine {
     if (this.persp.far !== far) { this.persp.far = far; this.persp.updateProjectionMatrix(); }
     this.shadowDirty = true;
   }
+  // тень через кадр: на низкой графике — всегда, на средней — в видах с перспективой (этап 1: там тень — почти половина цены кадра)
+  syncShadowSkip() { const q = this.quality; this.shadowSkip = q === 'low' || (q === 'mid' && !!this.mode && this.mode !== 'iso'); this.renderer.shadowMap.autoUpdate = !this.shadowSkip; this.renderer.shadowMap.needsUpdate = true; }
   // камера с перспективой: из точки eye смотрит на target; тени — коробка size × size вокруг точки sc на земле
   lookPersp(eye, target, up, fov, sc, size) {
     const c = this.persp;

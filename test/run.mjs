@@ -1287,6 +1287,32 @@ await run('виды камеры', `
 `);
 
 // этап 11.3: английский — словарь, шаблоны, кавычки, числа, перевод интерфейса на лету (группа последняя: включает английский)
+// этап 1 «Замер и скорость»: проверка скорости по видам камеры, строка для чата, тень через кадр на средней графике, экран загрузки
+// (имя группы «скорость» уже занято старой — эта называется «проверка скорости»)
+await run('проверка скорости', `
+  const B = d.BENCH.bench, E = d.engine, CV = g.camv, G = d.G;
+  fresh(); g.police.off = false; S.set.cam = 'iso'; g.god = false; d.ui.show('play');
+  eq(G.loadT > 0, 'время загрузки до меню записано: ' + (G.loadT / 1000).toFixed(1) + ' с');
+  { const n = d.BENCH.gpuName; const a = n('ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)'), b = n('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002503) Direct3D11 vs_5_0 ps_5_0, D3D11)'), c = n('Apple GPU');
+    eq(a === 'Apple M2 (Metal)' && b === 'NVIDIA GeForce RTX 3060 (D3D11)' && c === 'Apple GPU', 'видеокарта коротко: «' + a + '», «' + b + '», «' + c + '»'); }
+  { d.ui.settings(S, E.quality, true); const btn = document.querySelector('[data-a="bench"]'), on = btn && !btn.disabled; d.ui.settings(S, E.quality, false); const off = document.querySelector('[data-a="bench"]').disabled; d.ui.show('play');
+    eq(on && off, 'в настройках кнопка «Проверить»: в игре работает, из главного меню — нет (проверка идёт в городе)'); }
+  { G.started = true; d.H.bench(); const started = B.on && d.ui.root.classList.contains('bench') && !d.input.enabled && g.god && g.police.off && S.set.cam === 'iso';
+    let t = 1000; const step = (ms) => { t += ms; CV.aim('play', g, 0, ms / 1000); B.frame(t); };
+    const views = []; let guard = 0; while (B.on && guard++ < 5000) { if (views[views.length - 1] !== B.view) views.push(B.view); step(16.667); }
+    const line = B.line, r = B.res;
+    eq(started && views.join(',') === 'iso,follow,chase,top' && r.length === 4 && r.every(x => Math.abs(x.fps - 60) < 1 && x.p95 < 17.5 && x.n > 550), 'проверка скорости: четыре вида по 10 с — ' + r.map(x => x.v + ' ' + Math.round(x.fps) + ' к/с').join(', '));
+    eq(/Классика 60 к\\/с/.test(line) && /Следом 60/.test(line) && /От третьего лица 60/.test(line) && /Сверху 60/.test(line) && /старт \\d/.test(line) && line.startsWith('PALM RUSH '), 'итог — одна строка: «' + line.slice(0, 120) + '…»');
+    eq(S.set.cam === 'iso' && !g.god && !g.police.off && G.state === 'bench' && d.ui.el('bench-line').value === line && !d.ui.root.classList.contains('bench'), 'после проверки всё как было (вид камеры, полиция, бессмертие), на экране — строка итога'); d.H.benchclose(); }
+  { d.ui.show('play'); d.H.bench(); const on = B.on; let t = 5000; for (let i = 0; i < 200; i++) { t += 20; B.frame(t); } const mid = B.on && B.view === 'iso'; d.H.pause();
+    eq(on && mid && !B.on && G.state === 'pause' && S.set.cam === 'iso' && !g.police.off && !d.ui.root.classList.contains('bench'), 'пауза посреди проверки отменяет её и возвращает всё как было'); d.H.resume(); }
+  { const sk = (q, m) => { E.setQuality(q); E.setView(m, 300); return E.shadowSkip; }; const q0 = E.quality, m0 = E.mode;
+    const r = [sk('mid', 'chase'), sk('mid', 'iso'), sk('high', 'chase'), sk('low', 'iso'), sk('mid', 'follow')]; E.setQuality(q0); E.setView(m0, 300);
+    eq(r.join(',') === 'true,false,false,true,true', 'тень через кадр: на средней графике — в видах с перспективой, на низкой — всегда, на высокой — каждый кадр (' + r.join(', ') + ')'); }
+  { const tips = [...document.querySelectorAll('#ld-tip')]; const L = window.__dbg.lang.dict; const list = d.LOAD_TIPS || [];
+    eq(tips.length === 1 && list.length === 10 && list.every(x => L[x]), 'экран загрузки: место для совета есть, советов 10, у всех есть перевод'); }
+`);
+
 await run('английский', `
   fresh(); const Lg = d.lang;
   eq(Lg.LANG === 'ru' && Lg.tr('Новая игра') === 'Новая игра', 'проверки идут по-русски: перевод выключен');

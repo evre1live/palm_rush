@@ -11,13 +11,19 @@ export const fmt$ = n => '$' + Math.round(n).toLocaleString(loc()).replace(/[ �
 const CUP = '<svg viewBox="0 0 24 24"><path d="M6 3h12v2h3v3a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 7.4 12H7a4 4 0 0 1-4-4V5h3zm0 4H5v1a2 2 0 0 0 1 1.7zm12 0v2.7A2 2 0 0 0 19 8V7z" fill="currentColor"/></svg>';
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5 1.3-7.1-5.2-5 7.1-.9z"/></svg>';
 const LOGO = '<span class="lg-palm">Palm</span><span class="lg-rush">RUSH</span>';
+// советы на экране загрузки (этап 1)
+export const LOAD_TIPS = ['Вид камеры меняется клавишей C или кнопкой с камерой у паузы', 'Без свидетелей нет розыска: стреляйте, когда никто не смотрит',
+  'Покраска снимает розыск — и стоит всего $120', 'За каждого розового фламинго — $200, за всех пятьдесят — ещё $10 000',
+  'Под мостом на катере полиция теряет вас из виду', 'Свои заведения копят выручку, пока вы гуляете по городу',
+  'Трамплины: за трюк — $500, а «Повтор прыжка» покажет его ещё раз в замедлении', 'Сорвалось дело — сразу после провала можно «Повторить дело»',
+  'Сменить машину без свидетелей — верный способ уйти от погони', 'В отеле «Солана» игра сохраняется, а здоровье восстанавливается'];
 
 export class UI {
   constructor(root, H) {
     this.root = root; this.H = H; this.toasts = []; this.hs = 1; this.touch = false; this.state = 'load'; this.money = -1; this.moneyShown = 0; this.zoneT = 0;
     root.innerHTML = '';
     root.append(
-      $(`<div id="s-load" class="scr on"><div class="logo big">${LOGO}</div><div class="sub">Неон-Бэй · 1986</div><div class="bar"><i id="ld-bar"></i></div><div id="ld-text">Заводим мотор…</div></div>`),
+      $(`<div id="s-load" class="scr on"><div class="ld-bg"></div><div class="logo big">${LOGO}</div><div class="sub">Неон-Бэй · 1986</div><div class="bar"><i id="ld-bar"></i></div><div id="ld-tip"></div><div id="ld-text">Заводим мотор…</div></div>`),
       $(`<div id="s-menu" class="scr"><div class="m-box"><div class="logo big">${LOGO}</div><div class="sub">Неон-Бэй · 1986</div>
         <div class="m-btns"><button class="btn pri" id="m-cont" data-a="cont">Продолжить</button><button class="btn pri" id="m-play" data-a="new">Новая игра</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="settings">Настройки</button></div>
         <div class="m-foot">Угоняй. Грабь. Уходи от погони.</div></div><div class="m-share"><claude-share></claude-share></div><button class="m-lang" data-a="lang">${LANG === 'en' ? 'Русский' : 'English'}</button></div>`),
@@ -38,6 +44,7 @@ export class UI {
         <div class="h-prog" id="h-prog"><span id="h-progt"></span><div><i id="h-progb"></i></div></div>
         <div class="h-prompt" id="hint"></div>
         <button class="pausebtn" data-a="pause" aria-label="Пауза"><i></i><i></i></button>
+        <div class="benchbox" id="benchbox"><b>Проверка скорости</b><span id="bb-v"></span><em>около 50 с, ничего не нажимайте</em><button class="btn" data-a="benchstop">Отмена</button></div>
         <div class="xhair" id="xhair"><i></i></div><div class="lockhint" id="lockhint">Щёлкните по игре — камера пойдёт за мышью</div>
         <button class="cambtn" id="cambtn" data-a="cam" aria-label="Вид камеры" title="Вид камеры"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2.5h6L17 7h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 7z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
         <div id="touch"><div id="stickzone"></div><div id="stickbase" class="rest"><div id="stickknob"></div></div>
@@ -49,6 +56,7 @@ export class UI {
       $(`<div id="s-stats" class="scr dim"><div class="panel wide sx"><div class="sx-h"><h2>Итоги</h2><div class="sx-pct"><b id="sx-pct">0 %</b><span>игры пройдено</span></div></div>
         <div class="sx-cols"><div class="sx-col"><h3>Прогресс</h3><div class="sx-rows" id="sx-rows"></div><h3>Цифры</h3><div class="sx-nums" id="sx-nums"></div></div>
         <div class="sx-col"><h3>Награды <span id="sx-achn"></span></h3><div class="sx-ach" id="sx-ach"></div></div></div><button class="btn pri" data-a="statsback">Назад</button></div></div>`),
+      $(`<div id="s-bench" class="scr dim"><div class="panel"><h2>Проверка скорости</h2><p class="bn-p">Пришлите эту строку в чат: по ней видно, как игра идёт на вашем устройстве в каждом виде камеры.</p><textarea id="bench-line" readonly spellcheck="false"></textarea><div class="xf-btns"><button class="btn pri" data-a="benchcopy">Скопировать</button><button class="btn" id="bench-share" data-a="benchshare">Поделиться</button><button class="btn" data-a="benchclose">Закрыть</button></div><div class="xf-msg" id="bench-msg"></div></div></div>`),
       $(`<div id="s-set" class="scr dim"><div class="panel"><h2>Настройки</h2><div class="set" id="set-body"></div><button class="btn pri" data-a="back">Готово</button></div></div>`),
       $(`<div id="s-photo" class="scr"><div class="ph-top"><button class="ph-back" data-a="photoExit" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>Фоторежим</b><span class="ph-hint" id="ph-hint"></span></div>
         <div class="ph-bar"><button class="ph-chip" data-a="photoFilter" id="ph-f"></button><button class="ph-shutter" data-a="photoShot" aria-label="Снять"><i></i></button><button class="ph-chip" data-a="photoTime" id="ph-t"></button></div>
@@ -68,6 +76,7 @@ export class UI {
     root.addEventListener('input', (e) => { const b = e.target.closest('[data-opt]'); if (b && this.H.opt) this.H.opt(b.dataset.opt, b.type === 'checkbox' ? b.checked : b.value); });
     this.stars = [...this.el('h-stars').children];
     this.fitHud(); addEventListener('resize', () => this.fitHud());
+    { const b = document.getElementById('boot'); if (b) b.remove(); } this.tips(); // экран загрузки из index.html больше не нужен: дальше — свой, с советами
   }
   el(id) { return document.getElementById(id); }
   fitHud() { const w = innerWidth, h = innerHeight, s = Math.max(0.62, Math.min(1.25, Math.min(w / 1280, h / 720) * (this.touch ? 1.08 : 1))); this.hs = s; this.root.style.setProperty('--hs', s.toFixed(3)); this.root.classList.toggle('port', h > w); }
@@ -77,6 +86,14 @@ export class UI {
     this.el('hud').classList.toggle('off', !(name === 'play' || name === 'pause' || name === 'story' || name === 'pass' || name === 'dead' || name === 'shop' || name === 'comic'));
     this.el('hud').classList.toggle('quiet', name !== 'play');
   }
+  // проверка скорости (этап 1): окно поверх игры, ход проверки и итог
+  benchShow(on) { this.root.classList.toggle('bench', on); }
+  benchTick(view, i, n, left) { const k = `${view} · ${i} из ${n} · ${left} с`; if (this._bk !== k) { this._bk = k; this.el('bb-v').textContent = k; } }
+  benchResult(line) { this.el('bench-line').value = line; this.el('bench-msg').textContent = ''; this.el('bench-share').classList.toggle('hide', !(typeof navigator !== 'undefined' && navigator.share)); this.show('bench'); }
+  benchMsg(t) { this.el('bench-msg').textContent = t; }
+  benchSelect() { const t = this.el('bench-line'); t.focus(); t.select(); }
+  // советы на экране загрузки (этап 1) — по одному, сменяются каждые 4 с, пока игра грузится
+  tips() { const T = LOAD_TIPS; let i = Math.floor(Math.random() * T.length); const set = () => { const el = this.el('ld-tip'); if (el) el.textContent = T[i++ % T.length]; }; set(); this._tipT = setInterval(() => { if (this.state !== 'load') { clearInterval(this._tipT); return; } set(); }, 4000); }
   loading(k, text) { this.el('ld-bar').style.width = Math.round(k * 100) + '%'; if (text) this.el('ld-text').textContent = text; }
   menu(hasSave) { this.el('m-cont').style.display = hasSave ? '' : 'none'; this.el('m-play').classList.toggle('pri', !hasSave); this.show('menu'); }
   setTouch(on) { this.touch = on; this.root.classList.toggle('touch', on); this.fitHud(); }
@@ -179,7 +196,7 @@ export class UI {
     this.el('sx-ach').innerHTML = list.map(({ a, have, done }) => `<div class="sx-a${done ? ' done' : ''}"><i>${CUP}</i><div><b>${a.name}</b><span>${a.desc}</span><em>${done ? 'получена' : `${val(have, a)} из ${val(a.need, a)}${a.unit && a.unit !== '$' ? ' ' + a.unit : ''}`}</em></div></div>`).join('');
     this.el('sx-ach').scrollTop = 0; this.show('stats');
   }
-  settings(S, quality) {
+  settings(S, quality, canBench = false) {
     const q = [['auto', 'Авто'], ['high', 'Высокая'], ['mid', 'Средняя'], ['low', 'Низкая'], ['min', 'Минимум']], tb = S.set.tb || {};
     this.el('set-body').innerHTML = `
       <label><span>Язык · Language</span><select data-opt="lang">${LANGS.map(([v, n]) => `<option value="${v}" ${LANG === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -191,6 +208,7 @@ export class UI {
       <label><span>Звуки</span><input type="range" min="0" max="1" step="0.05" value="${S.set.sfx}" data-opt="sfx"></label>
       <label class="chk"><span>Дождь</span><input type="checkbox" ${S.set.rain ? 'checked' : ''} data-opt="rain"></label>
       <label class="chk"><span>Счётчик кадров</span><input type="checkbox" ${S.set.fps ? 'checked' : ''} data-opt="fps"></label>
+      <div class="xfer"><span>Проверка скорости: по 10 секунд каждый вид камеры, итог — строка для чата</span><div class="xf-btns"><button class="btn" data-a="bench" ${canBench ? '' : 'disabled'}>Проверить</button></div>${canBench ? '' : '<div class="xf-msg">Начните игру: проверка идёт в городе</div>'}</div>
       <label class="chk"><span>${this.touch ? 'Вибрация и отдача геймпада' : 'Отдача геймпада'}</span><input type="checkbox" ${S.set.rumble !== false ? 'checked' : ''} data-opt="rumble"></label>
       ${this.touch ? `<div class="xfer"><span>Кнопки на экране</span>
         <label><span>Размер</span><input type="range" min="0.8" max="1.3" step="0.05" value="${tb.k || 1}" data-opt="tbk"></label>

@@ -1,0 +1,22 @@
+// временная проба этапа 1 (не входит в проверки): экран до загрузки, экран загрузки с советом, проверка скорости настоящими кадрами
+import { launch, URL0 } from './lib.mjs';
+const b = await launch();
+const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+const page = await ctx.newPage();
+const logs = []; page.on('pageerror', e => logs.push('[pageerror] ' + e.message));
+page.goto(URL0 + '?lang=ru&q=high').catch(() => {});
+const shot = (n) => page.screenshot({ path: '/home/claude/palm_rush/shots/b1_' + n + '.jpg', quality: 85, type: 'jpeg' });
+await page.waitForSelector('#boot', { timeout: 20000 }).catch(() => {}); await shot('boot');
+await page.waitForSelector('#ld-tip', { timeout: 60000 }); await page.waitForTimeout(400); await shot('load');
+await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 240000 });
+console.log('menu at', await page.evaluate(() => (window.__dbg.G.loadT / 1000).toFixed(1) + ' s'));
+await page.evaluate(() => { const d = __dbg, g = d.game; d.start(true); d.H.helpok(); g.noTips = true; d.S.set.seenCar = true; d.S.seen.act1 = 1; for (const t of d.ui.toasts) t.el.remove(); d.ui.toasts.length = 0; });
+await page.waitForTimeout(1500);
+await page.evaluate(() => __dbg.H.pause()); await page.waitForTimeout(300);
+await page.evaluate(() => __dbg.H.settings()); await page.waitForTimeout(500);
+await page.click('[data-a="bench"]'); await page.waitForTimeout(16000); await shot('run');
+console.log('during', await page.evaluate(() => JSON.stringify({ on: __dbg.BENCH.bench.on, view: __dbg.BENCH.bench.view, i: __dbg.BENCH.bench.i })));
+await page.waitForFunction(() => !__dbg.BENCH.bench.on, null, { timeout: 180000 }); await page.waitForTimeout(800); await shot('result');
+console.log('line', await page.evaluate(() => __dbg.BENCH.bench.line));
+console.log('state', await page.evaluate(() => __dbg.G.state), logs.join(' | '));
+await b.close();
