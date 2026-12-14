@@ -9,7 +9,11 @@
    "bones": 23,
    "tex": 512,
    "h": 1.82,
-   "native": {},
+   "native": {
+    "top": "48c9a4",
+    "bottom": "ef7980",
+    "skin": "378d93"
+   },
    "name": "Рико"
   },
   "pr-rush": {
@@ -793,6 +797,93 @@
    "cRoof": "9e7147",
    "door": 0.0,
    "name": "Картонные коробки"
+  },
+  "pw-cap": {
+   "id": "pw-cap",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 5898,
+   "verts": 3853,
+   "bin": 85520,
+   "tex": 512,
+   "webp": 17068,
+   "webpS": 7392,
+   "box": [
+    -0.12,
+    -0.09,
+    0.12,
+    0.09
+   ],
+   "wall": [
+    -0.12,
+    -0.09,
+    0.12,
+    0.09
+   ],
+   "H": 0.25,
+   "roofY": 0.15,
+   "cWall": "dc9682",
+   "cRoof": "eaacd4",
+   "door": 0.0,
+   "name": "Кепка"
+  },
+  "pw-fedora": {
+   "id": "pw-fedora",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 5736,
+   "verts": 3923,
+   "bin": 85456,
+   "tex": 512,
+   "webp": 21080,
+   "webpS": 9488,
+   "box": [
+    -0.17,
+    -0.2,
+    0.17,
+    0.2
+   ],
+   "wall": [
+    -0.17,
+    -0.19,
+    0.17,
+    0.19
+   ],
+   "H": 0.32,
+   "roofY": 0.19,
+   "cWall": "dc9682",
+   "cRoof": "f1c970",
+   "door": 0.0,
+   "name": "Соломенная шляпа"
+  },
+  "pt-wing": {
+   "id": "pt-wing",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 5864,
+   "verts": 4148,
+   "bin": 89148,
+   "tex": 512,
+   "webp": 9304,
+   "webpS": 4000,
+   "box": [
+    -0.75,
+    -0.41,
+    0.75,
+    0.46
+   ],
+   "wall": [
+    -0.75,
+    -0.39,
+    0.75,
+    0.39
+   ],
+   "H": 1.13,
+   "roofY": 0.99,
+   "cWall": "312c27",
+   "cRoof": "312c27",
+   "door": 0.0,
+   "name": "Антикрыло"
   },
   "taxi-palma": {
    "id": "taxi-palma",

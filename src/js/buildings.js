@@ -23,6 +23,8 @@ export const STYLES = [
   { wall: C.rose, trim: C.trimCream, acc: C.butter, awn: [0xffd98a, 0xfff6ea], frame: 0xfff0d6 },
   { wall: C.sky, trim: C.white, acc: C.rose, awn: [0xff8fa8, 0xfff6ea], frame: 0xffffff },
 ];
+// вывески лавок и место перед входом (этап 19: по вывеске «МОДА» находится бутик одежды Рико)
+export const SIGN_SPOTS = [];
 export const SHOPS = ['КАФЕ', 'ПЕКАРНЯ', 'ФРУКТЫ', 'ЦВЕТЫ', 'КНИГИ', 'ПЛАСТИНКИ', 'АПТЕКА', 'МОРОЖЕНОЕ', 'ФОТО', 'ВИДЕОПРОКАТ', 'СЁРФ', 'ПИЦЦА', 'ОЧКИ', 'ОТКРЫТКИ', 'ТАКО', 'ЧАСЫ', 'МОДА', 'ИГРУШКИ', 'АРКАДА', 'КАССЕТЫ', 'РОЛИКИ', 'СОКИ', 'ТАБАК', 'СУВЕНИРЫ', 'КУПАЛЬНИКИ', 'БАГЕТ', 'КОКТЕЙЛИ', 'ГРИЛЬ'];
 
 // ---------- матрицы фасадов ----------
@@ -393,6 +395,7 @@ export function building(world, x0, z0, x1, z1, o = {}) {
         b.box(uc, sv - 0.05, 0.06, hgt * r.asp + 0.16, hgt + 0.1, 0.12, shade(trim, 0.9), { f: FF });
         signQuad(tb, r, uc, sv, hgt, 0.125);
         info.signs.push({ side, u: uc, v: sv, w: hgt * r.asp, h: hgt });
+        { const v = new THREE.Vector3(uc, 0, 2.6), n = new THREE.Vector3(0, 0, 1); if (b.m) { v.applyMatrix4(b.m); n.transformDirection(b.m); } const l = Math.hypot(n.x, n.z) || 1; SIGN_SPOTS.push({ name, x: v.x, z: v.z, nx: n.x / l, nz: n.z / l }); }
       }
     } else {
       const doorBay = R.int(0, nb - 1);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { swellAt, openAt, SWELL } from './water.js';
 import { wallHit, WALLBEAM } from './wallbeam.js';
 import { SHOP_WINS, SHOPGLASS } from './shopglass.js';
-import { BACKWIN, BACKKIT } from './buildings.js';
+import { BACKWIN, BACKKIT, SIGN_SPOTS } from './buildings.js';
 import { Bench, BENCH, BENCH_NAMES, gpuName } from './bench.js';
 import { Engine } from './engine.js';
 import { U } from './gfx.js';
@@ -36,6 +36,8 @@ import { Input } from './input.js';
 import { UI, LOAD_TIPS } from './ui.js';
 import { Minimap } from './minimap.js';
 import { Game, HEATG } from './game.js';
+import { TUNE, anchors as tuneAnchors } from './tune.js';
+import { WEAR_IDS } from './style.js';
 import { S, load, save, reset, hasSave, exportCode, importCode, adopt } from './save.js';
 import { WORDER } from './combat.js';
 import { Replay } from './replay.js';
@@ -106,6 +108,7 @@ async function boot() {
     menu: () => { sound.play('click'); sound.pause(false); sound.engine(0, 0, 0, false); if (!game.police.stars && !game.missions.cur) { game.savePos(); game.save(); } sound.setScene('menu'); ui.menu(hasSave() || !!G.started); },
     shopclose: () => { sound.play('click'); ui.show('play'); },
     gbuy: (ds) => game.garageBuy(ds.k, ds.id), gclose: () => { sound.play('click'); game.closeGarage(); },
+    sbuy: (ds) => game.styleBuy(ds.k, ds.id), sclose: () => { sound.play('click'); game.closeStyle(); }, // бутик (этап 19)
     storyok: () => { const f = ui._ok; ui._ok = null; ui.show('play'); if (f) f(); },
     storyno: () => { sound.play('click'); sound.hush(); const f = ui._no; ui._no = null; ui.show('play'); if (f) f(); },
     passok: () => { sound.play('click'); ui.show('play'); },
@@ -159,7 +162,7 @@ async function boot() {
   input.on = {
     enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'comic') H.comicnext(); else if (G.state === 'help') H.helpok(); },
     use: () => { if (G.state === 'play') game.use(); },
-    pause: () => { if (G.state === 'pause' && performance.now() - (G.unlockAt || -1e9) < 400) return; if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'set') H.back(); else if (G.state === 'keys') H.kback(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } else if (G.state === 'replay') H.replayexit(); else if (G.state === 'stats') H.statsback(); else if (G.state === 'photo') { if (!ui.el('ph-prev').classList.contains('hide')) H.photoBack(); else H.photoExit(); } },
+    pause: () => { if (G.state === 'pause' && performance.now() - (G.unlockAt || -1e9) < 400) return; if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'style') H.sclose(); else if (G.state === 'set') H.back(); else if (G.state === 'keys') H.kback(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } else if (G.state === 'replay') H.replayexit(); else if (G.state === 'stats') H.statsback(); else if (G.state === 'photo') { if (!ui.el('ph-prev').classList.contains('hide')) H.photoBack(); else H.photoExit(); } },
     map: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); },
     horn: () => { if (G.state === 'play') game.horn(); },
     mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); },
@@ -186,12 +189,16 @@ async function boot() {
   engine = new Engine(canvas);
   TEXQ.small = coarse || ['mid', 'low', 'min'].includes(S.set.quality);
   if (Q.get('q') && QL.includes(Q.get('q'))) S.set.quality = Q.get('q');
-  const carIds = [...new Set(Object.values(CARS).map(c => c.model).filter(id => MODELS[id]))];
+  const carIds = [...new Set([...Object.values(CARS).map(c => c.model), TUNE.wingModel].filter(id => MODELS[id]))]; // с машинами — и антикрыло тюнинга (этап 19)
   const firstModels = loadModels(carIds);
   ui.loading(0.04, 'Смешиваем краски…'); await frame();
   try { const T = 'Solana Неон-Бэй 123'; await Promise.race([Promise.all([document.fonts.load('700 40px Oswald', T), document.fonts.load('400 40px Pacifico', T), document.fonts.load("800 20px 'Fira Sans'", T), document.fonts.load("italic 900 20px 'Fira Sans'", T)]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* шрифты не обязательны */ }
   const W = await buildWorld(engine, async (k, text) => { ui.loading(k, text); await frame(); });
   world = W.world; const { signals, water } = W;
+  { // бутик одежды Рико (этап 19): лавка с вывеской «МОДА», ближайшая к отелю «Солана»
+    const home = PLACES.find(p => p.id === 'home'), list = SIGN_SPOTS.filter(q => q.name === 'МОДА');
+    if (home && list.length && !PLACES.some(p => p.id === 'cloth')) { const q = list.sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z))[0]; PLACES.push({ id: 'cloth', kind: 'cloth', name: 'Бутик «Мода»', x: q.x, z: q.z, nx: q.nx, nz: q.nz }); }
+  }
   carMaterials();
   ui.loading(0.82, 'Выпускаем прохожих…'); await frame();
   const people = new People(engine.scene, 540);
@@ -219,7 +226,7 @@ async function boot() {
   const propLoad = (async () => { for (const p of PROPS3D) { try { attachProp(world, p, await loadModel(p.id)); } catch (e) { /* без модели — пусто */ } } })();
   const lateLoad = loadModels([...STREET_IDS, 'bt-yacht', 'bt-motor', 'bt-sail', ...BOAT_MODELS].filter(id => MODELS[id])).then(() => { try { game.boats.useModels(model); } catch (e) { console.warn('лодки', e); } try { game.fleet.useModels(model); } catch (e) { console.warn('катера', e); } try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } });
   const bagLoad = MODELS['pp-bag'] ? loadModel('pp-bag').then(m => { try { people.setBag(m, propMat(m.tex)); } catch (e) { console.warn('сумка', e); } }).catch(() => {}) : Promise.resolve(); // сумка Рико через плечо (этап 9)
-  const dressLoad = loadModels([...DRESS_IDS, ...HALL_MODELS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id])).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
+  const dressLoad = loadModels([...DRESS_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id])).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { people.useWear(model); } catch (e) { console.warn('шляпы', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
   G.all = Promise.all([siteRun(), siteRun(), siteRun(), folkLoad, propLoad, lateLoad, dressLoad, bagLoad]).then(() => { G.modelsT = performance.now(); G.modelsDone = true; reAO(); });
 
   function applyQuality() {
@@ -330,7 +337,8 @@ async function boot() {
     // камера
     const shx = game.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * game.shake * 0.5 : 0;
     if (st === 'story' && game.cine) game.cineTick(dt); else if (game.cine && st !== 'story' && st !== 'comic') game.cineEnd(); // сцена перед делом (этап 17)
-    const ct = st === 'story' && game.cine ? game.cineCam(CINEV) : null;
+    if (st === 'style' && game.styleOn) game.people.update(dt); else if (game.styleOn && st !== 'style') game.styleOn = null; // бутик (этап 19): Рико перед камерой
+    const ct = st === 'story' && game.cine ? game.cineCam(CINEV) : st === 'style' && game.styleOn ? game.styleCam(CINEV) : null;
     const pt = st === 'photo' ? photoTarget() : ct ? { x: game.hero.x, z: game.hero.z } : null; // фоторежим (этап 11.2): камера с перспективой облетает героя
     if (pt && !ct) { const kd = dt * 0.35; if (input.held('left')) photo.drag(-kd, 0); if (input.held('right')) photo.drag(kd, 0); if (input.held('up')) photo.drag(0, kd * 0.6); if (input.held('down')) photo.drag(0, -kd * 0.6);
       photo.eye(pt, _pe, _pt); _ps.set(_pt.x, 0, _pt.z); engine.lookPersp(_pe, _pt, _up, photo.fov, _ps, 90); }
@@ -361,7 +369,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
+  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, TUNEA: (c) => tuneAnchors(model(c.model)), DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame(); G.loadT = performance.now(); // для проверки скорости (этап 1): от начала загрузки страницы до меню
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

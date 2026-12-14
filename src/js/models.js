@@ -81,7 +81,7 @@ export function carMat(map, opts = {}, cut = null, keep = -1, sig = null, dent =
   const m = new THREE.MeshLambertMaterial({ map, ...opts });
   m.shadowSide = THREE.DoubleSide;
   if (map && map.userData.nrm) { m.normalMap = map.userData.nrm; m.normalScale.set(1, -1); } // карта нормалей Tripo (этап 12.5), у текстуры перевёрнут v — зелёный наоборот
-  const own = { ...(cut ? { ...cut, uKeep: { value: keep } } : {}), ...(sig || { uSig: SIG0.uSig, uLamp: SIG0.uLamp }), ...(dent || {}), ...(paint || {}), ...(spin || {}) };
+  const own = { ...(cut ? { ...cut, uKeep: { value: keep } } : {}), ...(sig ? { uBump: SIG0.uBump, ...sig } : { uSig: SIG0.uSig, uLamp: SIG0.uLamp, uBump: SIG0.uBump }), ...(dent || {}), ...(paint || {}), ...(spin || {}) };
   m.defines = {}; if (cut) m.defines.CAR_CUT = ''; if (dent) m.defines.CAR_DENT = ''; if (paint) m.defines.CAR_PAINT = ''; if (spin) m.defines.CAR_SPIN = ''; if (matte) m.defines.CAR_MATTE = '';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uTime = U.uTime;
@@ -90,6 +90,7 @@ export function carMat(map, opts = {}, cut = null, keep = -1, sig = null, dent =
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 varying vec3 vLoc;
+uniform vec4 uBump; uniform vec3 uLamp; varying float vBump; // смятый бампер (этап 19): uBump — (зад, перёд модели по z, смято спереди, сзади)
 #ifdef CAR_DENT
 uniform vec4 uDentP[4]; uniform vec3 uDentD[4]; varying float vDent;
 #endif
@@ -109,6 +110,12 @@ vec3 wheelTurn(vec3 v, int k, bool point) {
 #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
  vLoc = position;
+ { float bt = uLamp.z * 0.56, lk = 1.0 - smoothstep(bt - 0.1, bt + 0.08, position.y), bw = 0.72 + 0.28 * sin(position.x * 17.0 + position.y * 11.0);
+   float bf = smoothstep(uBump.y - 0.62, uBump.y - 0.04, position.z) * uBump.z, br = (1.0 - smoothstep(uBump.x + 0.04, uBump.x + 0.62, position.z)) * uBump.w;
+#ifdef CAR_SPIN
+   if (aWheel > 0.5) { bf = 0.0; br = 0.0; }
+#endif
+   transformed.z += (br - bf) * lk * 0.2 * bw; transformed.y -= (bf + br) * lk * 0.05 * bw; vBump = (bf + br) * lk; }
 #ifdef CAR_SPIN
  vWheelK = aWheel;
  if (aWheel > 0.5) transformed = wheelTurn(transformed, int(aWheel - 0.5), true);
@@ -118,7 +125,7 @@ vec3 wheelTurn(vec3 v, int k, bool point) {
 #endif`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uNight; uniform float uHdr; uniform float uTime; uniform vec4 uSig; uniform vec3 uLamp;
+uniform float uNight; uniform float uHdr; uniform float uTime; uniform vec4 uSig; uniform vec3 uLamp; varying float vBump;
 uniform samplerCube uEnv; uniform vec4 uEnvK; uniform vec3 uSunW; uniform float uWet;
 varying vec3 vLoc;
 // блеск точки: gGloss — насколько гладкая (1 — лак, 0 — резина), gGlass — стекло, gMetal — металл диска, gDirt — грязь; gSpec — блик солнца
@@ -194,6 +201,7 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
 #ifdef CAR_DENT
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.47, 0.47) + 0.03, vDent * 0.85);
 #endif
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.3, 0.29, 0.3) + 0.015, clamp(vBump, 0.0, 1.0) * 0.85); // бампера нет — тёмное железо под ним
 #ifndef CAR_MATTE
   { // блеск (этап 13): кузов — лак, стекло (альфа текстуры 250) зеркальнее, в колёсах тёмное — резина (матовая), светлое — металл диска
     float ga = diffuseColor.a, gmx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), gwh = 0.0;
@@ -280,7 +288,7 @@ export function propMat(map, opts = {}, warm = 0, noCut = false) { // noCut — 
   m.customProgramCacheKey = () => 'propTexS' + (noCut ? 'n' : '');
   return m;
 }
-const SIG0 = { uSig: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector3(-9, 9, 1.2) } };
+const SIG0 = { uSig: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector3(-9, 9, 1.2) }, uBump: { value: new THREE.Vector4(-9, 9, 0, 0) } };
 // Места в салоне модели: подушки сидений измерены по самой модели (tools/cars.py, seats3d). → [{x, z, cy, k}] — 0 водитель (левый руль),
 // 1 рядом с ним, 2 и 3 — сзади справа и слева, 4 и 5 — третий ряд; cy — высота подушки, k — во сколько раз уменьшить человека,
 // чтобы голова была под потолком (у людей пропорции игрушечные, у машин — настоящие)
@@ -329,7 +337,7 @@ uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn;
   return m;
 }
 // огни одной машины: свои значения у каждой
-export function sigUniforms(meta) { return { uSig: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector3(meta.L0 + 0.75, meta.L1 - 0.75, meta.lampY || 1.18) } }; } // lampY — у машин с высокими фонарями (tools/cars.py)
+export function sigUniforms(meta) { return { uSig: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector3(meta.L0 + 0.75, meta.L1 - 0.75, meta.lampY || 1.18) }, uBump: { value: new THREE.Vector4(meta.L0, meta.L1, 0, 0) } }; } // lampY — у машин с высокими фонарями (tools/cars.py)
 // вспышки огней над фонарями: стоп-сигналы (красные, сзади) и поворотники (янтарные, по углам) — чтобы читались сверху и днём
 const GLOW_VS = `attribute float aK; uniform vec4 uSig; uniform float uTime; uniform float uHdr; uniform float uNight; uniform float uBill; uniform float uS; varying vec3 vCol; varying vec2 vUv;
 void main(){ float rear = step(aK, 1.5), left = 1.0 - mod(aK, 2.0), blink = (left > 0.5 ? uSig.y : uSig.z) * step(0.5, fract(uTime * 1.45));

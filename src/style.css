@@ -248,20 +248,24 @@ canvas{display:block}
 @media (max-height:430px){.h-zone{bottom:30%}.toasts{top:5.4em}}
 
 /* гараж «Палм Раш» (этап 4): зал с машиной на круге, панель справа (стоя — снизу) */
-#s-garage{pointer-events:none}
-#s-garage .gpanel{pointer-events:auto;position:absolute;right:clamp(10px,2.5vw,28px);top:50%;transform:translateY(-50%);width:min(360px,40vw);max-height:92vh;overflow:auto;background:rgba(30,18,46,.86);border:1px solid rgba(255,120,180,.35);border-radius:16px;padding:14px 16px;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.4)}
-#s-garage h2{margin:0 0 2px;font-size:clamp(18px,2.8vmin,24px);color:#ff7fb6}
-#s-garage .gcar{font-weight:800;opacity:.9;margin-bottom:4px}
-#s-garage .gsec{margin:10px 0 6px;font-weight:800;font-size:13px;opacity:.8;text-transform:uppercase;letter-spacing:.04em}
-#s-garage .gsws{display:flex;flex-wrap:wrap;gap:7px}
-#s-garage .gsw{width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
-#s-garage .gsw.on{border-color:#ff4fa0;box-shadow:0 0 0 3px rgba(255,79,160,.35)}
-#s-garage .gsw:disabled{opacity:.35;cursor:default}
-#s-garage .gup{display:flex;align-items:center;gap:8px;margin:5px 0}
-#s-garage .gup span{flex:1;font-weight:700}#s-garage .gup i{font-style:normal;color:#ffd84a;letter-spacing:2px}
-#s-garage .gnote{margin:10px 0 8px;font-size:12px;opacity:.7}
-#s-garage .btn{width:100%}#s-garage .gup .btn{width:auto;min-width:78px}
-@media (orientation:portrait){#s-garage .gpanel{left:8px;right:8px;top:auto;bottom:8px;transform:none;width:auto;max-height:46vh}}
+:is(#s-garage,#s-style){pointer-events:none}
+:is(#s-garage,#s-style) .gpanel{pointer-events:auto;position:absolute;right:clamp(10px,2.5vw,28px);top:50%;transform:translateY(-50%);width:min(360px,40vw);max-height:92vh;overflow:auto;background:rgba(30,18,46,.86);border:1px solid rgba(255,120,180,.35);border-radius:16px;padding:14px 16px;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+:is(#s-garage,#s-style) h2{margin:0 0 2px;font-size:clamp(18px,2.8vmin,24px);color:#ff7fb6}
+:is(#s-garage,#s-style) .gcar{font-weight:800;opacity:.9;margin-bottom:4px}
+:is(#s-garage,#s-style) .gsec{margin:10px 0 6px;font-weight:800;font-size:13px;opacity:.8;text-transform:uppercase;letter-spacing:.04em}
+:is(#s-garage,#s-style) .gsws{display:flex;flex-wrap:wrap;gap:7px}
+:is(#s-garage,#s-style) .gsw{width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
+:is(#s-garage,#s-style) .gsw.on{border-color:#ff4fa0;box-shadow:0 0 0 3px rgba(255,79,160,.35)}
+:is(#s-garage,#s-style) .gsw:disabled{opacity:.35;cursor:default}
+:is(#s-garage,#s-style) .gup{display:flex;align-items:center;gap:8px;margin:5px 0}
+:is(#s-garage,#s-style) .gtxs{display:flex;flex-wrap:wrap;gap:6px}
+:is(#s-garage,#s-style) .gtx{padding:6px 10px;border-radius:9px;border:2px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+:is(#s-garage,#s-style) .gtx.on{border-color:#ff4fa0;box-shadow:0 0 0 3px rgba(255,79,160,.3)}
+:is(#s-garage,#s-style) .gtx:disabled{opacity:.38;cursor:default}
+:is(#s-garage,#s-style) .gup span{flex:1;font-weight:700}:is(#s-garage,#s-style) .gup i{font-style:normal;color:#ffd84a;letter-spacing:2px}
+:is(#s-garage,#s-style) .gnote{margin:10px 0 8px;font-size:12px;opacity:.7}
+:is(#s-garage,#s-style) .btn{width:100%}:is(#s-garage,#s-style) .gup .btn{width:auto;min-width:78px}
+@media (orientation:portrait){:is(#s-garage,#s-style) .gpanel{left:8px;right:8px;top:auto;bottom:8px;transform:none;width:auto;max-height:46vh}}
 /* повтор прыжка (этап 10.2): полосы кино, метка «Повтор», выход; кнопка-предложение под заданием */
 #s-replay{background:none;pointer-events:none}#s-replay>*{pointer-events:auto}
 .rp-bar{position:absolute;left:0;right:0;height:9%;background:#000;pointer-events:none!important}.rp-bar.t{top:0}.rp-bar.b{bottom:0}

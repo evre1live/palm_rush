@@ -65,6 +65,7 @@ export class UI {
       $(`<div id="s-help" class="scr dim"><div class="panel"><h2>Управление</h2><div class="help" id="help-body"></div><button class="btn pri" data-a="helpok">Понятно</button></div></div>`),
       $(`<div id="s-shop" class="scr dim"><div class="panel"><h2>Оружейная «Калибр»</h2><div class="shop-money" id="shop-money"></div><div class="shop" id="shop-body"></div><button class="btn pri" data-a="shopclose">Уйти</button></div></div>`),
       $(`<div id="s-garage" class="scr"><div class="gpanel" id="garage-body"></div></div>`),
+      $(`<div id="s-style" class="scr"><div class="gpanel" id="style-body"></div></div>`), // бутик (этап 19)
       $(`<div id="s-story" class="scr"><div class="story"><div class="st-sub" id="st-sub"></div><div class="st-who" id="st-who"></div><div class="st-text" id="st-text"></div><div class="st-btns"><button class="btn" data-a="storyno">Позже</button><button class="btn pri" data-a="storyok">За дело</button></div></div></div>`),
       $(`<div id="s-pass" class="scr"><div class="pass"><div class="ps-top" id="ps-top">Дело сделано</div><div class="ps-title" id="ps-title"></div><div class="ps-sum" id="ps-sum"></div><div class="ps-text" id="ps-text"></div><button class="btn pri" data-a="passok">Дальше</button></div></div>`),
       $(`<div id="s-comic" class="scr" data-a="comicnext"><div class="cm"><div class="cm-title" id="cm-title"></div><div class="cm-frame" id="cm-frame"><img id="cm-img" alt="" draggable="false"><div class="cm-cap" id="cm-cap"></div></div><div class="cm-hint" id="cm-hint">Коснитесь — дальше</div></div></div>`),
@@ -257,12 +258,31 @@ export class UI {
     const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0'), money = S.money;
     const sw = (k, list, cur) => list.map(q => { const p = o.price(k, q.id), on = cur === q.id; return `<button class="gsw${on ? ' on' : ''}" data-a="gbuy" data-k="${k}" data-id="${q.id}" title="${q.name}${p ? ' — ' + fmt$(p) : ''}" style="background:${q.col == null ? 'linear-gradient(135deg,#ff4f9a,#ffd84a 50%,#5fe0b0)' : hex(q.col)}"${!on && p > money ? ' disabled' : ''}></button>`; }).join('');
     const ups = o.ups.map(u => { const lv = o.cur.up[u.id] || 0, p = o.price('up', u.id); return `<div class="gup"><span>${u.name}</span><i>${'●'.repeat(lv)}${'○'.repeat(3 - lv)}</i><button class="btn sm" data-a="gbuy" data-k="up" data-id="${u.id}"${lv >= 3 || p > money ? ' disabled' : ''}>${lv >= 3 ? 'макс.' : fmt$(p)}</button></div>`; }).join('');
+    // тюнинг (этап 19): спойлер и обвес — кнопками с названием и ценой; у машины из кода деталей нет, у купе Рико антикрыло уже своё
+    const tx = (k, list, cur, off) => list.map(q => `<button class="gtx${cur === q.id ? ' on' : ''}" data-a="gbuy" data-k="${k}" data-id="${q.id}"${(off && q.id !== 'none') || (q.price > money && cur !== q.id) ? ' disabled' : ''}>${q.name}${q.price ? ' · ' + fmt$(q.price) : ''}</button>`).join('');
+    const tune = o.tune ? `<div class="gsec">Спойлер</div><div class="gtxs">${tx('wing', o.wings, o.cur.wing, o.ownWing)}</div>${o.ownWing ? '<div class="gnote">Антикрыло у этой машины своё</div>' : ''}<div class="gsec">Обвес</div><div class="gtxs">${tx('kit', o.kits, o.cur.kit, false)}</div>` : '';
     this.el('garage-body').innerHTML = `<h2>Гараж «Палм Раш»</h2><div class="gcar">${o.name}</div><div class="shop-money">Наличные: ${fmt$(money)}</div>
       <div class="gsec">Краска · ${fmt$(o.price('paint', 'x'))}</div><div class="gsws">${sw('paint', o.paints, o.cur.paint)}</div>
       <div class="gsec">Диски · ${fmt$(o.price('rim', 'x'))}</div><div class="gsws">${sw('rim', o.rims, o.cur.rim)}</div>
+      ${tune}
       <div class="gsec">Улучшения</div>${ups}
       <div class="gnote">Ремонт и мойка в своём гараже — бесплатно</div><button class="btn" data-a="gclose">Выехать</button>`;
     if (this.state !== 'garage') this.show('garage');
+  }
+  // бутик «Мода» (этап 19): рубашки — кружки из двух цветов (ткань и цветы), шляпы — кнопки, стёкла — кружки; o — { shirts, hats, lenses, cur }
+  style(S, o) {
+    const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0'), money = S.money, cost = (q) => q.price ? ' — ' + fmt$(q.price) : '';
+    const dis = (q, cur) => q.price > money && cur !== q.id ? ' disabled' : '';
+    const shirts = o.shirts.map(q => { const [a, b] = q.a == null ? q.sw : [q.a, q.b]; return `<button class="gsw${o.cur.shirt === q.id ? ' on' : ''}" data-a="sbuy" data-k="shirt" data-id="${q.id}" title="${q.name}${cost(q)}" style="background:radial-gradient(circle at 34% 34%,${hex(b)} 0 26%,transparent 27%),radial-gradient(circle at 70% 66%,${hex(b)} 0 18%,transparent 19%),${hex(a)}"${dis(q, o.cur.shirt)}></button>`; }).join('');
+    const hats = o.hats.map(q => `<button class="gtx${o.cur.hat === q.id ? ' on' : ''}" data-a="sbuy" data-k="hat" data-id="${q.id}"${dis(q, o.cur.hat)}>${q.name}${q.price ? ' · ' + fmt$(q.price) : ''}</button>`).join('');
+    const lenses = o.lenses.map(q => `<button class="gsw${o.cur.lens === q.id ? ' on' : ''}" data-a="sbuy" data-k="lens" data-id="${q.id}" title="${q.name}${cost(q)}" style="background:linear-gradient(135deg,${hex(q.c == null ? q.sw : q.c)} 40%,#ffffff 52%,${hex(q.c == null ? q.sw : q.c)} 64%)"${dis(q, o.cur.lens)}></button>`).join('');
+    const sh = o.shirts.find(q => q.id === o.cur.shirt), ln = o.lenses.find(q => q.id === o.cur.lens);
+    this.el('style-body').innerHTML = `<h2>Бутик «Мода»</h2><div class="gcar">Одежда Рико</div><div class="shop-money">Наличные: ${fmt$(money)}</div>
+      <div class="gsec">Рубашка · ${fmt$(150)}</div><div class="gsws">${shirts}</div><div class="gnote">${sh ? sh.name : ''}</div>
+      <div class="gsec">Шляпа</div><div class="gtxs">${hats}</div>
+      <div class="gsec">Стёкла очков · ${fmt$(90)}</div><div class="gsws">${lenses}</div><div class="gnote">${ln ? ln.name : ''}</div>
+      <div class="gnote">Своя рубашка и свои очки — бесплатно</div><button class="btn" data-a="sclose">Выйти</button>`;
+    if (this.state !== 'style') this.show('style');
   }
   setFps(f, q, sc) { let e = this.el('h-fps'); if (!e) { e = $('<div id="h-fps"></div>'); this.el('hud').append(e); } e.textContent = f == null ? '' : `${f} к/с · ${q}${sc < 1 ? ' · ' + Math.round(sc * 100) + '%' : ''}`; }
 }

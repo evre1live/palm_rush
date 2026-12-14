@@ -4,6 +4,7 @@ import { Batch, shade } from './geom.js';
 import { C } from './config.js';
 import { CARS, buildCar, specOf } from './vehicles.js';
 import { model, carMat, innerMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, GLASS_TINT, carSeats, paintUniforms, setPaint, rangeGeo } from './models.js';
+import { buildTune } from './tune.js';
 import { queryColliders, surfaceR, nodes, CURB, deckProj, deckFind, hardSurf, landAt, sandY } from './map.js';
 import { makeMain, TEX, addKeepA } from './gfx.js';
 const DMG = { speed: 0.1 }; // битая машина едет медленнее
@@ -90,7 +91,15 @@ export class PlayerCar {
   // краска кузова и диски: цвета 0xRRGGBB или null (как в модели)
   // грязь 0…1 (этап 11.11, grime.js): налёт в шейдере краски; у машины из кода не видна
   setDirt(d) { this.dirt = d; if (this.paintU) this.paintU.uDirt.value.x = d; }
-  setLook(body, rim) { this.look = { body: body == null ? null : body, rim: rim == null ? null : rim }; setPaint(this.paintU, this.look.body, this.look.rim); }
+  setLook(body, rim) { this.look = { body: body == null ? null : body, rim: rim == null ? null : rim }; setPaint(this.paintU, this.look.body, this.look.rim); if (this.tuneG) this.setTune(this.tune); }
+  // тюнинг (этап 19): t — { wing: 'none' | 'duck' | 'gt', kit: 'none' | 'kit' }; детали — в tune.js; у машины из кода мест для них нет
+  setTune(t) {
+    this.tune = t ? { wing: t.wing || 'none', kit: t.kit || 'none' } : null;
+    if (this.tuneG) { this.bodyG.remove(this.tuneG); for (const m of this.tuneG.children) if (m.userData.own) m.geometry.dispose(); this.tuneG = null; }
+    const tm = this.model ? model(this.model) : null; if (!this.tune || !tm) return false;
+    const col = this.look && this.look.body != null ? this.look.body : (this.paintCol != null ? this.paintCol : 0x8d8a99);
+    this.tuneG = buildTune(this, tm, this.tune, col); this.bodyG.add(this.tuneG); return this.tuneG.children.length > 0;
+  }
   // dents — сохранённые вмятины этой машины (после перезагрузки страницы кузов остаётся битым, пока не починят)
   setModel(id, up, dents) {
     if (up) this.up = up;
@@ -195,6 +204,7 @@ export class PlayerCar {
     this.blob = new THREE.Mesh(sg, M.blobMat); this.blob.renderOrder = 1; this.blob.userData.own = true; this.group.add(this.blob);
     this.recalc();
     if (dents && dents.length) { this.dents = dents.slice(0, 4).map(d => ({ ...d })); this.applyDents(); }
+    this.tuneG = null; if (this.tune) this.setTune(this.tune); // спойлер и обвес — заново на новую модель
   }
   recalc() {
     const s = this.spec, u = this.up;
@@ -390,7 +400,7 @@ export class PlayerCar {
         if (Math.abs((c.y || 0) - el) > 2.5 || (this.air || 0) > 1.4) continue; // машина на другом уровне (над нами на эстакаде или под ней) или под нами в прыжке
         const dx = cx - c.x, dz = cz - c.z, rr = R + c.r, d2 = dx * dx + dz * dz;
         if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, vn0 = this.vx * nx + this.vz * nz - ((c.vx || 0) * nx + (c.vz || 0) * nz); hit(nx, nz, rr - d, c.tag || 'car');
-          if (c.owner && c.owner !== this) { c.owner.bumped = 1.2; c.owner.hitBy = 1; if (vn0 < 0) { c.owner.hitV = Math.max(c.owner.hitV || 0, -vn0); if (c.owner.shove) c.owner.shove(-nx, -nz, -vn0, this); } } }
+          if (c.owner && c.owner !== this) { c.owner.bumped = 1.2; c.owner.hitBy = 1; if (vn0 < 0) { if (-vn0 > (c.owner.hitV || 0)) c.owner.hitFrom = { x: cx, z: cz }; c.owner.hitV = Math.max(c.owner.hitV || 0, -vn0); if (c.owner.shove) c.owner.shove(-nx, -nz, -vn0, this); } } }
       }
     }
   }
@@ -454,7 +464,7 @@ export class PlayerCar {
   // on — в машине кто-то есть: горят фары и огни; xray — силуэт сквозь дома (у машины героя)
   // разбитая фара или фонарь (этап 4): k — 0, 1 задние (+X, −X), 2, 3 передние; свечение гаснет, у двух разбитых передних — и свет на дороге
   breakLamp(k) { const g = this.lampG; if (!g || (this.broken & (1 << k))) return false; this.broken |= 1 << k; const P = g.geometry.attributes.position; for (let v = k * 4; v < k * 4 + 4; v++) P.setXYZ(v, 0, -50, 0); P.needsUpdate = true; if ((this.broken & 12) === 12 && this.beam) this.beam.visible = false; return true; }
-  fixLamps() { const g = this.lampG; this.broken = 0; this.bumperOff = [false, false]; if (g && this.lampP0) { g.geometry.attributes.position.array.set(this.lampP0); g.geometry.attributes.position.needsUpdate = true; } if (this.beam) this.beam.visible = this.lights !== false; }
+  fixLamps() { const g = this.lampG; this.broken = 0; this.bumperOff = [false, false]; if (this.sigU && this.sigU.uBump) { this.sigU.uBump.value.z = 0; this.sigU.uBump.value.w = 0; } if (g && this.lampP0) { g.geometry.attributes.position.array.set(this.lampP0); g.geometry.attributes.position.needsUpdate = true; } if (this.beam) this.beam.visible = this.lights !== false; }
   setLive(on, xray = false) { this.lights = on; this.xrOn = xray; if (this.beam) this.beam.visible = on && (this.broken & 12) !== 12; if (this.lampG) this.lampG.visible = on; if (this.xr) this.xr.visible = xray; }
   // точка у двери со стороны side (1 — левая по ходу, −1 — правая)
   seat(i) { return this.seats ? this.seats[i] || null : null; }

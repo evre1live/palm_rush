@@ -9,6 +9,7 @@ const fresh = () => ({
   hq: false,             // куплен ли гараж «Палм Раш»
   hero: false,           // своё розовое купе (после задания «Розовая молния»)
   garage: { paint: 'stock', rim: 'stock', up: { engine: 0, brakes: 0, tires: 0, susp: 0 } }, // своё купе в гараже (этап 4)
+  style: { shirt: 'stock', hat: 'none', lens: 'stock' }, // одежда Рико из бутика (этап 19)
   robbed: {},            // место → время игры, когда его обчистили
   robOk: {},             // где налёт удался хоть раз (этап 10.3: для «100 %»)
   jumps: {},             // сделанные трюковые прыжки
@@ -36,7 +37,7 @@ export function load() {
     Object.assign(S, f, d); S.set = { ...f.set, ...(d.set || {}) }; S.set.tips = { ...((d.set && d.set.tips) || {}) }; for (const k of ['keys', 'tb']) S.set[k] = d.set && d.set[k] && typeof d.set[k] === 'object' ? { ...d.set[k] } : {}; if (!d.set || d.set.lang === undefined) S.set.lang = 'ru'; // сохранение до этапа 11.3: играли по-русски — так и остаётся
     // прежние сохранения: новые поля — со значениями по умолчанию (до этапа 10 строка ниже стояла в комментарии и не работала)
     S.stats = { ...f.stats, ...(d.stats || {}) }; S.ammo = { ...f.ammo, ...(d.ammo || {}) }; S.guns = { fist: 1, ...(d.guns || {}) };
-    S.jobs = { ...f.jobs, ...(d.jobs || {}) }; S.garage = { ...f.garage, ...(d.garage || {}), up: { ...f.garage.up, ...((d.garage && d.garage.up) || {}) } };
+    S.jobs = { ...f.jobs, ...(d.jobs || {}) }; S.garage = { ...f.garage, ...(d.garage || {}), up: { ...f.garage.up, ...((d.garage && d.garage.up) || {}) } }; S.style = { ...f.style, ...(d.style || {}) };
     for (const k of ['robbed', 'robOk', 'jumps', 'flam', 'seen', 'races', 'list', 'biz', 'ach']) S[k] = { ...(d[k] || {}) };
     if (!d.robOk) for (const id in S.robbed) S.robOk[id] = 1; // до этапа 10.3 удачи не отмечались: засчитываем всё, где был налёт
     for (const id in S.biz) S.biz[id] = { cash: 0, done: 0, ...S.biz[id] };

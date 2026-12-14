@@ -876,7 +876,7 @@ await run('занятия', `
   // ---------- фламинго ----------
   { eq(g.flams.length === 50, 'фламинго: ' + g.flams.length); const F = g.pickups.list.filter(i => i.kind === 'flam'); eq(F.every(i => M.surface(i.x, i.z) !== 'water'), 'все на суше');
     const it = F.find(i => i.id === 'f30'); const m0 = S.money; g.take(it); eq(S.money === m0 + 200 && toasts().includes('из 50'), 'найден фламинго: ' + toasts().match(/Розовый фламинго[^·]*/)); }
-  eq(g.legend().length === 13 && g.legend().some(l => l[2] === 'Уличная гонка') && g.legend().some(l => l[2] === 'Трамплин'), 'в легенде карты гонки и трамплины');
+  eq(g.legend().length === 14 && g.legend().some(l => l[2] === 'Уличная гонка') && g.legend().some(l => l[2] === 'Трамплин'), 'в легенде карты гонки и трамплины');
 `);
 
 // этап 10.3: заведения, итоги «100 %», награды
@@ -1515,6 +1515,56 @@ await run('музыка погони', `
     snd.space('bridge'); await wait(700); const f1 = snd.muff.frequency.value, r1 = snd.brevg ? snd.brevg.gain.value : 0; snd.space('open'); await wait(1200); const f2 = snd.muff.frequency.value;
     eq(under && out && land && f1 < BR.lp * 1.3 && r1 > BR.rev * 0.8 && f2 > 15000, 'под мостом «' + B.name + '»: звуки глуше (срез ' + Math.round(f1) + ' Гц), отзвук ' + r1.toFixed(2) + '; выплыл — снова ' + Math.round(f2) + ' Гц'); }
   HM.hold = hold0; P.stars = 0; snd.heat(0, 'off'); snd.quiet = 0; snd.muted = mu0; snd.musicOn = mo0;
+`);
+
+await run('тюнинг и стиль', `
+  // этап 19: фары и бампер бьются у всех машин, спойлеры и обвес в гараже, бутик одежды Рико
+  await d.G.all; fresh(); g.police.off = true; g.god = true; const MD = d.MODELS;
+  tp(M.BEACH.x0 + 12, 40); d.sim(0.5);
+  // машина потока: удар в нос бьёт обе фары и сминает бампер (свет-квадраты убраны, свет на дороге погас, в шейдере — смятие)
+  { const t = g.traffic.cars.filter(c => c.lampG && !c.cop && c.sigU)[0], fx = Math.sin(t.a), fz = Math.cos(t.a), P = t.lampG.geometry.attributes.position;
+    t.hitFrom = { x: t.x + fx * 3, z: t.z + fz * 3 }; const hit1 = g.carfx.trafficHit(t, 8), b1 = t.broken; t.hitFrom = { x: t.x + fx * 3, z: t.z + fz * 3 }; g.carfx.trafficHit(t, 13);
+    t.hitFrom = { x: t.x + fz * 3, z: t.z - fx * 3 }; const side = g.carfx.trafficHit(t, 13);
+    eq(hit1 && (b1 === 4 || b1 === 8) && t.broken === 12 && P.getY(8) === -50 && P.getY(12) === -50 && t.beam.visible === false && t.bumperOff[0] && t.sigU.uBump.value.z === 1 && t.sigU.uBump.value.w === 0 && !side,
+      'машина потока: удар в нос бьёт фару (' + b1 + '), сильный — обе, свет на дороге гаснет, бампер смят; удар в бок фар не бьёт'); }
+  // своя машина: смятый бампер в шейдере, ремонт возвращает
+  { const c = g.vehicles.spawn('sport', null, h.x + 4, h.z, 0, {}); d.sim(0.2); const fx = Math.sin(c.a), fz = Math.cos(c.a);
+    c.hit = { x: c.x - fx * 2.2, z: c.z - fz * 2.2, nx: -fx, nz: -fz }; c.impact = 12; g.carfx.impact(c); const w = c.sigU.uBump.value.w; c.impact = 0; c.fix();
+    eq(w === 1 && c.sigU.uBump.value.w === 0 && !c.bumperOff[1], 'удар в зад сминает задний бампер, ремонт его выправляет'); g.vehicles.remove(c); }
+  // тюнинг: антикрыло стоит на палубе, пороги — у низа кузова, хвост — на крышке багажника; у машины из кода деталей нет
+  { const c = g.vehicles.spawn('sport', null, h.x + 4, h.z, 0, {}); d.sim(0.2); const ok = c.setTune({ wing: 'gt', kit: 'kit' }), T = c.tuneG, A = d.TUNEA(c), wing = T.children.find(m => m.geometry && m.geometry.attributes.position.count > 500);
+    eq(ok && T.children.length === 9 && wing && Math.abs(wing.position.y - (A.deck - 0.03)) < 0.01 && A.deck > 0.6 && A.deck < 1.3 && A.sill > 0.1 && A.sill < 0.6 && T.parent === c.bodyG,
+      'антикрыло и обвес на «Сансет GT»: 9 деталей, палуба на ' + (A.deck || 0).toFixed(2) + ' м, порог на ' + (A.sill || 0).toFixed(2) + ' м');
+    c.setTune({ wing: 'duck', kit: 'none' }); const n2 = c.tuneG.children.length, lid = A.lid; c.setLook(0xff4f9a, null); const col = c.tuneG.children[0].material.color.getHex();
+    eq(n2 === 1 && lid && Math.abs(lid.yh - lid.yt) < 0.25 && Math.abs(c.tuneG.children[0].rotation.x + Math.atan2(lid.yh - lid.yt, lid.zh - lid.zt)) < 1e-6 && col === 0xff4f9a, 'утиный хвост — одна деталь, по наклону крышки багажника (' + (lid ? (lid.yh - lid.yt).toFixed(2) : '?') + ' м), перекраска красит и его (' + col.toString(16) + ', деталей ' + n2 + ')');
+    g.vehicles.remove(c); }
+  // гараж: спойлер и обвес покупаются; у купе Рико антикрыло своё; своё купе запоминает обвес
+  { if (h.car) g.leaveCar(true); S.hq = true; S.money = 5000; S.garage = { paint: 'stock', rim: 'stock', up: { engine: 0, brakes: 0, tires: 0, susp: 0 } };
+    const c = g.vehicles.spawn('sport', null, h.x + 3, h.z, 0, {}); d.sim(0.2); h.place(c.x - 2.6, c.z, 0); d.sim(0.1); g.enter(); d.sim(0.3);
+    const op = g.openGarage(h.car) && d.G.state === 'garage', ui1 = !!d.ui.root.querySelector('[data-k=wing][data-id=gt]');
+    g.garageBuy('wing', 'gt'); g.garageBuy('kit', 'kit'); const m1 = S.money; g.garageBuy('kit', 'kit');
+    eq(op && ui1 && m1 === 3500 && S.money === 3500 && c.tune.wing === 'gt' && c.tune.kit === 'kit' && c.tuneG.children.length === 9, 'гараж: антикрыло $900 и обвес $600 на угнанной машине; второй раз то же не продаётся');
+    g.closeGarage(); g.leaveCar(true); d.sim(0.2); g.vehicles.remove(c);
+    const hc = g.vehicles.spawn('rush', null, h.x + 3, h.z, 0, { tag: 'hero' }); hc.tag = 'hero'; d.sim(0.2); h.place(hc.x - 2.6, hc.z, 0); d.sim(0.1); g.enter(); d.sim(0.3); g.openGarage(h.car);
+    const own = d.ui.root.querySelector('[data-k=wing][data-id=gt]'), m0 = S.money; g.garageBuy('wing', 'gt'); const denied = S.money === m0 && hc.tune == null; g.garageBuy('kit', 'kit');
+    g.closeGarage(); g.leaveCar(true); d.sim(0.2); g.vehicles.remove(hc); const nc = g.vehicles.spawn('rush', null, h.x + 3, h.z + 3, 0, { tag: 'hero' }); nc.tag = 'hero'; g.applyGarage(nc);
+    eq(own && own.disabled && denied && S.garage.kit === 'kit' && nc.tune && nc.tune.kit === 'kit' && nc.tuneG.children.length === 8, 'купе Рико: антикрыло у него своё (не продаётся), обвес покупается и остаётся у нового купе');
+    g.vehicles.remove(nc); }
+  // бутик «Мода»: место у лавки с вывеской «МОДА» рядом с отелем; рубашки, шляпы, стёкла очков
+  { const p = d.PLACES.find(q => q.id === 'cloth'), home = d.PLACES.find(q => q.id === 'home');
+    eq(!!p && p.kind === 'cloth' && Math.hypot(p.x - home.x, p.z - home.z) < 700 && g.legend().some(l => l[1] === 'Б'), 'бутик «Мода» у лавки с вывеской «МОДА» (' + (p ? Math.round(Math.hypot(p.x - home.x, p.z - home.z)) : '?') + ' м от отеля), на легенде карты — «Б»');
+    if (h.car) g.leaveCar(true); tp(p.x, p.z); d.sim(0.1); S.money = 1000; S.style = { shirt: 'stock', hat: 'none', lens: 'stock' }; g.applyStyle();
+    const hint = g.places.hint ? g.places.hint(h) : ''; const st0 = h.p.look.shirt; g.police.off = false; g.police.stars = 2; const no = !g.openStyle(); g.police.stars = 0; g.police.off = true;
+    const op = g.openStyle() && d.G.state === 'style'; g.styleBuy('shirt', 'pink'); g.styleBuy('hat', 'cap'); g.styleBuy('lens', 'gold'); const m1 = S.money; g.styleBuy('lens', 'gold');
+    eq(st0 == null && no && op && m1 === 1000 - 150 - 200 - 90 && S.money === m1 && h.p.look.shirt === 0xff5fa8 && h.p.look.flower === 0xfff4fa && h.p.look.wear === 'cap' && h.p.look.lens === 0xffc24a,
+      'бутик: в розыске закрыт; розовая рубашка $150, кепка $200, золотые стёкла $90 — сразу на Рико; второй раз то же не продаётся');
+    g.styleBuy('hat', 'fedora'); g.styleBuy('shirt', 'stock'); const back = h.p.look.wear === 'fedora' && h.p.look.shirt == null && S.money === m1 - 250;
+    const car = g.vehicles.spawn('sedan', null, h.x + 3, h.z, 0, {}); d.sim(0.1); g.closeStyle(); h.place(car.x - 2.6, car.z, 0); d.sim(0.1); g.enter(); d.sim(0.3); const rl = g.rider && g.rider.look;
+    eq(back && d.G.state === 'play' && h.mode === 'car' && rl && rl.wear == null && rl.lens === 0xffc24a, 'своя рубашка — бесплатно, шляпа меняется на соломенную; за рулём шляпы нет, очки те же');
+    g.leaveCar(true); d.sim(0.1); g.vehicles.remove(car);
+    d.save(); const keep = JSON.parse(localStorage.getItem('palmrush.v1')).style; eq(keep && keep.hat === 'fedora' && keep.lens === 'gold' && keep.shirt === 'stock', 'одежда сохраняется вместе с игрой');
+    S.style = { shirt: 'stock', hat: 'none', lens: 'stock' }; g.applyStyle(); }
+  eq(['pw-cap', 'pw-fedora', 'pt-wing'].every(id => MD[id]) && MD['pd-rico'].native && MD['pd-rico'].native.top === '48c9a4', 'модели Tripo: кепка, шляпа, антикрыло; у Рико маски рубашки, цветов и стёкол (родная рубашка ' + (MD['pd-rico'].native || {}).top + ')');
 `);
 
 await run('английский', `

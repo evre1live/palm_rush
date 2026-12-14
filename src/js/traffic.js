@@ -96,7 +96,7 @@ export class Traffic {
       const spin = P.tex && P.meta && P.meta.wheelTris && P.geo.attributes.aWheel ? { uWheelC: { value: P.wc || (P.wc = P.meta.wheels.map((w, i) => new THREE.Vector4(w[0], w[1], w[2], i < 2 ? 1 : 0))) }, uSpin: { value: new THREE.Vector2() } } : null;
       const mesh = new THREE.Mesh(P.geo, P.tex ? carMat(P.tex, {}, null, -1, sig, null, null, spin) : P.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
       if (P.geoLo) mesh.userData.lod = { hi: P.geo, lo: P.geoLo, E: P.lodE }; // вдали — облегчённая сетка (этап 12.1)
-      { const sg = blobGeo(P.wid, P.len, (P.L0 + P.L1) / 2, 0.035); const blob = new THREE.Mesh(sg, M.blobMat); blob.renderOrder = 1; mesh.add(blob); if (sig) mesh.add(lampGlow(P.L0, P.L1, P.wid, sig, 0.85, P.meta && P.meta.lampH)); }
+      let lampG = null; { const sg = blobGeo(P.wid, P.len, (P.L0 + P.L1) / 2, 0.035); const blob = new THREE.Mesh(sg, M.blobMat); blob.renderOrder = 1; mesh.add(blob); if (sig) mesh.add(lampG = lampGlow(P.L0, P.L1, P.wid, sig, 0.85, P.meta && P.meta.lampH)); }
       let boxPeople = null;
       if (P.model === 'traffic-conv') { const pp = boxPeople = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
       if (P.glass) { const gl = new THREE.Mesh(P.glass, GM); gl.renderOrder = DYN; mesh.add(gl); }
@@ -104,7 +104,7 @@ export class Traffic {
       const beam = new THREE.Mesh(bg, M.beamMat); beam.renderOrder = 8; mesh.add(beam);
       let bar = null; if (cop) { bar = lightBar(P.H || 1.6); mesh.add(bar); }
       const c = { kind: P.kind || 'sedan', paint: P.paint == null ? null : P.paint, hp: (CARS[P.kind] || CARS.sedan).hp, panic: 0, cop, hot: false, vHot: 15.5, shift: 0, bar, mesh, sig: sig ? sig.uSig.value : null, spinU: spin ? spin.uSpin.value : null, wr: P.meta ? P.meta.wr : 0.33, wb: P.meta && P.meta.wheels ? P.meta.wheels[0][2] - P.meta.wheels[2][2] : 2.6, spinA: 0, steerV: 0, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: k != null ? k : R.range(0.86, 1.1), honk: 0, boxPeople, seats: P.meta ? carSeats(P.meta) : null, seat(i) { return this.seats ? this.seats[i] || null : null; }, seatObj() { return this.mesh; }, conv: P.model === 'traffic-conv' };
-      c.beam = beam; c.L1 = P.L1; // свет фар на стенах (этап 12, wallbeam.js) обрезает пятно на земле у стены
+      c.beam = beam; c.L1 = P.L1; c.L0 = P.L0; c.lampG = lampG; c.sigU = sig; // огни и бампер бьются и у машин потока (этап 19, carfx.trafficHit) // свет фар на стенах (этап 12, wallbeam.js) обрезает пятно на земле у стены
       this.cars.push(c); this.place(c);
       c.a = Math.atan2(c.fx, c.fz); mesh.rotation.y = c.a;
     return c;

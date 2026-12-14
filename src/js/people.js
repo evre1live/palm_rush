@@ -4,6 +4,7 @@ import { rng, Batch, shade } from './geom.js';
 import { clips, sampleClip, blendPose, KEYS } from './folk.js';
 import { lightPatch, makeMain } from './gfx.js';
 import { CURB } from './map.js';
+import { WEAR } from './style.js';
 const NY = { on: false };
 
 // люди-модели: чем человек занят, пока стоит; какие суставы берёт на себя взмах рукой
@@ -101,6 +102,12 @@ function weaponGeo(id) {
   return b.build();
 }
 
+// цвета модели человека: верх, низ, кожа, волосы. У Рико (этап 19) маски другие — ткань рубашки, цветы на ней и стёкла очков:
+// цвета берутся из магазина одежды (look.shirt, look.flower, look.lens), без покупки — родные цвета модели
+function tintOf(L, T) {
+  if (L.cast === 'rico' && T.native) { _tint[0] = L.shirt != null ? L.shirt : T.native[0]; _tint[1] = L.flower != null ? L.flower : T.native[1]; _tint[2] = L.lens != null ? L.lens : T.native[2]; _tint[3] = 0xffffff; return; }
+  _tint[0] = L.top; _tint[1] = L.bottom; _tint[2] = L.skin; _tint[3] = L.hair;
+}
 function boxG(w, h, d, oy) { const g = new THREE.BoxGeometry(w, h, d); g.translate(0, oy, 0); return g; }
 
 export class People {
@@ -145,6 +152,26 @@ export class People {
     // оружие в руках: по пачке копий на вид
     { const wm = makeMain(); this.wpn = {};
       for (const id of WPN_IDS) { const m = new THREE.InstancedMesh(weaponGeo(id), wm, WPN_MAX); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.renderOrder = 2; m.name = 'weapon:' + id; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); this.wpn[id] = m; } }
+  }
+  // шляпы из магазина одежды (этап 19): модели Tripo; низ — на нуле, середина — на оси, козырёк — вперёд (+Z)
+  useWear(get) {
+    if (this.wear) return true; const got = {};
+    for (const [k, w] of Object.entries(WEAR)) { const m = get(w.model); if (!m) return false; got[k] = m; }
+    this.wear = {};
+    for (const [k, m] of Object.entries(got)) {
+      const g = m.geo.clone(); g.computeBoundingBox(); let b = g.boundingBox; g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); if (WEAR[k].yaw) g.rotateY(WEAR[k].yaw);
+      g.computeBoundingBox(); g.computeBoundingSphere(); b = g.boundingBox;
+      const mesh = new THREE.InstancedMesh(g, m.mat, 6); mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; mesh.renderOrder = 2; mesh.name = 'wear:' + k; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.scene.add(mesh); this.wear[k] = { mesh, w: b.max.x - b.min.x };
+    }
+    return true;
+  }
+  // шляпа k на голове человека из строки row вида T: ширина — по голове, низ — ниже макушки, наклон — вместе с головой
+  putWear(k, T, row) {
+    const W = this.wear[k], m = W.mesh, C = WEAR[k], H = T.head; if (m.count >= 6) return;
+    T.point(row, T.kBoneHead, H.c[0], H.y - H.r * C.down, H.c[2] + H.r * (C.fwd || 0), _p2, _q4); _p2.applyMatrix4(_m);
+    _q5.copy(_q).multiply(_q4); const s = _s.setFromMatrixScale(_m).x * H.r * 2 * C.fit / W.w;
+    m.setMatrixAt(m.count++, _m2.compose(_p2, _q5, _s.set(s, s, s)));
   }
   // оружие в правой руке человека из строки row вида T: лежит вдоль предплечья (рука вперёд — ствол вперёд, рука опущена — ствол в землю)
   putWeapon(id, T, row, mat, yaw) {
@@ -281,6 +308,7 @@ export class People {
     if (this.sbag) this.sbag.mesh.visible = this.sbag.strap.visible = false; // сумка Рико видна, только если его нарисовали в этом кадре
     for (const t of this.types) { t.begin(); t.mesh.castShadow = this.folkShadow; }
     for (const id of WPN_IDS) this.wpn[id].count = 0;
+    if (this.wear) for (const k in this.wear) this.wear[k].mesh.count = 0;
     let acc = false, shown = 0, pax = 0;
     if (on) {
       const r2 = r * r, wetOut = this.rain > 0.3; // в дождь на пляже не загорают
@@ -295,6 +323,7 @@ export class People {
     }
     for (const t of this.types) t.end();
     for (const id of WPN_IDS) if (this.wpn[id].count) this.wpn[id].instanceMatrix.needsUpdate = true;
+    if (this.wear) for (const k in this.wear) if (this.wear[k].mesh.count) this.wear[k].mesh.instanceMatrix.needsUpdate = true;
     if (acc) for (const k of ACC) M[k].instanceMatrix.needsUpdate = true;
     this.shown = shown; this.shownPax = pax; // всего людей в кадре; из них пассажиров, сидящих в машине
   }
@@ -341,7 +370,7 @@ export class People {
     // где окажется таз при этой позе (в осях человека) — и сдвиг, чтобы он лёг на подушку
     const py = (T.rp[T.hips * 3 + 1] + _h1[1] * T.hipY) * sc, pz = (T.rp[T.hips * 3 + 2] + _h1[2] * T.hipY) * sc;
     _m.compose(_p.set(S.x, S.cy + 0.1 * S.k - py, S.z - 0.06 - pz), _q.identity(), _s.set(sc, sc, sc)).premultiply(ob.matrixWorld);
-    _tint[0] = look.top; _tint[1] = look.bottom; _tint[2] = look.skin; _tint[3] = look.hair;
+    tintOf(look, T);
     return T.put(_q1, _h1, _m, _tint) >= 0;
   }
   poseFolk(p) {
@@ -391,10 +420,11 @@ export class People {
     const baseY = p.y + Math.sin(Math.min(1, p.hop) * Math.PI) * 0.45 + fe * 0.1 - (p.sink || 0);
     _e.set(lie ? -Math.PI / 2 + 0.12 : p.tilt - fe * (Math.PI / 2 - 0.06), p.a, p.lean || 0, 'YXZ'); _q.setFromEuler(_e);
     _m.compose(_p.set(p.x, baseY, p.z), _q, _s.set(sc, sc, sc));
-    _tint[0] = L.top; _tint[1] = L.bottom; _tint[2] = L.skin; _tint[3] = L.hair;
+    tintOf(L, T);
     const row = T.put(q, hip, _m, _tint);
     if (row < 0) return false;
     if (p.wpn && !p.fall && !lie) this.putWeapon(p.wpn, T, row, _m, p.a + (p.twist || 0));
+    if (L.wear && this.wear && this.wear[L.wear] && T.head) this.putWear(L.wear, T, row);
     // шляпа, очки, сумка — прежние детали, надетые на кости модели
     if (L.hat || L.bag || L.glasses || L.beard || p.accOn || p.gun) {
       const M = this.m, i = p.idx, H = T.head, hs = H.r * sc / 0.135;

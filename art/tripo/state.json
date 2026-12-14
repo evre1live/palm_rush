@@ -335,6 +335,36 @@
       ],
       "concept": "5cc6e67f-2b09-4bcc-b759-b1a488527df8",
       "model": "19c7724c-c2ca-4301-93e9-5ca888f83969"
+    },
+    "pw-cap": {
+      "concepts": [
+        {
+          "task": "7aeb0f38-4a32-4acc-8d38-b44434e7ec4c",
+          "file": "art/tripo/raw/pw-cap-concept1.jpg"
+        }
+      ],
+      "concept": "7aeb0f38-4a32-4acc-8d38-b44434e7ec4c",
+      "model": "8a1b4c24-8e98-4dbf-acfa-60e1ba441cf8"
+    },
+    "pw-fedora": {
+      "concepts": [
+        {
+          "task": "133d1672-2043-4e84-b802-4bc6bc6454d2",
+          "file": "art/tripo/raw/pw-fedora-concept1.jpg"
+        }
+      ],
+      "concept": "133d1672-2043-4e84-b802-4bc6bc6454d2",
+      "model": "abd00176-c23f-49de-95bd-0c323aec8b86"
+    },
+    "pt-wing": {
+      "concepts": [
+        {
+          "task": "2ad91625-ed8f-4a40-9d4e-787f638f8bd8",
+          "file": "art/tripo/raw/pt-wing-concept1.jpg"
+        }
+      ],
+      "concept": "2ad91625-ed8f-4a40-9d4e-787f638f8bd8",
+      "model": "c54a5a44-8581-48a7-b41e-d8babaf49a9a"
     }
   },
   "ledger": [
@@ -945,6 +975,48 @@
       "label": "pp-boxes модель",
       "type": "image_to_model",
       "task": "19c7724c-c2ca-4301-93e9-5ca888f83969",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-14T22:18:55.786Z",
+      "label": "pw-cap образец",
+      "type": "text_to_image",
+      "task": "7aeb0f38-4a32-4acc-8d38-b44434e7ec4c",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T22:19:00.133Z",
+      "label": "pw-fedora образец",
+      "type": "text_to_image",
+      "task": "133d1672-2043-4e84-b802-4bc6bc6454d2",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T22:19:04.351Z",
+      "label": "pt-wing образец",
+      "type": "text_to_image",
+      "task": "2ad91625-ed8f-4a40-9d4e-787f638f8bd8",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-14T22:23:45.542Z",
+      "label": "pt-wing модель",
+      "type": "image_to_model",
+      "task": "c54a5a44-8581-48a7-b41e-d8babaf49a9a",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-14T22:23:46.135Z",
+      "label": "pw-fedora модель",
+      "type": "image_to_model",
+      "task": "abd00176-c23f-49de-95bd-0c323aec8b86",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-14T22:23:59.059Z",
+      "label": "pw-cap модель",
+      "type": "image_to_model",
+      "task": "8a1b4c24-8e98-4dbf-acfa-60e1ba441cf8",
       "credits": 40
     }
   ]

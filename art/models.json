@@ -109,12 +109,46 @@
    "textureQuality": "detailed",
    "faces": 7000,
    "tint": {
-    "top": [],
-    "bottom": [],
-    "skin": [],
+    "top": {
+     "hue": [
+      150,
+      205
+     ],
+     "sat": 0.3,
+     "val": 0.25,
+     "y": [
+      0.45,
+      0.86
+     ]
+    },
+    "bottom": {
+     "hue": [
+      290,
+      8
+     ],
+     "sat": 0.3,
+     "val": 0.3,
+     "y": [
+      0.45,
+      0.86
+     ]
+    },
+    "skin": {
+     "hue": [
+      150,
+      215
+     ],
+     "sat": 0.2,
+     "val": 0.12,
+     "y": [
+      0.875,
+      0.965
+     ]
+    },
     "hair": []
    },
-   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines"
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "tintNote": "этап 19, магазин одежды: top — бирюзовая ткань рубашки, bottom — розовые цветы на ней, skin — стёкла очков; цвета даёт игра (people.js)"
   },
   {
    "id": "pr-rush",
@@ -454,6 +488,42 @@
    "name": "Картонные коробки",
    "prompt": "a small stack of three worn brown cardboard boxes with brown packing tape, the top box open with flaps up, a flattened cardboard box leaning against the stack, a few crumpled newspapers on the ground in front",
    "h": 1.1
+  },
+  {
+   "id": "pw-cap",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Кепка",
+   "prompt": "a single baseball cap lying alone with nobody wearing it: rounded six-panel crown in hot pink with a small pink button on top, a curved white brim pointing forward, a white mesh back panel, clean solid colors, no logo, no text",
+   "w": 0.24,
+   "slab": false,
+   "note": "магазин одежды Рико (этап 19)",
+   "deskew": false,
+   "whole": true
+  },
+  {
+   "id": "pw-fedora",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Соломенная шляпа",
+   "prompt": "a single straw fedora hat lying alone with nobody wearing it: light natural woven straw crown pinched at the front, a wide black ribbon band around the crown, a short brim turned slightly down at the front and up at the back, clean simple shape",
+   "w": 0.34,
+   "slab": false,
+   "note": "магазин одежды Рико (этап 19)",
+   "deskew": false,
+   "whole": true
+  },
+  {
+   "id": "pt-wing",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Антикрыло",
+   "prompt": "a single large racing car rear wing spoiler part on its own, not attached to any car: one wide flat glossy black aerofoil blade with flat vertical end plates at both ends, held up by two slim angled glossy black struts with small flat mounting feet at the bottom, symmetric, clean simple shapes",
+   "w": 1.5,
+   "slab": false,
+   "note": "тюнинг в зале гаража (этап 19)",
+   "deskew": false,
+   "whole": true
   }
  ]
 }

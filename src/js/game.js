@@ -13,6 +13,8 @@ import { Player, HERO_LOOK, HERO_BAG, COVER as HCOVER } from './player.js';
 import { GIVER as GIVER_ACTS } from './missions.js';
 import { Boarding } from './board.js';
 import { CarFx } from './carfx.js';
+import { TUNE, OWN_WING } from './tune.js';
+import { STYLE, STYLE0, styleLook } from './style.js';
 import { NIGHT_LIGHT } from './car.js';
 import { WallBeams } from './wallbeam.js';
 import { swellTick } from './water.js';
@@ -166,21 +168,44 @@ export class Game {
   }
   garageCur(car) {
     const G = car.tag === 'hero' ? this.S.garage : null, pid = (PAINTS.find(q => q.col === (car.look && car.look.body)) || PAINTS[0]).id, rid = (RIMS.find(q => q.col === (car.look && car.look.rim)) || RIMS[0]).id;
-    return { paint: G ? G.paint : pid, rim: G ? G.rim : rid, up: car.up };
+    const t = car.tune || {}; return { paint: G ? G.paint : pid, rim: G ? G.rim : rid, up: car.up, wing: t.wing || 'none', kit: t.kit || 'none' };
   }
-  garagePrice(k, id) { if (k === 'paint') return id === 'stock' ? 0 : GARAGE.paint; if (k === 'rim') return id === 'stock' ? 0 : GARAGE.rim; const lv = (this.garageCar && this.garageCar.up[id]) || 0; return GARAGE.up * (lv + 1); }
-  garageUI() { const c = this.garageCar; this.ui.garage(this.S, c, { name: CARS[c.kind] ? CARS[c.kind].name : 'Машина', paints: PAINTS, rims: RIMS, ups: GARAGE.ups, cur: this.garageCur(c), price: (k, id) => this.garagePrice(k, id) }); }
+  garagePrice(k, id) { if (k === 'wing' || k === 'kit') { const q = TUNE[k].find(x => x.id === id); return q ? q.price : 0; } if (k === 'paint') return id === 'stock' ? 0 : GARAGE.paint; if (k === 'rim') return id === 'stock' ? 0 : GARAGE.rim; const lv = (this.garageCar && this.garageCar.up[id]) || 0; return GARAGE.up * (lv + 1); }
+  garageUI() { const c = this.garageCar; this.ui.garage(this.S, c, { name: CARS[c.kind] ? CARS[c.kind].name : 'Машина', paints: PAINTS, rims: RIMS, ups: GARAGE.ups, wings: TUNE.wing, kits: TUNE.kit, tune: !!c.model, ownWing: !!OWN_WING[c.kind], cur: this.garageCur(c), price: (k, id) => this.garagePrice(k, id) }); }
   garageBuy(k, id) {
     const c = this.garageCar, S = this.S; if (!c) return;
     const p = this.garagePrice(k, id); if (p > S.money) { this.sound.play('deny'); return; }
     if (k === 'paint') { const q = PAINTS.find(x => x.id === id); if (!q) return; c.paint = q.col; c.setLook(q.col, c.look ? c.look.rim : null); c.hot = false; if (c.tag === 'hero') S.garage.paint = id; }
     else if (k === 'rim') { const q = RIMS.find(x => x.id === id); if (!q) return; c.setLook(c.look ? c.look.body : null, q.col); if (c.tag === 'hero') S.garage.rim = id; }
+    else if (k === 'wing' || k === 'kit') { // тюнинг (этап 19): спойлер и обвес
+      if (!TUNE[k].some(x => x.id === id) || !c.model || (k === 'wing' && id !== 'none' && OWN_WING[c.kind]) || (c.tune && c.tune[k] === id)) { this.sound.play('deny'); return; }
+      c.setTune({ ...(c.tune || {}), [k]: id }); if (c.tag === 'hero') S.garage[k] = id; }
     else { if (!(id in c.up) || c.up[id] >= 3) return; c.up = { ...c.up, [id]: c.up[id] + 1 }; c.recalc(); if (c.tag === 'hero') S.garage.up = { ...c.up }; }
     if (p) this.pay(-p); this.sound.play(k === 'up' ? 'repair' : 'buy'); this.hall.envDirty = true; this.garageUI(); this.save();
   }
+  // ---------- бутик (этап 19): рубашки, шляпы, стёкла очков ----------
+  heroLook(hat = true) { const l = { ...HERO_LOOK, ...styleLook(this.S.style) }; if (!hat) l.wear = null; return l; } // за рулём шляпы нет: она задела бы крышу
+  applyStyle() { const h = this.hero; if (!this.S.style) this.S.style = { ...STYLE0 }; Object.assign(h.p.look, styleLook(this.S.style)); h.p.dirty = true; if (this.rider && this.rider.look) Object.assign(this.rider.look, this.heroLook(false)); }
+  openStyle() {
+    if (this.police.stars > 0) { this.ui.toast('Бутик закрыт: вас ищет полиция', 2.2, 'bad'); this.sound.play('deny'); return false; }
+    this.styleOn = { t: 0, a: this.hero.a }; this.styleUI(); this.sound.play('accept'); return true;
+  }
+  styleUI() { this.ui.style(this.S, { shirts: STYLE.shirt, hats: STYLE.hat, lenses: STYLE.lens, cur: { ...STYLE0, ...this.S.style } }); }
+  styleBuy(k, id) {
+    const S = this.S, L = STYLE[k], q = L && L.find(x => x.id === id); if (!q) return;
+    const cur = { ...STYLE0, ...S.style }; if (cur[k] === id) return;
+    if (q.price > S.money) { this.sound.play('deny'); this.ui.toast('Не хватает денег', 1.8, 'bad'); return; }
+    S.style = { ...cur, [k]: id }; if (q.price) this.pay(-q.price); this.applyStyle(); this.sound.play('buy'); this.styleUI(); this.save();
+  }
+  closeStyle() { if (!this.styleOn) return; this.styleOn = null; this.ui.show('play'); }
+  // камера в бутике: спереди, чуть сбоку, на высоте груди — Рико виден целиком с головы до колен
+  styleCam(out) {
+    const so = this.styleOn; if (!so) return null; const h = this.hero, a = h.a + 0.35, fx = Math.sin(a), fz = Math.cos(a), y = (h.p.y || 0);
+    out.eye.set(h.x + fx * 2.9, y + 1.45, h.z + fz * 2.9); out.target.set(h.x, y + 1.2, h.z); out.fov = 40; return out;
+  }
   closeGarage() { if (!this.garageCar) return; this.hall.close(); this.garageCar = null; this.ui.show('play'); this.fade(0.4); }
   // своё купе появляется у отеля таким, каким его сделали в гараже
-  applyGarage(c) { const G = this.S.garage; if (!G || c.garageOk) return; c.garageOk = true; const P = PAINTS.find(q => q.id === G.paint), R = RIMS.find(q => q.id === G.rim); c.paint = P ? P.col : null; c.setLook(P ? P.col : null, R ? R.col : null); c.up = { engine: 0, brakes: 0, tires: 0, susp: 0, ...G.up }; c.recalc(); }
+  applyGarage(c) { const G = this.S.garage; if (!G || c.garageOk) return; c.garageOk = true; const P = PAINTS.find(q => q.id === G.paint), R = RIMS.find(q => q.id === G.rim); c.paint = P ? P.col : null; c.setLook(P ? P.col : null, R ? R.col : null); c.up = { engine: 0, brakes: 0, tires: 0, susp: 0, ...G.up }; c.recalc(); if (G.wing || G.kit) c.setTune({ wing: G.wing, kit: G.kit }); }
   save() { const S = this.S, h = this.hero; S.health = Math.round(h.health); S.armor = Math.round(h.armor); S.cur = h.weapon; this.saveFn(); }
   pay(n) {
     if (!n) return; const S = this.S; S.money = Math.max(0, S.money + n); this.ui.setMoney(S.money); if (n > 0) S.stats.earned = (S.stats.earned || 0) + n;
@@ -394,7 +419,7 @@ export class Game {
   restart() {
     const V = this.vehicles; if (this.hero.car) this.leaveCar(true); if (this.hero.boat) this.leaveBoat(true); this.fleet.reset();
     for (const c of [...V.list]) V.remove(c); for (const s of V.spots) { s.car = null; s.cool = 0; }
-    this.police.clear(true); if (this.places.rob) this.places.endRob(false); this.halls.close(); this.places.bagT = 0; this.hero.p.look.bag = HERO_BAG;
+    this.police.clear(true); if (this.places.rob) this.places.endRob(false); this.halls.close(); this.places.bagT = 0; this.hero.p.look.bag = HERO_BAG; this.styleOn = null; this.applyStyle();
     this.blocks.clear(); this.heli.off(); this.heli.cool = 0; this.citizens.reset(); this.shopAlarm = null; for (const G of this.gangs.list) { G.hostile = false; for (const a of G.members) { a.hostile = false; if (a.st === 'down') this.foes.revive(a); } }
     this.missions.reset(); // дело и всё, что оно расставило (враги, машины-цели, люди), — убрать сразу
     this.places.syncBiz(); this.achQ.length = 0; // своё кафе не грабят: круг налёта прячется; очередь наград — с чистого листа (этап 10.3)
@@ -474,7 +499,7 @@ export class Game {
     this.lastDrove = car;
     const from = { x: h.x, z: h.z, y: h.p.y };
     h.leaveCover(); h.mode = 'car'; h.car = car; h.p.vis = false; h.p.act = null; h.p.gun = 0; h.p.moving = false; this.mug = null;
-    car.driver = 'player'; car.setLive(true, true); car.awake = 0; this.rider = this.people.addRider(car, 0, { look: { ...HERO_LOOK } }); this.myCar = car;
+    car.driver = 'player'; car.setLive(true, true); car.awake = 0; this.rider = this.people.addRider(car, 0, { look: this.heroLook(false) }); this.myCar = car;
     this.board.enter(car, from, HERO_LOOK, this.rider);
     this.sound.play('door_close'); this.sound.play('engine_start'); this.sound.setScene('drive'); this.dfx.clear();
     this.ui.root.classList.add('incar'); this.ui.el('tb-enter').textContent = 'Выйти'; this.missions.event('incar', car);
@@ -504,7 +529,7 @@ export class Game {
     const h = this.hero;
     if (h.swim) h.stopSwim();
     h.leaveCover(); h.mode = 'boat'; h.boat = b; h.car = null; h.p.vis = false; h.p.act = null; h.p.gun = 0; h.p.moving = false; this.mug = null;
-    b.driver = 'player'; this.rider = this.people.addRider(b, 0, { look: { ...HERO_LOOK } }); this.fleet.stats.boarded++;
+    b.driver = 'player'; this.rider = this.people.addRider(b, 0, { look: this.heroLook(false) }); this.fleet.stats.boarded++;
     this.sound.play('engine_start'); this.sound.play('splash', 0.35); this.sound.setScene('drive');
     this.ui.root.classList.add('incar'); this.ui.el('tb-enter').textContent = 'Выйти'; this.missions.event('inboat', b);
     if (!this.S.set.seenBoat) { this.S.set.seenBoat = true; this.ui.toast(this.input.touch ? `${b.S.name}: стик — куда тянешь, туда и плывёт. «Выйти» — на причал или в воду` : `${b.S.name}: ${this.K('up')} ${this.K('left')} ${this.K('down')} ${this.K('right')} — газ и руль, ${this.K('act')} — резкий поворот, ${this.K('enter')} — выйти на причал или в воду`, 4.4); }
@@ -1038,7 +1063,7 @@ export class Game {
     { const ob = T.obst; ob.length = 0; if (h.mode === 'car') ob.push(h.car); else if (!h.down) ob.push(h);
       for (const c of V.list) { if (c === h.car) continue; if ((c.roadT = (c.roadT || 0) - dt) <= 0) { c.roadT = 1; c.onRoad = surfaceR(c.x, c.z) === 'road'; } if (c.onRoad) ob.push(c); } }
     T.update(dt, h, this.peds);
-    for (const c of [...T.cars]) if (c.hitV > 0) { const v = c.hitV; c.hitV = 0; if (v > 2.5) { c.hp -= (v - 2.5) * 4.5; if (!c.cop) c.panic = Math.max(c.panic, 4 + v * 0.3); this.police.crime(c.cop ? 'copcar' : 'hitcar', c.x, c.z); if (c.hp <= 0) this.wreck(c); } }
+    for (const c of [...T.cars]) if (c.hitV > 0) { const v = c.hitV; c.hitV = 0; this.carfx.trafficHit(c, v); if (v > 2.5) { c.hp -= (v - 2.5) * 4.5; if (!c.cop) c.panic = Math.max(c.panic, 4 + v * 0.3); this.police.crime(c.cop ? 'copcar' : 'hitcar', c.x, c.z); if (c.hp <= 0) this.wreck(c); } }
     for (const e of T.events) { const k = this.vol(e.x, e.z, 50); if (k > 0.05) snd.play('honk', k, this.pan(e.x, e.z)); } T.events.length = 0;
     if ((this.refillT -= dt) <= 0) {
       this.refillT = 1.5;
@@ -1088,7 +1113,7 @@ export class Game {
     if ((this.saveT += dt) > 20) { this.saveT = 0; if (!this.police.stars && !this.missions.cur && !h.down) { this.savePos(); this.save(); this.tip('save'); } } // автосохранение: и место героя (этап 11)
     this.board.update(dt); this.people.update(dt);
     { const L = this._wbL || (this._wbL = []); L.length = 0; // свет фар на стенах (этап 12)
-      for (const c of this.traffic.cars) if (c.beam) L.push({ o: c, x: c.mesh.position.x, z: c.mesh.position.z, a: c.mesh.rotation.y, front: c.L1, beam: c.beam, off: c.L1 - 0.25, len0: NIGHT_LIGHT.beamLen - 1.3, on: c.mesh.visible !== false });
+      for (const c of this.traffic.cars) if (c.beam) L.push({ o: c, x: c.mesh.position.x, z: c.mesh.position.z, a: c.mesh.rotation.y, front: c.L1, beam: c.beam, off: c.L1 - 0.25, len0: NIGHT_LIGHT.beamLen - 1.3, on: c.mesh.visible !== false && c.beam.visible !== false });
       for (const v of this.vehicles.list) if (v.beam && v.beamL1 != null) L.push({ o: v, x: v.x, z: v.z, a: v.a, front: v.beamL1, beam: v.beam, off: v.beamL1 - 0.3, len0: NIGHT_LIGHT.beamLen, on: v.beam.visible });
       this.wallBeams.update(dt, L, this.cam.x, this.cam.z, this.night); }
     this.shopGlass.update(dt, h.x, h.z, this.night); // витрины вставляют снова (этап 12)
@@ -1247,7 +1272,7 @@ export class Game {
     if (!S.jumps.port) L.push({ x: PORT.x1 - 8, z: this.portRampZ(), kind: 'ramp', r: 5.6, full: true });
     return L;
   }
-  legend() { return ['home', 'job', 'rob', 'gun', 'spray', 'repair', 'garage', 'export', 'hospital', 'police', 'race', 'ramp', 'biz'].map(k => [BLIP[k], ({ home: 'О', job: '!', rob: '$', gun: 'К', spray: 'П', repair: 'Р', garage: 'Г', export: 'Э', hospital: '+', police: 'У', race: 'С', ramp: 'Т', biz: 'З' })[k], KIND_NAME[k]]); }
+  legend() { return ['home', 'job', 'rob', 'gun', 'cloth', 'spray', 'repair', 'garage', 'export', 'hospital', 'police', 'race', 'ramp', 'biz'].map(k => [BLIP[k], ({ home: 'О', job: '!', rob: '$', gun: 'К', cloth: 'Б', spray: 'П', repair: 'Р', garage: 'Г', export: 'Э', hospital: '+', police: 'У', race: 'С', ramp: 'Т', biz: 'З' })[k], KIND_NAME[k]]); }
   portRampZ() { const r = this.missions.pos('ramp'); return r ? r.z : PORT.z1 - 10; }
 }
 void Car; void WORDER; void BEACH; void blocks;
