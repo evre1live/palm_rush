@@ -309,6 +309,8 @@ async function boot() {
     let dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return;
     if (G.fixedDt) dt = G.fixedDt;
     if (G.hold) return; // для проверок: кадры не рисуются, игру ведёт sim()
+    // заставка по ссылке ?intro (0.23.0) закрывает экран целиком: под ней игра рисует кадр в секунду, а не каждый
+    if (document.documentElement.classList.contains('pr-intro')) { if (now - (G.introT || 0) < 1000) return; G.introT = now; }
     const st = G.state, live = st === 'play' || st === 'dead', h = game.hero, car = h.car;
     ui.tick(dt);
     const gdt = live ? game.warp(dt) : dt; // остановка кадра на ударе и замедление на трюке: игра идёт медленнее настоящего времени
@@ -379,10 +381,11 @@ async function boot() {
   ui.loading(1, 'Готово'); await frame(); G.loadT = performance.now(); // для проверки скорости (этап 1): от начала загрузки страницы до меню
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);
+  try { if (window.PR_INTRO) window.PR_INTRO.ready(); } catch (e) { /* заставка по ссылке ?intro (0.23.0): игра готова — можно в меню */ }
   requestAnimationFrame(loop);
 }
 boot().catch(e => {
-  console.error(e);
+  console.error(e); try { if (window.PR_INTRO) window.PR_INTRO.fail(); } catch (e2) { /* заставку — прочь: пусть видно ошибку */ }
   const msg = String(e && e.message || e), el = document.getElementById('ld-text');
   if (el) el.textContent = /webgl/i.test(msg) ? 'Игра не запустилась: браузер не дал доступ к 3D-графике (WebGL). Включите аппаратное ускорение или откройте игру в другом браузере.' : 'Игра не запустилась: ' + msg;
   else document.body.insertAdjacentHTML('beforeend', '<pre style="position:fixed;top:0;left:0;right:0;margin:0;padding:12px;color:#fff;background:#a01040;z-index:99;white-space:pre-wrap">' + (e && e.stack || e) + '</pre>');

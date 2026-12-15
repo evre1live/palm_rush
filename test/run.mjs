@@ -1,6 +1,6 @@
 // Проверки игры: запускает игру в Chrome без видеокарты и ведёт её шагами (sim) — без отрисовки, чтобы было быстро.
 // node test/run.mjs [часть имени проверки…]   — без параметров идут все
-import { launch, open } from './lib.mjs';
+import { launch, open, URL0 } from './lib.mjs';
 const only = process.argv.slice(2);
 const b = await launch();
 const page = await open(b, { w: 1280, h: 720 });
@@ -1641,6 +1641,42 @@ await run('английский', `
   { const left = [...Lg.untr].filter(s => !/Проба|Подпись|проверка/i.test(s)); eq(left.length === 0, 'всё, что попало на экран в этой группе, переведено' + (left.length ? ': ' + left.slice(0, 3).join(' | ') : '')); }
   Lg.set('ru');
 `);
+
+// 0.23.0: заставка по ссылке ?intro — своя кинематографичная загрузка поверх обычной; без ?intro её нет. Игра на этой
+// странице не грузится (проверяется сама заставка), часы подменены, чтобы не ждать 24 с до приглашения
+if (!only.length || only.some(o => 'заставка ?intro'.includes(o))) {
+  n++; const name = 'заставка ?intro', ok = [], eq = (c, t) => ok.push([!!c, t]); let ctx2 = null;
+  try {
+    eq(await page.evaluate(() => !window.PR_INTRO && !document.getElementById('pri') && !document.documentElement.classList.contains('pr-intro')), 'обычный заход: заставки нет, экран загрузки прежний');
+    ctx2 = await b.newContext({ viewport: { width: 1280, height: 720 } });
+    const p = await ctx2.newPage();
+    await p.route('**/app.js*', r => r.abort());
+    await p.clock.install();
+    await p.goto(URL0 + '?intro&lang=ru');
+    await p.waitForFunction(() => window.PR_INTRO && document.getElementById('pri'), null, { timeout: 20000 });
+    const st = () => p.evaluate(() => ({ ...window.PR_INTRO.state(), n: document.querySelectorAll('#pri .pi-st > .pi-sh').length, cls: document.documentElement.classList.contains('pr-intro'), pri: !!document.getElementById('pri'), ld: (document.querySelector('#pri .pi-ld') || {}).textContent }));
+    let s = await st();
+    eq(s.cls && s.pri && s.shot === 1 && s.ld === 'ЗАГРУЗКА', 'по ссылке ?intro — заставка: первый кадр (логотип), «ЗАГРУЗКА»');
+    const lay = await p.evaluate(() => { const lg = document.querySelector('#pri .pi-logo .pi-lg').getBoundingClientRect(), t = document.querySelector('#pri .pi-logo s').getBoundingClientRect(); return { b: lg.bottom, t: t.top, d: Math.abs(lg.left + lg.width / 2 - (t.left + t.width / 2)), txt: document.querySelector('#pri .pi-logo').textContent }; });
+    eq(lay.t >= lay.b - 2 && lay.d < 12 && lay.txt === 'PalmRUSHНЕОН-БЭЙ · 1986', 'логотип как в меню игры: «НЕОН-БЭЙ · 1986» под надписью, по середине (правила игры для .logo его не задевают)');
+    await p.evaluate(() => { window.__keys = 0; addEventListener('keydown', () => window.__keys++); });
+    await p.keyboard.press('KeyW'); await p.mouse.click(640, 360);
+    s = await st(); eq(!s.closed && (await p.evaluate(() => window.__keys)) === 0, 'нажатия до игры не доходят, заставка не уходит, пока игра не готова');
+    await p.clock.runFor(13000); s = await st();
+    eq(s.shot >= 3 && s.n === 1 && !s.prompt, 'кадры сменяются (за 13 с — кадр ' + s.shot + '), старые убираются (на сцене ' + s.n + ')');
+    await p.evaluate(() => window.PR_INTRO.ready()); await p.clock.runFor(2000); s = await st();
+    eq(s.ready && !s.prompt, 'игра готова, но 24 с ещё не прошло — приглашения нет');
+    await p.clock.runFor(10000); s = await st();
+    eq(s.prompt && s.ld === 'Нажмите любую клавишу', 'через 24 с — «Нажмите любую клавишу»');
+    await p.keyboard.press('Enter'); s = await st();
+    eq(s.closed && (await p.evaluate(() => window.__keys)) === 0, 'клавиша закрывает заставку и до игры не доходит');
+    await p.clock.runFor(1500); s = await p.evaluate(() => ({ pri: !!document.getElementById('pri'), cls: document.documentElement.classList.contains('pr-intro') }));
+    await p.keyboard.press('KeyW');
+    eq(!s.pri && !s.cls && (await p.evaluate(() => window.__keys)) === 1, 'заставка ушла: её нет на странице, нажатия снова у игры');
+  } catch (e) { ok.push([false, 'ошибка: ' + String(e.message).split('\n')[0]]); }
+  if (ctx2) await ctx2.close().catch(() => {});
+  for (const [c, t] of ok) { if (!c) bad++; console.log((c ? '  ok  ' : '  НЕТ ') + name + ': ' + t); }
+}
 
 console.log(bad ? `\nНе прошло: ${bad}` : `\nВсе проверки прошли (${n} групп)`);
 if (process.env.PR_LANG === 'en') { const u = await page.evaluate(() => [...window.__dbg.lang.untr]); (await import('node:fs')).writeFileSync(process.env.PR_UNTR || '/tmp/untr.json', JSON.stringify(u, null, 1)); console.log('без перевода: ' + u.length); } // английский (этап 11.3)

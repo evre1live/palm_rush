@@ -50,7 +50,8 @@ let html = readFileSync(join(root, 'src/index.html'), 'utf8');
 const style = readFileSync(join(root, 'src/style.css'), 'utf8');
 // номер сборки для ссылок app.js?v=… и fonts.css?v=…: по содержимому — браузер не отдаст старую версию
 const hash = (b) => createHash('sha1').update(b).digest('hex').slice(0, 10);
-const buildId = hash(Buffer.concat([readFileSync(join(out, 'app.js')), Buffer.from(css), Buffer.from(style), Buffer.from(html)]));
+const introJs = join(root, 'src/static/intro.js'); // заставка по ссылке ?intro (0.23.0): её правка тоже меняет номер сборки
+const buildId = hash(Buffer.concat([readFileSync(join(out, 'app.js')), Buffer.from(css), Buffer.from(style), Buffer.from(html), existsSync(introJs) ? readFileSync(introJs) : Buffer.alloc(0)]));
 html = html.replace('/*STYLE*/', style).replace(/__BUILD__/g, stamp).replace(/__BUILD_ID__/g, buildId);
 writeFileSync(join(out, 'index.html'), html);
 
@@ -63,6 +64,9 @@ if (existsSync(ad)) { mkdirSync(join(out, 'audio'), { recursive: true }); for (c
 // сценки-комиксы сюжета (этап 10): кадры WebP 960×720 (tools/comics.py)
 const cd = join(root, 'assets/comics');
 if (existsSync(cd)) { mkdirSync(join(out, 'comics'), { recursive: true }); for (const f of readdirSync(cd)) if (/\.webp$/.test(f)) copyFileSync(join(cd, f), join(out, 'comics', f)); }
+// заставка по ссылке ?intro (0.23.0): виды города (WebP 1920×1080 из движка игры) и заранее размытые фоны кадров (240 px)
+const id2 = join(root, 'assets/intro');
+if (existsSync(id2)) { mkdirSync(join(out, 'intro'), { recursive: true }); for (const f of readdirSync(id2)) if (/\.webp$/.test(f)) copyFileSync(join(id2, f), join(out, 'intro', f)); }
 // статические файлы (значки)
 const st = join(root, 'src/static');
 if (existsSync(st)) for (const f of readdirSync(st)) copyFileSync(join(st, f), join(out, f));
