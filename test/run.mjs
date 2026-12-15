@@ -83,7 +83,7 @@ await run('машины', `
 await run('бой', `
   fresh(); g.police.off = true; const P = g.peds;
   const w = lone(0.9);
-  tp(w.p.x + 0.9, w.p.z, -Math.PI / 2); w.brave = false; const hp0 = w.hp; walk(-1, 0, false, true); d.sim(0.15); g.auto = null;
+  tp(w.p.x + 0.9, w.p.z, -Math.PI / 2); w.brave = false; const hp0 = w.hp; walk(-1, 0, false, true); d.sim(0.35); g.auto = null; /* удар доходит через 0,15 с после замаха (0.24.0) */
   eq(w.hp < hp0, 'удар кулаком: здоровье прохожего ' + hp0 + ' → ' + w.hp + ', состояние ' + w.st);
   d.sim(0.5); eq(w.st === 'flee', 'побитый убегает (' + w.st + ')');
   // пистолет
@@ -204,7 +204,7 @@ await run('улица ломается', `
   const it = mk[0], n1 = CR.count, cc = V.spawn('coupe', null, it.x - 9, it.z, Math.PI / 2, {}); tp(cc.x, cc.z + 1.6); g.enter(); drive(1); let tc = 0; while (CR.count === n1 && tc < 5) { d.sim(0.05); tc += 0.05; }
   eq(CR.count === n1 + 1 && !it.alive && !it.col && cc.speed > 4, 'машина разносит ящик с фруктами и едет дальше (' + (cc.speed * 3.6).toFixed(0) + ' км/ч); обломков в полёте ' + g.fx.chunks.count);
   g.leaveCar(true); V.remove(cc); drive(0); g.auto = null;
-  const it2 = mk.find(i => i.alive && Math.hypot(i.x - it.x, i.z - it.z) > 6); tp(it2.x - 1.2, it2.z, Math.PI / 2); S.guns.bat = 1; h.cycle(S, 1, 'bat'); d.sim(0.2); h.cool = 0; g.attack({ x: 1, z: 0 });
+  const it2 = mk.find(i => i.alive && Math.hypot(i.x - it.x, i.z - it.z) > 6); tp(it2.x - 1.2, it2.z, Math.PI / 2); S.guns.bat = 1; h.cycle(S, 1, 'bat'); d.sim(0.2); h.cool = 0; g.attack({ x: 1, z: 0 }); d.sim(0.3);
   eq(!it2.alive, 'бита разбивает ящик');
   const it3 = mk.find(i => i.alive && Math.hypot(i.x - it2.x, i.z - it2.z) > 6); tp(it3.x - 4, it3.z, Math.PI / 2); S.guns.pistol = 1; S.ammo.pistol = 20; h.cycle(S, 1, 'pistol'); d.sim(0.2); h.cool = 0; g.attack({ x: 1, z: 0 });
   eq(!it3.alive, 'пуля разбивает ящик');
@@ -292,7 +292,7 @@ await run('машины и гараж', `
   eq(h.mode === 'car' && amax > 0.45, 'ручник с рулём на скорости — машина идёт боком: до ' + Math.round(amax * 57.3) + '°');
   g.carfx.run = 2000; g.carfx.on = true; const tt = g.carfx.total; g.carfx.bank(); eq(g.carfx.total - tt === 2000, 'серия заноса уходит в общий счёт');
   // гараж «Палм Раш»: зал с машиной на круге; краска, диски и двигатель покупаются, своё купе их запоминает
-  g.auto = null; if (h.car) g.leaveCar(true); d.sim(0.3); S.hq = true; S.money = 5000; S.garage = { paint: 'stock', rim: 'stock', up: { engine: 0, brakes: 0, tires: 0, susp: 0 } };
+  g.auto = null; if (h.car) g.leaveCar(true); d.sim(0.3); g.vehicles.remove(c); /* купе после заноса стоит рядом: сел бы в него, а не в новое */ S.hq = true; S.money = 5000; S.garage = { paint: 'stock', rim: 'stock', up: { engine: 0, brakes: 0, tires: 0, susp: 0 } };
   const hc = g.vehicles.spawn('rush', null, h.x + 3, h.z, 0, { tag: 'hero' }); hc.tag = 'hero'; d.sim(0.2); h.place(hc.x - 2.6, hc.z, 0); d.sim(0.1); g.enter(); d.sim(0.3);
   const v0 = hc.P.vmax, opened = g.openGarage(h.car) && d.G.state === 'garage' && hc.group.parent === g.hall.holder;
   g.garageBuy('paint', 'mint'); g.garageBuy('rim', 'gold'); g.garageBuy('up', 'engine');
@@ -490,7 +490,7 @@ await run('звук', `
   S.ammo.pistol = 0; h.weapon = 'pistol'; h.cool = 0; g.attack({ x: 1, z: 0 }); eq(rec('empty') > r0.empty, 'пустой магазин — сухой щелчок записью');
   // бита по человеку — глухой удар, кулак — свой
   const v = lone(1.2); eq(!!v, 'прохожий для удара найден');
-  if (v) { tp(v.p.x - 1.1, v.p.z); v.st = 'wait'; v.p.moving = false; S.guns.bat = 1; h.weapon = 'bat'; h.cool = 0; g.attack({ x: 1, z: 0 }); h.cool = 0; h.weapon = 'fist'; g.attack({ x: 1, z: 0 }); }
+  if (v) { tp(v.p.x - 1.1, v.p.z); v.st = 'cower'; v.t = 0; v.p.moving = false; /* стоит на месте (у «wait» нужен переход, которого здесь нет) */ S.guns.bat = 1; h.weapon = 'bat'; h.cool = 0; g.attack({ x: 1, z: 0 }); d.sim(0.3); h.cool = 0; h.weapon = 'fist'; g.attack({ x: 1, z: 0 }); d.sim(0.3); }
   eq(rec('thud') > r0.thud && rec('punch') + rec('swing') > r0.punch + r0.swing, 'бита — удар записью (' + (rec('thud') - r0.thud) + '), кулак — удар или взмах (' + (rec('punch') - r0.punch + rec('swing') - r0.swing) + ')');
   // деньги с земли — касса и шелест купюр
   g.take({ kind: 'cash', val: 5 }); eq(rec('notes') > r0.notes, 'деньги с земли: шелест купюр записью');
@@ -1611,6 +1611,60 @@ await run('модели позже старта', `
   eq(T.cars.filter(c => c.seats && c.riders && c.riders.length).length >= 5, 'в машинах-моделях с местами — водители');
   eq(g.upgradeCars() === 0, 'второй раз — заменять нечего');
   g.vehicles.remove(pc);
+`);
+
+// 0.24.0: анимации и физика — руки на руле гидроцикла и катера, крен внутрь поворота, лодка без газа теряет ход, пловец в воде,
+// сбитый отлетает по ходу машины, удар доходит вместе с движением, посадка с пассажирской стороны, прыжок из машины на ходу, рулевые
+await run('анимации и физика', `
+  fresh(); g.police.off = true; g.god = true; const F = g.fleet, P = d.people, V = g.vehicles;
+  for (let i = 0; i < 900 && !(P.folk && P.types.length); i++) await new Promise(r => setTimeout(r, 100)); /* люди-модели и их движения — для поз за рулём */
+  const keys = (thr, steer = 0) => { g.auto = () => ({ thr, steer, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); };
+  const board = (kind) => { const b = F.list.find(q => q.kind === kind && !q.driver); tp(b.x + Math.cos(b.a) * (b.wid / 2 + 0.6), b.z - Math.sin(b.a) * (b.wid / 2 + 0.6)); g.enter(); return b; };
+  // руки за рулём: кисти (запястья) — у точек руля в осях лодки
+  const wrists = (b) => { const S = b.seat(0); for (const t of P.types) t.begin(); /* в проверках кадры не рисуются — строки людей не освобождаются */ P.poseRider(b, 0, g.heroLook(false), 0, b.x, b.z, 1e12); const R = P.rideAt, T = R.T, wp = T.wp, kb = T.kb, KR = d.FOLKP.KEYS.indexOf('hR'), KL = d.FOLKP.KEYS.indexOf('hL'), KFR = d.FOLKP.KEYS.indexOf('fR');
+    const at = (k) => [R.ox + wp[kb[k] * 3] * R.sc, R.oy + wp[kb[k] * 3 + 1] * R.sc, R.oz + wp[kb[k] * 3 + 2] * R.sc], dist = (a, q) => Math.hypot(a[0] - q[0], a[1] - q[1], a[2] - q[2]);
+    return { r: dist(at(KR), S.grip[0]), l: dist(at(KL), S.grip[1]), f: S.feet ? dist(at(KFR), S.feet[0]) : 0 }; };
+  { const b = board('jetski'); eq(h.mode === 'boat' && h.boat === b, 'сел на гидроцикл');
+    const w = wrists(b); eq(w.r < 0.07 && w.l < 0.07 && w.f < 0.06, 'гидроцикл: руки на рукоятках, стопы в нишах — промах кистей ' + (w.r * 100).toFixed(1) + ' и ' + (w.l * 100).toFixed(1) + ' см, стопы ' + (w.f * 100).toFixed(1) + ' см');
+    keys(1); d.sim(3); keys(1, -1); d.sim(1.2); eq(b.w > 0.5 && b.roll < -0.1, 'в повороте влево гидроцикл ложится влево, внутрь поворота: крен ' + b.roll.toFixed(2));
+    keys(1, 1); d.sim(1.6); eq(b.w < -0.5 && b.roll > 0.1, 'вправо — вправо: крен ' + b.roll.toFixed(2));
+    keys(1); d.sim(2.5); const v0 = b.speed; keys(0); d.sim(2.5); eq(v0 > 12 && b.speed < v0 * 0.45, 'без газа теряет ход: ' + (v0 * 3.6).toFixed(0) + ' → ' + (b.speed * 3.6).toFixed(0) + ' км/ч за 2,5 с');
+    keys(0); d.sim(4); g.leaveBoat(true); g.auto = null; }
+  { const b = board('speed'); const w = wrists(b); eq(h.boat === b && w.r < 0.06 && w.l < 0.06, 'катер: руки на штурвале — промах ' + (w.r * 100).toFixed(1) + ' и ' + (w.l * 100).toFixed(1) + ' см'); g.leaveBoat(true); }
+  // пловец — в воде: спина у поверхности, а не всё тело над водой
+  { h.stopSwim(); h.startSwim(M.BEACH.x1 + 40, 30, Math.PI / 2); walk(1, 0); d.sim(1.5); g.auto = null; const sw = d.WATER.swellAt(h.x, h.z).h;
+    eq(h.swim && h.p.tilt > 1.2 && h.p.y < M.WATER_Y + sw - 0.12 && h.p.y > M.WATER_Y + sw - 0.4, 'плывёт в воде: тело на ' + (M.WATER_Y + sw - h.p.y).toFixed(2) + ' м под поверхностью'); h.stopSwim(); }
+  // разгон по пустому проспекту (x = −150): впереди дорога, ни воды, ни встречных
+  const strip = () => { const x = M.VX[2] - 4.8, z = -70; tp(x + 3, z); const c = V.spawn('sedan', null, x, z, 0, {}); d.sim(0.2); for (const q of [...g.traffic.cars]) if (Math.hypot(q.x - c.x, q.z - c.z) < 90) g.traffic.removeCar(q);
+    tp(c.x + Math.cos(c.a) * 2, c.z - Math.sin(c.a) * 2); g.enter(); keys(1); d.sim(1.2); return c; };
+  // сбитый машиной отлетает по ходу машины и не попадает под неё снова
+  { strip();
+    const car = h.car, fx = Math.sin(car.a), fz = Math.cos(car.a), w = g.peds.walkers.find(q => !q.cop && q.st === 'walk' && Math.hypot(q.p.x - car.x, q.p.z - car.z) > 30);
+    car.vx = fx * 14; car.vz = fz * 14; car.speed = 14; w.st = 'cower'; w.t = 0; w.hp = 500; w.p.x = car.x + fx * (car.len / 2 + 0.25); w.p.z = car.z + fz * (car.len / 2 + 0.25); w.p.y = 0.14; const x0 = w.p.x, z0 = w.p.z;
+    let n = 0; const on = () => { n = g.peds.events.filter(e => e.t === 'runover' && e.w === w).length; }; let tt = 0; while (w.st === 'cower' && tt < 1) { d.sim(0.05); tt += 0.05; } const hp1 = w.hp; d.sim(1.0);
+    const along = (w.p.x - x0) * fx + (w.p.z - z0) * fz; eq(w.st !== 'cower' && along > 2, 'сбитый на 50 км/ч отлетает по ходу машины на ' + along.toFixed(1) + ' м (' + w.st + ', ' + M.surface(w.p.x, w.p.z) + ')');
+    eq(w.hp === hp1, 'та же машина не бьёт его снова, пока он отлетает (здоровье ' + hp1 + ' → ' + w.hp + ')'); keys(0); d.sim(1); g.leaveCar(true); V.remove(car); g.auto = null; }
+  // полицейский пешком тоже попадает под машину (раньше машина проходила сквозь него)
+  { strip();
+    const car = h.car, fx = Math.sin(car.a), fz = Math.cos(car.a), P = g.police; P.atLeast(1);
+    const ag = P.addCop(car.x + fx * (car.len / 2 + 0.25), car.z + fz * (car.len / 2 + 0.25), car.a + Math.PI, {}); ag.hp = 30; const x0 = ag.p.x, z0 = ag.p.z, cops0 = S.stats.cops;
+    car.vx = fx * 14; car.vz = fz * 14; car.speed = 14; d.sim(1.0); const along = (ag.p.x - x0) * fx + (ag.p.z - z0) * fz;
+    eq(ag.st === 'down' && along > 2 && S.stats.cops === cops0 + 1, 'полицейского на 50 км/ч сбивает, а не проезжает сквозь: ' + ag.st + ', отлетел на ' + along.toFixed(1) + ' м (' + M.surface(ag.p.x, ag.p.z) + ')');
+    keys(0); d.sim(1); g.leaveCar(true); V.remove(car); g.auto = null; P.clear(); d.sim(0.5); }
+  // удар доходит вместе с движением: в миг нажатия урона ещё нет, через 0,3 с — есть
+  { const w = lone(0.9); tp(w.p.x + 0.9, w.p.z, -Math.PI / 2); w.brave = false; w.st = 'cower'; w.t = 0; const hp0 = w.hp; h.cool = 0; g.cycle(1, 'fist'); h.cool = 0; g.attack({ x: -1, z: 0 }); const hpNow = w.hp; d.sim(0.3);
+    eq(hpNow === hp0 && w.hp < hp0, 'кулак: урон через ' + d.MELEE_HIT.fist + ' с после замаха, а не в миг нажатия (' + hp0 + ' → ' + hpNow + ' → ' + w.hp + ')'); }
+  // посадка: с пассажирской стороны — в пассажирскую дверь; дверь у модели без разметки — у водительского места
+  { const pl = place('home'); tp(pl.x + 2, pl.z + 30); /* герой рядом, иначе далёкую машину уберут с улицы */ const c = V.spawn('taxi', null, pl.x + 6, pl.z + 30, 0, {}); d.sim(0.2); const fx = Math.sin(c.a), fz = Math.cos(c.a); tp(c.x - fz * 1.9, c.z + fx * 1.9); g.enter();
+    const B = g.board.list.find(q => q.car === c); eq(h.car === c && B && B.side === -1, 'сел с пассажирской стороны — через пассажирскую дверь (сторона ' + (B && B.side) + ', машина ' + (h.car === c ? 'та' : h.car ? h.car.id : 'нет') + ')'); d.sim(0.25);
+    eq(!c.doorTarget || c.doorTarget[1] === 1 && c.doorTarget[0] === 0, 'открыта пассажирская дверь, водительская закрыта'); d.sim(1); g.leaveCar(true); V.remove(c);
+    const s2 = V.spawn('sedan', null, pl.x + 6, pl.z + 30, 0, {}); eq(s2.doorZ > 0, 'дверь седана без разметки — у водительского места: ' + s2.doorZ.toFixed(2) + ' м от середины'); V.remove(s2); }
+  // выпрыгнул на ходу: летит и валится
+  { const pl = place('home'); const c = V.spawn('sedan', null, pl.x + 6, pl.z + 30, 0, {}); d.sim(0.2); tp(c.x + Math.cos(c.a) * 2, c.z - Math.sin(c.a) * 2); g.enter(); keys(1); d.sim(1.0); const v = h.car.speed; keys(0); g.auto = null; g.leaveCar(false);
+    eq(h.mode === 'foot' && v > 4.5 && v < 9 && !!h.fly, 'выпрыгнул на ' + (v * 3.6).toFixed(0) + ' км/ч — летит по ходу машины'); d.sim(3); V.remove(c); }
+  // декоративные лодки: у моторных и парусника есть рулевой
+  for (let i = 0; i < 450 && !g.boats.list.some(b => b.model); i++) await new Promise(r => setTimeout(r, 100)); /* модели лодок грузятся после людей */
+  { const L = g.boats.list, need = L.filter(b => b.model === 'bt-motor' || b.model === 'bt-sail'); eq(need.length === 3 && need.every(b => b.crew), 'у моторных лодок и парусника есть рулевой: ' + need.filter(b => b.crew).length + ' из ' + need.length); }
 `);
 
 await run('английский', `

@@ -3,6 +3,7 @@
 // воду — прыгает и плывёт (этап 8): медленно, без оружия, вылезает на берег или причал, садится в лодку прямо из воды.
 import { CURB, WATER_Y, WADE, surface, floorY, seabed, wadable, seaAt, pushOut, pushOutSea, rayHit } from './map.js';
 import { WEAPONS, WORDER } from './combat.js';
+import { swellAt } from './water.js';
 import { turn } from './peds.js';
 
 // Рико: модель pd-rico (рубашка с гибискусами, очки, борода — в самой модели); цвета ниже — для запасной фигурки из кода
@@ -192,7 +193,8 @@ export class Player {
     p.tilt = dt > 0 ? p.tilt + (want - p.tilt) * Math.min(1, dt * 4) : (p.tilt || SWIM.tread);
     const f = Math.max(0, Math.min(1, (p.tilt - SWIM.tread) / (SWIM.lie - SWIM.tread))), back = Math.sin(p.tilt) * SWIM.half;
     p.x = this.x - Math.sin(this.a) * back; p.z = this.z - Math.cos(this.a) * back; p.a = this.a;
-    p.y = WATER_Y - 1.32 + f * 1.24 + Math.sin(this.t * 2.1) * 0.03; p.moving = this.speed > 0.35; p.speed = Math.min(this.speed, 1.6); p.act = 'swim'; p.wpn = null; p.gun = 0;
+    // в воде, а не на ней (0.24.0): плывёт — голова и спина у самой поверхности, тело под ней; стоит в воде — по плечи; качается на волнах
+    p.y = WATER_Y + swellAt(this.x, this.z).h - 1.32 + f * 1.17 + Math.sin(this.t * 2.1) * 0.03; p.moving = this.speed > 0.35; p.speed = Math.min(this.speed, 1.6); p.act = 'swim'; p.wpn = null; p.gun = 0;
     this.t += dt;
   }
   // точка дульного среза и линия прицела

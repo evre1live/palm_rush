@@ -10,6 +10,21 @@ const O = 2.5;
 const RUN = 4.6;
 export const turn = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.min(1, k); };
 
+// сбитый машиной (0.24.0): не падает на месте, а отлетает по ходу машины (тем дальше, чем она быстрее) и скользит по земле;
+// стена или дом останавливают. v — скорость машины, fx, fz — её курс, sg — с какой стороны от середины капота человек
+export function throwBy(w, p, fx, fz, sg, v) {
+  const vp = Math.min(9, v * 0.6); w.slide = { vx: (fx * 0.85 + fz * sg * 0.5) * vp, vz: (fz * 0.85 - fx * sg * 0.5) * vp }; // вперёд и в сторону — с пути машины
+}
+const _sl = { x: 0, z: 0 };
+export function slideStep(w, p, dt) {
+  const S = w.slide; if (!S) return;
+  const sp = Math.hypot(S.vx, S.vz); if (sp < 0.15) { w.slide = null; return; }
+  const k = Math.max(0, sp - 9 * dt) / sp; S.vx *= k; S.vz *= k; // трение о землю: ~9 м/с²
+  _sl.x = p.x + S.vx * dt; _sl.z = p.z + S.vz * dt; pushOut(_sl, 0.3);
+  if (surface(_sl.x, _sl.z) === 'water') { w.slide = null; return; } // у края воды тело останавливается, а не скользит по волнам
+  if (Math.hypot(_sl.x - p.x - S.vx * dt, _sl.z - p.z - S.vz * dt) > 0.05) { S.vx *= 0.3; S.vz *= 0.3; } // упёрся в стену
+  p.x = _sl.x; p.z = _sl.z;
+}
 export class Peds {
   constructor(people, world) {
     this.people = people; this.walkers = []; this.paths = [];
@@ -154,7 +169,7 @@ export class Peds {
       return true;
     }
     if (cause !== 'car') this.people.hitOnce(w.p, head); // вздрогнул от попадания (клипы Tripo, этапы 2 и 14)
-    if (cause === 'car') { if (w.st === 'call' || w.st === 'calling') this.events.push({ t: 'nocall', w }); w.st = 'knock'; w.t = 0; w.p.moving = false; w.p.act = null; w.p.wpn = null; w.fx = fx; w.fz = fz; }
+    if (cause === 'car') { if (w.st === 'call' || w.st === 'calling') this.events.push({ t: 'nocall', w }); w.st = 'knock'; w.t = 0; w.p.moving = false; w.p.act = null; w.p.wpn = null; w.fx = fx; w.fz = fz; w.p.a = Math.atan2(fx - w.p.x, fz - w.p.z); } // лицом к машине — валится на спину по ходу удара
     else if (cause === 'punch' && !w.cop && w.brave && !w.fem) { w.st = 'fight'; w.t = 0; w.hitT = 0.5; this.events.push({ t: 'angry', w }); }
     else if (!w.cop) this.flee(w, fx, fz, 10);
     return false;
@@ -177,13 +192,14 @@ export class Peds {
       if (w.held) continue; // им управляет полиция (police.js)
       const hx = p.x - hero.x, hz = p.z - hero.z, hd2 = hx * hx + hz * hz;
       // под колёсами: любая машина с физикой, которая едет
-      if (w.st !== 'down' && hd2 < 160 * 160) for (const c of cars) {
+      if (w.st !== 'down' && !(w.carCd > this.time) && hd2 < 160 * 160) for (const c of cars) { // сбитого не бьёт той же машиной снова, пока он отлетает
         const rx = p.x - c.x, rz = p.z - c.z, d2 = rx * rx + rz * rz; if (d2 > 90 || c.speed < 2.2) continue;
         const fx = Math.sin(c.a), fz = Math.cos(c.a), ahead = rx * fx + rz * fz, side = rx * fz - rz * fx, hl = c.len / 2, hw = c.wid / 2;
         if (Math.abs(side) < hw + 0.25 && ahead > -hl && ahead < hl + 0.35 && (c.air || 0) < 0.6) { // наехала
           const v = c.speed, sg = side >= 0 ? 1 : -1;
-          p.x += fz * sg * 0.9 + fx * 0.5; p.z += -fx * sg * 0.9 + fz * 0.5; p.hop = 0.6;
+          p.x += fz * sg * 0.5; p.z += -fx * sg * 0.5; p.hop = Math.min(0.95, 0.55 + v * 0.02);
           const killed = this.hurt(w, v > 7.5 ? 100 : (v - 1.5) * 7, c.x, c.z, 'car');
+          throwBy(w, p, fx, fz, sg, v); w.carCd = this.time + 1.2;
           this.events.push({ t: 'runover', w, car: c, v, killed, x: p.x, z: p.z }); break;
         }
         // отскок: успевает не каждый — чем быстрее машина, тем реже
@@ -308,14 +324,14 @@ export class Peds {
           break;
         }
         case 'knock': {
-          // сбили с ног: лежит, встаёт, убегает
-          p.moving = false;
+          // сбили с ног: отлетает по ходу машины, лежит, встаёт, убегает
+          p.moving = false; slideStep(w, p, dt);
           if (w.t < 2.0) p.fall = Math.min(1, p.fall + dt * 3.2); else { p.fall = Math.max(0, p.fall - dt * 2.4); if (p.fall <= 0) { w.st = 'up'; this.flee(w, w.fx, w.fz, 9); } } // встал — убегает (раньше flee() не пускал из 'knock', и сбитый так и стоял)
           p.y = groundY(p.x, p.z);
           break;
         }
         case 'down': {
-          p.moving = false; p.fall = Math.min(1, p.fall + dt * 3.0); p.y = groundY(p.x, p.z);
+          p.moving = false; slideStep(w, p, dt); p.fall = Math.min(1, p.fall + dt * 3.0); p.y = groundY(p.x, p.z);
           if (w.t > 13) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5);
           if (w.t > 15 && hd2 > 30 * 30) this.respawn(w, hero);
           else if (w.t > 40) this.respawn(w, hero);
@@ -326,7 +342,7 @@ export class Peds {
   }
   // убитый возвращается в город новым человеком — подальше от героя
   respawn(w, hero) {
-    const R = this.R, p = w.p;
+    const R = this.R, p = w.p; w.slide = null;
     if (w.post) { // продавец снова у своего прилавка
       const v = w.post; p.x = v.x; p.z = v.z; p.a = v.a; p.y = v.y; w.st = 'post'; w.t = 0; w.hp = 30; w.mugged = false; w.mugT = 0; w.held = false; w.alert = 0; w.scareT = -99;
       p.fall = 0; p.sink = 0; p.act = null; p.gun = 0; p.wpn = null; p.moving = false; p.vis = true; p.wave = 0; w.booth = null; w.report = null; w.called = false; return;

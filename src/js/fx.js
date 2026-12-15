@@ -335,6 +335,11 @@ void main(){
   #include <colorspace_fragment>
 }`, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
 }
+// рулевые декоративных лодок: место, наклон и куда руки (румпель, колено) — в осях модели (нос — +Z)
+const HELM = {
+  'bt-motor': { x: 0.35, cy: 1.26, z: -1.25, k: 1, lean: 0.05, grip: [[0.08, 1.62, -1.2], [0.55, 1.47, -0.85]] },
+  'bt-sail': { x: 0.45, cy: 1.45, z: -3.85, k: 1, lean: 0.05, grip: [[0.22, 1.72, -4.05], [0.62, 1.62, -3.45]] },
+};
 export class Boats {
   constructor(scene, water) {
     this.scene = scene; this.uni = water.userData.uni.uWake.value; this.list = []; this.rings = []; this.t = 0;
@@ -386,6 +391,17 @@ export class Boats {
       if (m.geoLo) mesh.userData.lod = { hi: m.geo, lo: m.geoLo, E: m.lodE }; // вдали — облегчённая сетка (этап 12.1)
       b.m = mesh; b.model = b.want; b.draft = DRAFT[b.want] || 0.5; n++;
     }
+    return n;
+  }
+  // кто правит лодкой (0.24.0): у моторной лодки и парусника на кругах раньше никого не было — лодки ходили сами. Рулевой сидит
+  // у кормы, правая рука — на румпеле, левая — на колене (места — в осях модели). У яхты рулевой в рубке, его не видно
+  crew(people) {
+    if (!people || !people.addRider) return 0; let n = 0;
+    this.list.forEach((b, i) => {
+      const S = HELM[b.model]; if (!S || b.crew) return;
+      const host = { seat: (k) => (k === 0 ? S : null), seatObj: () => b.m };
+      b.crew = people.addRider(host, 0, { seed: 5100 + i * 17 }); n++;
+    });
     return n;
   }
   // кольцо волны на воде (катер героя, полиция): занимает следующее из четырёх мест

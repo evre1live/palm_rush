@@ -7,7 +7,7 @@
 // прохожий снимает героя на камеру (filmed), розыск не тает.
 import { nearestEdge, surface, groundY, pushOut, rayHit, CURB } from './map.js';
 import { randomLook } from './people.js';
-import { turn } from './peds.js';
+import { turn, throwBy, slideStep } from './peds.js';
 import { rng } from './geom.js';
 
 // heat — сколько «жара» нужно на звезду; evade — сколько секунд не попадаться на глаза; cars — сколько патрульных машин гонится
@@ -174,9 +174,24 @@ export class Police {
     if (st === 0) for (const c of [...T.cars]) if (c.extra && !c.amb && Math.hypot(c.x - hero.x, c.z - hero.z) > 95) T.removeCar(c); // скорую не трогать (этап 9)
     // --- полицейские пешком
     let seen = false, near = 1e9; const gun0 = WANTED.gun[st], see = (this.cover ? EVADE.coverSee : 1) * (this.desc ? 1 : EVADE.descSee); // в укрытии и с новыми приметами видят хуже
+    const car = hero.mode === 'car' ? hero.car : null;
     for (const ag of [...this.cops]) {
       const p = ag.p; ag.t += dt; ag.cool -= dt;
-      if (ag.st === 'down') { p.moving = false; p.fall = Math.min(1, p.fall + dt * 3); p.y = groundY(p.x, p.z); if (ag.t > 11) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5); if (ag.t > 13) { p.fall = 0; p.sink = 0; this.dismiss(ag); } continue; }
+      if (ag.st === 'down') { p.moving = false; slideStep(ag, p, dt); p.fall = Math.min(1, p.fall + dt * 3); p.y = groundY(p.x, p.z); if (ag.t > 11) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5); if (ag.t > 13) { p.fall = 0; p.sink = 0; this.dismiss(ag); } continue; }
+      // под колёсами машины героя (0.24.0; раньше машина проходила сквозь пешего полицейского): как у прохожих и врагов
+      if (car && car.speed > 2.2 && !(ag.carCd > this.time)) {
+        const rx = p.x - car.x, rz = p.z - car.z;
+        if (rx * rx + rz * rz < 90) {
+          const fx = Math.sin(car.a), fz = Math.cos(car.a), ahead = rx * fx + rz * fz, side = rx * fz - rz * fx;
+          if (Math.abs(side) < car.wid / 2 + 0.25 && ahead > -car.len / 2 && ahead < car.len / 2 + 0.35 && (car.air || 0) < 0.6) {
+            const v = car.speed, sg = side >= 0 ? 1 : -1; p.x += fz * sg * 0.9 + fx * 0.5; p.z += -fx * sg * 0.9 + fz * 0.5; pushOut(p, 0.3); p.hop = Math.min(0.95, 0.55 + v * 0.02); ag.carCd = this.time + 1.2;
+            const killed = this.hurt(ag, v > 7.5 ? 100 : (v - 1.5) * 7, car.x, car.z);
+            if (killed) throwBy(ag, p, fx, fz, sg, v);
+            if (this.hooks.copRun) this.hooks.copRun(ag, v, killed);
+            if (killed) continue;
+          }
+        }
+      }
       const dx = hero.x - p.x, dz = hero.z - p.z, d = Math.hypot(dx, dz), los = d < 60 && rayHit(p.x, p.z, hero.x, hero.z, true) >= 1, gun = ag.swat ? 'smg' : gun0;
       if (los && d < 48 * see) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; ag.sx = null; ag.ti = null; ag.tEnd = null; }
       near = Math.min(near, d);

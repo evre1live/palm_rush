@@ -16,8 +16,8 @@ const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI)
 // виды лодок: len, wid — корпус, м; vmax — м/с; acc — разгон; rev — назад; turn — поворот, рад/с на ходу; drag — сопротивление;
 // lat — как гасится занос; draft — осадка; seats — места (в осях лодки: x — вправо, z — к носу); hp — прочность
 export const BOAT = {
-  speed: { model: 'bt-speed', name: 'Катер', len: 7.2, wid: 2.4, vmax: 26, acc: 7.5, rev: 3.2, brake: 9, turn: 1.15, drag: 0.003, lin: 0.06, lat: 2.2, draft: 0.42, hp: 130, seats: [{ x: 0.5, cy: 0.36, z: -0.85, k: 1 }, { x: -0.5, cy: 0.36, z: -0.85, k: 1 }] },
-  jetski: { model: 'bt-jetski', name: 'Гидроцикл', len: 3.1, wid: 1.3, vmax: 24, acc: 10, rev: 2.6, brake: 10, turn: 1.85, drag: 0.004, lin: 0.07, lat: 3.4, draft: 0.28, hp: 70, seats: [{ x: 0, cy: 0.56, z: -0.3, k: 1 }] },
+  speed: { model: 'bt-speed', name: 'Катер', len: 7.2, wid: 2.4, vmax: 26, acc: 7.5, rev: 3.2, brake: 9, turn: 1.15, drag: 0.003, lin: 0.06, lat: 2.2, draft: 0.42, hp: 130, bank: 0.009, seats: [{ x: 0.5, cy: 0.36, z: -0.85, k: 1, lean: 0.12, grip: [[0.25, 1.1, -0.42], [0.51, 1.1, -0.42]] }, { x: -0.5, cy: 0.36, z: -0.85, k: 1 }] },
+  jetski: { model: 'bt-jetski', name: 'Гидроцикл', len: 3.1, wid: 1.3, vmax: 24, acc: 10, rev: 2.6, brake: 10, turn: 1.85, drag: 0.004, lin: 0.07, lat: 3.4, draft: 0.28, hp: 70, bank: 0.017, coast: 0.4, seats: [{ x: -0.05, cy: 0.55, z: -0.4, k: 1, lean: 0.55, grip: [[-0.45, 0.86, 0.15], [0.38, 0.86, 0.15]], feet: [[-0.42, 0.2, -0.2], [0.32, 0.2, -0.2]] }] },
   police: { model: 'bt-police', name: 'Полицейский катер', len: 7.4, wid: 2.2, vmax: 24, acc: 7.2, rev: 3, brake: 9, turn: 1.05, drag: 0.003, lin: 0.06, lat: 2.4, draft: 0.42, hp: 110, seats: [{ x: 0.5, cy: 0.36, z: -0.85, k: 1 }, { x: -0.5, cy: 0.36, z: -0.85, k: 1 }] }, // своя модель (этап 9); пока не пришла — корпус розового катера, перекрашенный в синий
 };
 export const BOAT_MODELS = ['bt-speed', 'bt-jetski', 'bt-police'];
@@ -149,6 +149,7 @@ export class Boat {
       if (thr > 0) acc = vf > -0.5 ? S.acc * thr * (1 - Math.pow(Math.max(0, vf) / S.vmax, 2)) : S.brake * thr;
       else if (thr < 0) acc = vf > 0.5 ? S.brake * thr : S.rev * thr * (1 - Math.min(1, -vf / 6));
       vf += acc * h; vf -= (vf * Math.abs(vf) * S.drag + vf * S.lin) * h;
+      if (!thr) vf -= vf * (S.coast || 0.25) * h; // без газа корпус садится в воду и быстро теряет ход, а не катится по ней, как по льду (0.24.0)
       vl *= Math.exp(-S.lat * (inp && inp.hand ? 0.3 : 1) * h);
       // руль работает на ходу; задом — наоборот; ручник — резче и с заносом
       const grip = clamp(Math.abs(vf) / 5, 0.45, 1) * (vf < -0.3 ? -1 : 1), want = -st * S.turn * grip * (inp && inp.hand ? 1.5 : 1);
@@ -186,7 +187,10 @@ export class Boat {
     const W = swellAt(this.x, this.z), fx = Math.sin(this.a), fz = Math.cos(this.a), k = 1.6 * (1 - Math.abs(sf) * 0.5);
     const gF = W.gx * fx + W.gz * fz, gX = W.gx * fz - W.gz * fx; // склон вдоль корпуса и поперёк (к правому борту, ось +x модели)
     this.pitch += ((-0.11 * sf - Math.atan(gF * k) + Math.sin(this.t * 1.6 + this.ph) * 0.02 * (1 - sf * 0.5)) - this.pitch) * Math.min(1, dt * 3);
-    this.roll += ((this.w * this.vf * 0.012 + Math.atan(gX * k) + Math.sin(this.t * 1.3 + this.ph * 2) * 0.025) - this.roll) * Math.min(1, dt * 4);
+    // в повороте лодка ложится внутрь поворота, как гидроцикл и глиссирующий катер (0.24.0; раньше кренилась наружу, как машина на рессорах):
+    // поворот влево (w > 0) — к борту +x, и он опускается (крен < 0)
+    const bank = clamp(-this.w * this.vf * (this.S.bank || 0.01), -0.34, 0.34);
+    this.roll += ((bank + Math.atan(gX * k) + Math.sin(this.t * 1.3 + this.ph * 2) * 0.025) - this.roll) * Math.min(1, dt * 4);
     this.y = WATER_Y + W.h + Math.sin(this.t * 1.9 + this.ph) * 0.05 + sf * 0.12 - (this.dead ? Math.min(2.4, (this.sinkT = (this.sinkT || 0) + dt) * 0.45) : 0);
   }
   sync() {

@@ -23,11 +23,47 @@ const UPPER = [KI.spine, KI.spine1, KI.spine2, KI.neck, KI.head, KI.shL, ...ARM_
 // поворот верха тела вокруг вертикали (этап 14): суставы куклы — в осях человека, поэтому достаточно повернуть каждый (спина — частями)
 const TWIST = [[KI.spine, 0.35], [KI.spine1, 0.7], ...[KI.spine2, KI.neck, KI.head, KI.shL, ...ARM_L, KI.shR, ...ARM_R].map(j => [j, 1])];
 function twistUpper(q, th) { for (const [j, w] of TWIST) { const a = th * w / 2, s = Math.sin(a), c = Math.cos(a), o = j * 4, x = q[o], y = q[o + 1], z = q[o + 2], ww = q[o + 3]; q[o] = c * x + s * z; q[o + 1] = c * y + s * ww; q[o + 2] = c * z - s * x; q[o + 3] = c * ww - s * y; } }
+
+// наклон верха тела вперёд (за рулём гидроцикла): поворот вокруг оси «вправо», спина гнётся частями, голова — меньше (смотрит вперёд)
+const LEAN = [[KI.spine, 0.3], [KI.spine1, 0.65], [KI.spine2, 1], [KI.neck, 0.7], [KI.head, 0.25], [KI.shL, 1], ...ARM_L.map(j => [j, 1]), [KI.shR, 1], ...ARM_R.map(j => [j, 1])];
+function leanUpper(q, th) { for (const [j, w] of LEAN) { const a = th * w / 2, s = Math.sin(a), c = Math.cos(a), o = j * 4, x = q[o], y = q[o + 1], z = q[o + 2], ww = q[o + 3]; q[o] = c * x + s * ww; q[o + 1] = c * y - s * z; q[o + 2] = c * z + s * y; q[o + 3] = c * ww - s * x; } }
+// ---------- руки и ноги в цель (0.24.0): руки на рукоятках гидроцикла и штурвале, ноги — по обе стороны сиденья ----------
+const _ia = new THREE.Vector3(), _ib = new THREE.Vector3(), _ic = new THREE.Vector3(), _id = new THREE.Vector3(), _ie = new THREE.Vector3(), _iu = new THREE.Vector3(), _if = new THREE.Vector3(), _it = new THREE.Vector3(), _ip = new THREE.Vector3();
+const _iq = new THREE.Quaternion(), _iq2 = new THREE.Quaternion(), _rv = new Float32Array(3), _ipo = new THREE.Vector3();
+// руки и ноги за рулём: [сустав, локоть или колено, кисть или стопа, номер точки (0 — правая), сторона (−1 — правая, по −x)]
+const RIDE_ARMS = [[KI.aR, KI.eR, KI.hR, 0, -1], [KI.aL, KI.eL, KI.hL, 1, 1]], RIDE_LEGS = [[KI.lR, KI.kR, KI.fR, 0, -1], [KI.lL, KI.kL, KI.fL, 1, 1]], PALM = -Math.PI / 2;
+// две кости от сустава A к цели Tg (длины L1, L2); средний сустав (локоть, колено) уходит в сторону pole → направления костей в u, f
+function ik2(A, Tg, L1, L2, pole, u, f) {
+  _ia.subVectors(Tg, A); let dd = _ia.length(); _ia.multiplyScalar(1 / (dd || 1));
+  dd = Math.min(Math.max(dd, Math.abs(L1 - L2) + 1e-3), (L1 + L2) * 0.999);
+  const a = (L1 * L1 - L2 * L2 + dd * dd) / (2 * dd), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  _ib.copy(pole).addScaledVector(_ia, -pole.dot(_ia)); if (_ib.lengthSq() < 1e-8) _ib.set(0, -1, 0); _ib.normalize();
+  _ic.copy(A).addScaledVector(_ia, a).addScaledVector(_ib, hh);
+  u.subVectors(_ic, A).normalize(); _id.copy(A).addScaledVector(_ia, dd); f.subVectors(_id, _ic).normalize();
+}
+// сустав ki — так, чтобы его кость (к суставу nk) смотрела вдоль dir: кратчайший поворот от стойки, потом поворот tw вокруг кости
+function aimJ(T, q, ki, nk, dir, tw = 0) {
+  T.rest(ki, nk, _rv); _ie.set(_rv[0], _rv[1], _rv[2]).normalize(); _iq.setFromUnitVectors(_ie, dir);
+  if (tw) _iq.premultiply(_iq2.setFromAxisAngle(dir, tw));
+  const o = ki * 4; q[o] = _iq.x; q[o + 1] = _iq.y; q[o + 2] = _iq.z; q[o + 3] = _iq.w;
+}
+// рука или нога по цели (позу T.fk уже посчитал): A → B → C (плечо — локоть — кисть, бедро — колено — стопа); Tg и pole — в осях человека
+function limb(T, q, A, B, C, Tg, pole, tw = 0, flat = false) {
+  const wp = T.wp, a = T.kb[A] * 3, b = T.kb[B] * 3, c = T.kb[C] * 3;
+  _ip.set(wp[a], wp[a + 1], wp[a + 2]);
+  const L1 = Math.hypot(wp[b] - wp[a], wp[b + 1] - wp[a + 1], wp[b + 2] - wp[a + 2]), L2 = Math.hypot(wp[c] - wp[b], wp[c + 1] - wp[b + 1], wp[c + 2] - wp[b + 2]);
+  ik2(_ip, Tg, L1, L2, pole, _iu, _if); aimJ(T, q, A, B, _iu, tw * 0.45); aimJ(T, q, B, C, _if, tw); // поворот ладони делят плечо и предплечье — без перекрута у локтя
+  const o = B * 4, oc = C * 4;
+  if (flat) { q[oc] = 0; q[oc + 1] = 0; q[oc + 2] = 0; q[oc + 3] = 1; } // стопа — ровно, носком вперёд (как стоя)
+  else { q[oc] = q[o]; q[oc + 1] = q[o + 1]; q[oc + 2] = q[o + 2]; q[oc + 3] = q[o + 3]; } // кисть — по предплечью
+}
 // Разовые движения — клипы Tripo, купленные для Рико (этап 2), годятся любому человеку-модели: отрезок клипа [from, to]
 // в секундах, скорость, вход и выход (в секундах клипа). box — удар кулаком, bat — взмах битой, hit — попадание в корпус
+// когда удар доходит до цели, секунды от начала движения (0.24.0): урон и звук — в этот миг, а не в миг нажатия
+export const MELEE_HIT = { fist: 0.15, bat: 0.21 };
 export const ONCE = {
-  box: { from: 0.1, to: 0.75, rate: 1.6, fin: 0.05, fout: 0.14 },
-  bat: { from: 1.3, to: 2.5, rate: 2.0, fin: 0.06, fout: 0.2 },
+  box: { from: 0.28, to: 0.75, rate: 1.6, fin: 0.06, fout: 0.14 }, // 0.24.0: с замаха (кулак у лица) — кулак у цели через 0,15 с
+  bat: { from: 1.6, to: 2.2, rate: 2.0, fin: 0.08, fout: 0.18 }, // 0.24.0: бита над головой — у цели через 0,21 с; без глубокого поклона до земли после удара
   hit: { from: 0.0, to: 0.9, rate: 1.3, fin: 0.04, fout: 0.2 },
   // этап 14 (клипы Tripo): перекат-отскок, попадания в голову, в бок, в живот, испуг (прохожий отпрыгивает от выстрела)
   dive: { from: 0.55, to: 2.45, rate: 2.5, fin: 0.04, fout: 0.12 },
@@ -362,7 +398,7 @@ export class People {
     const e = ob.matrixWorld.elements, dx = e[12] - cx, dz = e[14] - cz; if (dx * dx + dz * dz > r2) return false;
     const T = this.typeFor(look);
     sampleClip(CL.sit, (this.clock + ph) * 0.6, _q1, _h1);
-    if (i === 0) {
+    if (i === 0 && !S.grip) {
       // руки вперёд, к рулю; чуть покачиваются. Поворот вокруг оси «вправо-влево»: рука висит — 0, вперёд — −90°
       const sw = Math.sin((this.clock + ph) * 1.7) * 0.05, up = -1.02, fore = -1.72;
       for (const [A, E, Hn, sg] of [[KI.aL, KI.eL, KI.hL, 1], [KI.aR, KI.eR, KI.hR, -1]]) {
@@ -374,7 +410,16 @@ export class People {
     const sc = T.h * S.k;
     // где окажется таз при этой позе (в осях человека) — и сдвиг, чтобы он лёг на подушку
     const py = (T.rp[T.hips * 3 + 1] + _h1[1] * T.hipY) * sc, pz = (T.rp[T.hips * 3 + 2] + _h1[2] * T.hipY) * sc;
-    _m.compose(_p.set(S.x, S.cy + 0.1 * S.k - py, S.z - 0.06 - pz), _q.identity(), _s.set(sc, sc, sc)).premultiply(ob.matrixWorld);
+    const ox = S.x, oy = S.cy + 0.1 * S.k - py, oz = S.z - 0.06 - pz; // начало осей человека — в осях машины или лодки
+    if (i === 0 && S.grip) {
+      // за рулём по цели (0.24.0): верх тела наклонён, кисти — на рукоятках гидроцикла или на штурвале катера (локти наружу и вниз),
+      // на гидроцикле ноги — по обе стороны сиденья, стопы — в нишах для ног. Точки — в осях лодки: grip — [правая, левая], feet — тоже
+      if (S.lean) leanUpper(_q1, S.lean + Math.sin((this.clock + ph) * 1.3) * 0.015);
+      T.fk(_q1, _h1); this.rideAt = { ox, oy, oz, sc, T }; // для проверок: где оси человека в осях лодки
+      for (const [A, B, C, gp, sg] of RIDE_ARMS) { const g = S.grip[gp]; _it.set((g[0] - ox) / sc, (g[1] - oy) / sc, (g[2] - oz) / sc); limb(T, _q1, A, B, C, _it, _ipo.set(sg * 0.8, -0.55, -0.35), sg * PALM); }
+      if (S.feet) for (const [A, B, C, gp, sg] of RIDE_LEGS) { const g = S.feet[gp]; _it.set((g[0] - ox) / sc, (g[1] - oy) / sc, (g[2] - oz) / sc); limb(T, _q1, A, B, C, _it, _ipo.set(sg * 0.55, 0.25, 1), 0, true); }
+    }
+    _m.compose(_p.set(ox, oy, oz), _q.identity(), _s.set(sc, sc, sc)).premultiply(ob.matrixWorld);
     tintOf(look, T);
     return T.put(_q1, _h1, _m, _tint) >= 0;
   }

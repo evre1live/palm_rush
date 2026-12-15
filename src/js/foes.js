@@ -2,7 +2,8 @@
 // и маленький «ум»: спокоен — стоит у своего места (или идёт к нему) и поглядывает на героя; зол — стреляет
 // или бьёт; убит — лежит. Кого и когда злить, решают хозяева: залы (halls.js) и банды (gangs.js).
 import { rayHit, groundY, surface, pushOut } from './map.js';
-import { turn } from './peds.js';
+import { turn, throwBy, slideStep } from './peds.js';
+import { MELEE_HIT } from './people.js';
 import { rng } from './geom.js';
 
 // оружие: дальность, пауза между выстрелами или ударами [от, до], урон в ближнем бою
@@ -38,7 +39,7 @@ export class Foes {
     return false;
   }
   // снова на ногах (банда через время возвращает своих)
-  revive(a) { const p = a.p; a.st = 'idle'; a.t = 0; a.hp = a.hp0; a.hostile = false; a.watch = false; p.fall = 0; p.sink = 0; p.vis = true; p.act = null; p.gun = 0; p.wpn = null; p.x = a.home.x; p.z = a.home.z; p.a = a.home.a; p.y = groundY(p.x, p.z); p.dirty = true; }
+  revive(a) { const p = a.p; a.st = 'idle'; a.t = 0; a.slide = null; a.hp = a.hp0; a.hostile = false; a.watch = false; p.fall = 0; p.sink = 0; p.vis = true; p.act = null; p.gun = 0; p.wpn = null; p.x = a.home.x; p.z = a.home.z; p.a = a.home.a; p.y = groundY(p.x, p.z); p.dirty = true; }
   // ближайший живой в радиусе r
   near(x, z, r, f = null) { let best = null, bd = r; for (const a of this.list) { if (a.st === 'down' || (f && !f(a))) continue; const d = Math.hypot(a.p.x - x, a.p.z - z); if (d < bd) { bd = d; best = a; } } return best; }
   step(a, dx, dz, v, dt) {
@@ -59,15 +60,15 @@ export class Foes {
     const g = this.g, car = h.mode === 'car' ? h.car : null;
     for (const a of this.list) {
       const p = a.p; a.t += dt; a.cool -= dt;
-      if (a.st === 'down') { p.moving = false; p.fall = Math.min(1, p.fall + dt * 3); if (a.t > 12) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5); if (a.t > 13.5) p.vis = false; continue; }
+      if (a.st === 'down') { p.moving = false; slideStep(a, p, dt); p.fall = Math.min(1, p.fall + dt * 3); if (a.t > 12) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5); if (a.t > 13.5) p.vis = false; continue; }
       // под колёсами машины героя
       if (car && car.speed > 2.2) {
         const rx = p.x - car.x, rz = p.z - car.z;
         if (rx * rx + rz * rz < 90) {
           const fx = Math.sin(car.a), fz = Math.cos(car.a), ahead = rx * fx + rz * fz, side = rx * fz - rz * fx;
           if (Math.abs(side) < car.wid / 2 + 0.25 && ahead > -car.len / 2 && ahead < car.len / 2 + 0.35 && (car.air || 0) < 0.6) {
-            const v = car.speed, sg = side >= 0 ? 1 : -1; p.x += fz * sg * 0.9 + fx * 0.5; p.z += -fx * sg * 0.9 + fz * 0.5; p.hop = 0.6;
-            const killed = this.hurt(a, v > 7.5 ? 100 : (v - 1.5) * 7, car.x, car.z, 'car'); this.events.push({ t: 'runover', a, v, killed, x: p.x, z: p.z }); continue;
+            const v = car.speed, sg = side >= 0 ? 1 : -1; p.x += fz * sg * 0.9 + fx * 0.5; p.z += -fx * sg * 0.9 + fz * 0.5; p.hop = Math.min(0.95, 0.55 + v * 0.02);
+            const killed = this.hurt(a, v > 7.5 ? 100 : (v - 1.5) * 7, car.x, car.z, 'car'); if (killed) throwBy(a, p, fx, fz, sg, v); /* сбитый насмерть отлетает по ходу машины (0.24.0) */ this.events.push({ t: 'runover', a, v, killed, x: p.x, z: p.z }); continue;
           }
         }
       }
@@ -105,7 +106,7 @@ export class Foes {
         if (d > gap) { if (a.stay && Math.hypot(a.home.x - p.x, a.home.z - p.z) > 4) this.go(a, a.home.x, a.home.z, 2.2, dt); else this.go(a, los ? h.x : a.lx, los ? h.z : a.lz, 4.5, dt); }
         else {
           p.moving = false; p.a = turn(p.a, Math.atan2(dx, dz), dt * 10);
-          if (a.cool <= 0 && h.foot && !h.swim) { a.cool = W.cool[0] + this.R() * (W.cool[1] - W.cool[0]); p.act = 'punch'; p.actT = 0; p.side = (a.id + (a.sw = (a.sw || 0) + 1)) & 1; p.wpn = a.gun === 'bat' ? 'bat' : null; g.foeHit(a, W.dmg); }
+          if (a.cool <= 0 && h.foot && !h.swim) { a.cool = W.cool[0] + this.R() * (W.cool[1] - W.cool[0]); p.act = 'punch'; p.actT = 0; p.side = (a.id + (a.sw = (a.sw || 0) + 1)) & 1; p.wpn = a.gun === 'bat' ? 'bat' : null; g.later(MELEE_HIT[a.gun === 'bat' ? 'bat' : 'fist'], () => { if (a.st !== 'down' && h.foot && !h.swim && !h.down && Math.hypot(h.x - a.p.x, h.z - a.p.z) < gap + 0.6) g.foeHit(a, W.dmg); }); } // удар — когда кулак или бита дошли (0.24.0)
         }
         if (p.act === 'punch' && p.actT > 0.4) { p.act = null; if (a.gun !== 'bat') p.wpn = null; }
       }

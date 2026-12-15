@@ -173,7 +173,7 @@ export class PlayerCar {
         });
         const niche = new THREE.Mesh(nb.build(), M.sharedMat); niche.renderOrder = DYN; this.bodyG.add(niche);
         this.doorZ = (d.z[0] + d.z[1]) / 2;
-      }
+      } else { const L1 = tm.meta.L1, L = L1 - tm.meta.L0, k = tm.meta.kind; this.doorZ = this.seats ? this.seats[0].z + 0.1 : k === 'bus' ? L1 - 1.3 : k === 'van' || k === 'amb' ? L1 - 1.5 : L1 - L * 0.42; } // дверь без разметки — у водительского места, а не за серединой кузова (0.24.0)
     } else {
       const paintCol = this.look.body == null ? (spec.body || 0xff7fb0) : this.look.body; // машина из кода: краска — цветом самого кузова
       const car = buildCar(spec.kind, { body: paintCol, roof: spec.roof }, { taxi: !!spec.taxi });

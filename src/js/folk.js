@@ -113,7 +113,7 @@ export class FolkType {
     this.lt = new Float32Array(nb * 3); this.lq = new Float32Array(nb * 4); this.iq = new Float32Array(nb * 4); this.it = new Float32Array(nb * 3);
     this.keyOf = new Int8Array(nb).fill(-1); this.bone = {};
     j.bones.forEach((b, i) => { this.parent[i] = b.parent; this.rp.set(b.p, i * 3); this.rq.set(b.q, i * 4); this.bone[b.name] = i; });
-    KEYS.forEach((k, ki) => { this.keyOf[j.keys[k]] = ki; });
+    KEYS.forEach((k, ki) => { this.keyOf[j.keys[k]] = ki; }); this.kb = KEYS.map(k => j.keys[k]); // кость каждого сустава куклы
     this.canon = new Float32Array(NK * 4); KEYS.forEach((k, ki) => this.canon.set(j.canon[k], ki * 4));
     this.hipY = j.hipY; this.hips = j.keys.hips; this.head = j.head; this.back = j.back || -0.06; this.kBoneHead = j.keys.head; this.kBoneHandL = j.keys.hL; this.kBoneHandR = j.keys.hR; this.kBoneForeR = j.keys.eR; this.kBoneSpine = j.keys.spine2;
     const cq = new Float32Array(4), v = new Float32Array(3);
@@ -145,10 +145,9 @@ export class FolkType {
     const N = meta.native || {}; this.native = ['top', 'bottom', 'skin', 'hair'].map(k => (N[k] ? parseInt(N[k], 16) : 0xffffff));
   }
   begin() { this.count = 0; }
-  // q, hip — поза куклы; mat — место человека в мире (Matrix4, уже с ростом); tint — [верх, низ, кожа, волосы] (0xRRGGBB). → номер строки или −1
-  put(q, hip, mat, tint) {
-    if (this.count >= this.max) return -1;
-    const row = this.count++, { nb, parent, keyOf, wq, wp, lt, lq, iq, it, canon, data, tmp } = this, base = row * TW * 4;
+  // поза → повороты и места всех костей в осях человека (wq, wp), без записи в таблицу: по ним руки и ноги ставятся в цель
+  fk(q, hip) {
+    const { nb, parent, keyOf, wq, wp, lt, lq, canon } = this;
     for (let b = 0; b < nb; b++) {
       const p = parent[b], k = keyOf[b], b3 = b * 3, b4 = b * 4;
       if (k >= 0) qmul(wq, b4, q, k * 4, canon, k * 4);
@@ -157,7 +156,17 @@ export class FolkType {
       if (p >= 0) { qrot(wp, b3, wq, p * 4, lt[b3], lt[b3 + 1], lt[b3 + 2]); wp[b3] += wp[p * 3]; wp[b3 + 1] += wp[p * 3 + 1]; wp[b3 + 2] += wp[p * 3 + 2]; }
       else { wp[b3] = lt[b3]; wp[b3 + 1] = lt[b3 + 1]; wp[b3 + 2] = lt[b3 + 2]; }
       if (b === this.hips) { wp[b3] += hip[0] * this.hipY; wp[b3 + 1] += hip[1] * this.hipY; wp[b3 + 2] += hip[2] * this.hipY; }
-      const o = base + b * 8;
+    }
+  }
+  // направление кости сустава ki (от неё к следующей кости цепи) при повороте сустава «ноль» — в осях человека; out — [x, y, z]
+  rest(ki, nextKi, out) { const b = this.kb[nextKi]; qrot(out, 0, this.canon, ki * 4, this.lt[b * 3], this.lt[b * 3 + 1], this.lt[b * 3 + 2]); return out; }
+  // q, hip — поза куклы; mat — место человека в мире (Matrix4, уже с ростом); tint — [верх, низ, кожа, волосы] (0xRRGGBB). → номер строки или −1
+  put(q, hip, mat, tint) {
+    if (this.count >= this.max) return -1;
+    const row = this.count++, { nb, wq, wp, iq, it, data, tmp } = this, base = row * TW * 4;
+    this.fk(q, hip);
+    for (let b = 0; b < nb; b++) {
+      const b3 = b * 3, b4 = b * 4, o = base + b * 8;
       qmul(data, o, wq, b4, iq, b4); qrot(tmp, 0, wq, b4, it[b3], it[b3 + 1], it[b3 + 2]);
       data[o + 4] = wp[b3] + tmp[0]; data[o + 5] = wp[b3 + 1] + tmp[1]; data[o + 6] = wp[b3 + 2] + tmp[2];
     }
