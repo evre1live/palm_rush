@@ -173,7 +173,8 @@
    "lead": "car",
    "kind": "coupe",
    "name": "Сансет GT",
-   "prompt": "an original long low 1980s American V8 muscle coupe: very long hood with a raised power bulge, four rectangular headlights, black T-top roof, black louvers over the sloping rear window, small ducktail spoiler, gold mesh alloy wheels. Deep teal paint on the whole body with a thin gold pinstripe along each side. No logos, badges, text or plates"
+   "prompt": "an original long low 1980s American V8 muscle coupe with smooth clean body panels and simple flat surfaces: very long smooth hood with a raised power bulge, four round headlights in a black grille, black vinyl roof, sloping rear window, small ducktail lip on the trunk, chrome bumpers, dark smoky tinted window glass, gold five-spoke alloy wheels on black tires, each wheel clearly visible in a round wheel arch with a dark gap around the tire. Uniform glossy deep teal paint on the whole body, no stripes. No logos, badges, text or plates",
+   "note": "15 декабря пересоздана (владелец: «эта модель авто вся в артефактах, попробуй исправить, если не получится просто пересоздай новую модель разрешаю»); прежняя — art/tripo/raw/v1-pr-sport.*"
   },
   {
    "id": "pd-mech",
