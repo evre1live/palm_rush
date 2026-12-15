@@ -58,7 +58,7 @@ async function boot() {
   const canvas = document.getElementById('game'), root = document.getElementById('ui');
   const G = { state: 'load', ret: 'menu' }, Q = new URLSearchParams(location.search);
   load(); setLang(pickLang(S.set.lang, Q.get('lang'))); // язык (этап 11.3) — до сборки города: вывески рисуются на нём
-  const sound = new Sound(); sound.load(); sound.setVol(S.set.music, S.set.sfx);
+  const sound = new Sound(); sound.setVol(S.set.music, S.set.sfx); // звук качается после моделей машин (ниже): они нужнее к старту
   const coarse = matchMedia('(pointer: coarse)').matches;
   let game = null, engine = null, mini = null, world = null;
   const input = new Input(); input.enabled = false;
@@ -205,6 +205,7 @@ async function boot() {
   const people = new People(engine.scene, 540);
   ui.loading(0.88, 'Выгоняем машины из гаражей…'); await frame();
   await Promise.race([firstModels, new Promise(r => setTimeout(r, 9000))]); // медленная сеть — поедем на машинах из кода
+  sound.load(); // звуки (около 4 МБ к старту) — после моделей машин, чтобы не делить с ними сеть (0.22.5)
   game = new Game({ engine, world, signals, water, people, ui, input, sound, S, saveFn: save });
   const replay = game.replay = new Replay();
   const camv = game.camv = new CamView(engine, world, game.traffic, signals); // виды камеры (этап 13)
@@ -221,13 +222,17 @@ async function boot() {
   // модели зданий встают на места по мере загрузки — ближние к герою первыми; потом заново снимаются тени в углах
   const reAO = () => { clearTimeout(G.aoT); G.aoT = setTimeout(() => { W.reAO(); G.aoAt = performance.now(); }, Math.max(250, 4000 - (performance.now() - (G.aoAt || -1e9)))); };
   const h0 = game.hero, siteQ = [...world.sites].sort((a, b) => Math.hypot(a.x - h0.x, a.z - h0.z) - Math.hypot(b.x - h0.x, b.z - h0.z));
-  const siteRun = async () => { for (let s; (s = siteQ.shift());) { const m = await loadModel(s.id); if (attachModel(world, s, m)) reAO(); } };
+  const siteRun = async () => { await folkFirst; for (let s; (s = siteQ.shift());) { const m = await loadModel(s.id); if (attachModel(world, s, m)) reAO(); } };
   const FOLK_HI = { 'pd-rico': 4, 'pd-mech': 4, 'pd-cashier': 4, 'pd-thug1': 8, 'pd-thug2': 8, 'pd-guard': 8, 'pd-teller': 4, 'pd-miguel': 3, 'pd-rosa': 2, 'pd-lola': 2, 'pd-burke': 2, 'pd-victor': 2 }; // свои люди — с полной текстурой, их немного (громилы, охрана и кассир — этап 9)
   const folkLoad = Q.get('folk') === '0' ? Promise.resolve() : Promise.all([loadClips(), ...FOLK_IDS.map(id => FOLK_HI[id] ? loadFolk(id, false, FOLK_HI[id]) : loadFolk(id, TEXQ.small, 170))]).then(([ok, ...types]) => { if (ok) people.setFolk(types); }).catch(e => console.warn('люди-модели', e));
-  const propLoad = (async () => { for (const p of PROPS3D) { try { attachProp(world, p, await loadModel(p.id)); } catch (e) { /* без модели — пусто */ } } })();
-  const lateLoad = loadModels([...STREET_IDS, 'bt-yacht', 'bt-motor', 'bt-sail', ...BOAT_MODELS].filter(id => MODELS[id])).then(() => { try { game.boats.useModels(model); } catch (e) { console.warn('лодки', e); } try { game.fleet.useModels(model); } catch (e) { console.warn('катера', e); } try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } });
+  // люди-модели — первыми после машин: они у камеры везде; дома, предметы, улица и катера — следом (или через 6 с), чтобы не делить с людьми сеть (0.22.5)
+  const folkFirst = Promise.race([folkLoad, new Promise(r => setTimeout(r, 6000))]);
+  const propLoad = (async () => { await folkFirst; for (const p of PROPS3D) { try { attachProp(world, p, await loadModel(p.id)); } catch (e) { /* без модели — пусто */ } } })();
+  const lateLoad = folkFirst.then(() => loadModels([...STREET_IDS, 'bt-yacht', 'bt-motor', 'bt-sail', ...BOAT_MODELS].filter(id => MODELS[id]))).then(() => { try { game.boats.useModels(model); } catch (e) { console.warn('лодки', e); } try { game.fleet.useModels(model); } catch (e) { console.warn('катера', e); } try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } });
   const bagLoad = MODELS['pp-bag'] ? loadModel('pp-bag').then(m => { try { people.setBag(m, propMat(m.tex)); } catch (e) { console.warn('сумка', e); } }).catch(() => {}) : Promise.resolve(); // сумка Рико через плечо (этап 9)
-  const dressLoad = loadModels([...DRESS_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id])).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { people.useWear(model); } catch (e) { console.warn('шляпы', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
+  const dressLoad = folkFirst.then(() => loadModels([...DRESS_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id]))).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { people.useWear(model); } catch (e) { console.warn('шляпы', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
+  // модели машин не успели к старту — придут позже, и машины из кода на улицах сменятся моделями прямо в игре (0.22.5)
+  firstModels.then(() => { try { const n = game.upgradeCars(); if (n) console.info('Модели машин пришли после старта — машин заменено: ' + n); G.carsUp = (G.carsUp || 0) + n; } catch (e) { console.warn('машины-модели', e); } });
   G.all = Promise.all([siteRun(), siteRun(), siteRun(), folkLoad, propLoad, lateLoad, dressLoad, bagLoad]).then(() => { G.modelsT = performance.now(); G.modelsDone = true; reAO(); });
 
   function applyQuality() {

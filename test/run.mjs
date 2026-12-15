@@ -1592,6 +1592,27 @@ await run('новые прохожие', `
     P.byCast = saved.by; P.types = saved.types; P.folk = saved.folk; }
 `);
 
+// 0.22.5: модели машин пришли позже старта (медленная сеть — старт ждёт их 9 с, потом едет на машинах из кода): поток и машины
+// на стоянках получают кузов-модель прямо в игре; особые машины не трогаются
+await run('модели позже старта', `
+  fresh();
+  const T = g.traffic, plain = () => T.cars.filter(c => !(c.extra || c.job || c.fleet || c.racer)), C = d.CARS;
+  const pick = plain()[3], at = { x: pick.x, z: pick.z, s: pick.s, e: pick.e, v: pick.v };
+  T.useModels(true); d.sim(0.1);
+  eq(plain().every(c => !c.sigU) && !T.protos.some(p => p.tex) && !(T.copProto && T.copProto.tex), 'старт без моделей: весь поток — машины из кода (' + plain().length + ')');
+  const ex = T.cars.find(c => !c.cop && !c.sigU); ex.extra = true; /* как скорая или спецназ — особая */
+  const m0 = C.sedan.model; C.sedan.model = null; const pc = g.vehicles.spawn('sedan', null, h.x + 6, h.z, 0, {}); C.sedan.model = m0;
+  eq(pc && !pc.model, 'седан на стоянке без модели — машина из кода');
+  const n = g.upgradeCars(); d.sim(0.1);
+  eq(n >= plain().length && plain().every(c => c.sigU) && T.protos.every(p => p.tex) && T.copProto.tex, 'модели пришли — поток из моделей: заменено ' + n);
+  eq(pick.e === at.e && Math.abs(pick.s - at.s) < 3 && pick.mesh.parent === d.engine.scene && Math.hypot(pick.mesh.position.x - pick.x, pick.mesh.position.z - pick.z) < 0.01, 'та же машина на том же месте пути, новый кузов на сцене');
+  eq(!ex.sigU, 'особая машина не тронута'); ex.extra = false;
+  eq(pc.model === m0 && pc.S && pc.S.L1 > 1, 'машина на стоянке стала моделью (' + pc.model + ')');
+  eq(T.cars.filter(c => c.seats && c.riders && c.riders.length).length >= 5, 'в машинах-моделях с местами — водители');
+  eq(g.upgradeCars() === 0, 'второй раз — заменять нечего');
+  g.vehicles.remove(pc);
+`);
+
 await run('английский', `
   fresh(); const Lg = d.lang;
   eq(Lg.LANG === 'ru' && Lg.tr('Новая игра') === 'Новая игра', 'проверки идут по-русски: перевод выключен');

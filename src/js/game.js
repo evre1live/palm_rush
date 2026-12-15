@@ -9,6 +9,7 @@ import { Traffic } from './traffic.js';
 import { Peds } from './peds.js';
 import { Vehicles, Car } from './cars.js';
 import { CARS, PAINTS, RIMS } from './vehicles.js';
+import { model as loadedModel } from './models.js';
 import { Player, HERO_LOOK, HERO_BAG, COVER as HCOVER } from './player.js';
 import { GIVER as GIVER_ACTS } from './missions.js';
 import { Boarding } from './board.js';
@@ -165,6 +166,13 @@ export class Game {
     if (this.police.stars > 0) { this.ui.toast('Сначала оторвитесь от полиции', 2.2, 'bad'); this.sound.play('deny'); return true; }
     car.vx = car.vz = car.vf = 0; car.speed = 0; car.fix(); car.dirt = car.dirtShown = 0; if (car.setDirt) car.setDirt(0);
     this.garageCar = car; this.hall.open(car); this.garageUI(); this.sound.play('accept'); return true;
+  }
+  // модели машин пришли позже старта (медленная сеть: старт ждёт их 9 с, потом едет на машинах из кода; 0.22.5) — поток и машины
+  // на стоянках, своя и угнанная тоже, получают кузов-модель на месте. Возвращает, сколько машин заменено
+  upgradeCars() {
+    let n = this.traffic.useModels();
+    for (const c of this.vehicles.list) { const id = CARS[c.kind] && CARS[c.kind].model; if (id && !c.model && !c.dead && loadedModel(id)) { c.setModel(c.kind); n++; } }
+    return n;
   }
   garageCur(car) {
     const G = car.tag === 'hero' ? this.S.garage : null, pid = (PAINTS.find(q => q.col === (car.look && car.look.body)) || PAINTS[0]).id, rid = (RIMS.find(q => q.col === (car.look && car.look.rim)) || RIMS[0]).id;
