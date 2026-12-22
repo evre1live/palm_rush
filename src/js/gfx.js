@@ -43,7 +43,20 @@ U.uSeeP = { value: new THREE.Vector3() }; U.uSeeD = { value: new THREE.Vector4(0
 // x1 <= x0 — выключено), uCutY — всё, что ниже, остаётся (пол). Сам зал рисуется материалами с noCut — их срез не трогает.
 U.uCutB = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uCutY = { value: 0 };
 const CUT_GLSL = 'if (uCutB.z > uCutB.x && vSeeP.y > uCutY && vSeeP.x > uCutB.x && vSeeP.x < uCutB.z && vSeeP.z > uCutB.y && vSeeP.z < uCutB.w) discard;';
+// Вид от третьего лица (этап 21): всё, что стоит между камерой и героем — кроны, столбы, вазоны, навесы, — тает сеткой точек в круге
+// вокруг луча взгляда; то, что ближе камеры сбоку или за героем, остаётся целым. uTpH — точка на герое (x, y, z) и 1 — вид включён;
+// uTpN = (1 — камера стоит в стене: герой прижат к ней спиной, стена перед ним не рисуется; уровень земли; радиусы, где ещё пусто и где уже целое)
+U.uTpH = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uTpN = { value: new THREE.Vector4(0, 0, 0.6, 1.15) }; U.uTpM = { value: 0.5 }; // uTpM — запас перед героем, м
+const TP_GLSL = `
+  if (uTpH.w > 0.5 && vSeeP.y > uTpN.y + 0.35) {
+    vec3 tA = vSeeP - cameraPosition, tD = uTpH.xyz - cameraPosition; float tL = length(tD); tD /= tL; float tT = dot(tA, tD);
+    if (tT < tL - uTpM) {
+      float tR = length(tA - tD * tT), tK = uTpN.x > 0.5 ? smoothstep(3.2, 4.2, tR) : smoothstep(uTpN.z, uTpN.w, tR);
+      if (tK < 1.0 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= tK) discard;
+    }
+  }`;
 export function seePatch(sh, noCut = false) {
+  sh.uniforms.uTpH = U.uTpH; sh.uniforms.uTpN = U.uTpN; sh.uniforms.uTpM = U.uTpM;
   sh.uniforms.uSeeP = U.uSeeP; sh.uniforms.uSeeD = U.uSeeD; sh.uniforms.uSeeC = U.uSeeC; sh.uniforms.uCutB = U.uCutB; sh.uniforms.uCutY = U.uCutY;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vSeeP;')
@@ -54,9 +67,9 @@ export function seePatch(sh, noCut = false) {
 #endif
  vSeeP = (modelMatrix * seW).xyz; }`);
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform vec3 uSeeP; uniform vec4 uSeeD; uniform float uSeeC; varying vec3 vSeeP; uniform vec4 uCutB; uniform float uCutY;')
+    .replace('#include <common>', '#include <common>\nuniform vec3 uSeeP; uniform vec4 uSeeD; uniform float uSeeC; varying vec3 vSeeP; uniform vec4 uCutB; uniform float uCutY; uniform vec4 uTpH; uniform vec4 uTpN; uniform float uTpM;')
     .replace('void main() {', `void main() {
-  ${noCut ? '' : CUT_GLSL}
+  ${noCut ? '' : CUT_GLSL}${TP_GLSL}
   float seEdge = 0.0;
   if (uSeeD.w > 0.01) {
     vec3 seR = vSeeP - uSeeP;
@@ -69,6 +82,17 @@ export function seePatch(sh, noCut = false) {
     }
   }`)
     .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 - 0.62 * seEdge;');
+}
+// только таяние перед героем от третьего лица — для людей (этап 21): прохожий между камерой и Рико не закрывает его затылком
+export function tpPatch(sh) {
+  sh.uniforms.uTpH = U.uTpH; sh.uniforms.uTpN = U.uTpN; sh.uniforms.uTpM = U.uTpM;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeeP;').replace('#include <project_vertex>', `#include <project_vertex>
+ { vec4 seW = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+ seW = instanceMatrix * seW;
+#endif
+ vSeeP = (modelMatrix * seW).xyz; }`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeeP; uniform vec4 uTpH; uniform vec4 uTpN; uniform float uTpM;').replace('void main() {', 'void main() {' + TP_GLSL);
 }
 // то же для готового материала без своих вставок (вывески, ореолы): key — метка для кэша программ
 export function seeWrap(m, key) {
@@ -115,9 +139,9 @@ export function makeMain(opts = {}) {
     sh.vertexShader = 'varying vec3 vWPw;\nvarying float vSwy;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));\n vGlow = aFx.x;\n vSwy = aFx.y;\n vWPw = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uHdr;\nuniform float uTime;\nuniform float uBill;\nvarying float vGlow;\nvarying float vSwy;\nvarying vec3 vWPw;\nuniform samplerCube uEnv; uniform vec4 uEnvK; float gWin = 0.0;')
-      // листва у самой камеры (этап 15): в видах с перспективой кроны пальм и кусты ближе 6,5 м тают сеткой точек — не закрывают героя
+      // листва вплотную к камере (этап 15, с этапа 21 — только ближе 1,6 м: то, что закрывает героя, тает в seePatch)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  if (vSwy > 0.0 && uBill > 0.5) { float dc = distance(vWPw, cameraPosition), kf = smoothstep(2.2, 6.5, dc);
+  if (vSwy > 0.0 && uBill > 0.5) { float dc = distance(vWPw, cameraPosition), kf = smoothstep(0.9, 1.6, dc);
     if (kf < 1.0 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) > kf) discard; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (vGlow > 0.02) {
@@ -147,7 +171,7 @@ export function makeMain(opts = {}) {
     sh.uniforms.uEnv = U.uEnv; sh.uniforms.uEnvK = U.uEnvK; sh.uniforms.uBill = U.uBill;
     aoPatch(sh); lightPatch(sh); seePatch(sh, noCut);
   };
-  m.customProgramCacheKey = () => 'main15s' + (opts.side || 0) + (opts.transparent ? 't' : '') + (noCut ? 'n' : '');
+  m.customProgramCacheKey = () => 'main21' + (opts.side || 0) + (opts.transparent ? 't' : '') + (noCut ? 'n' : '');
   return m;
 }
 export function makeDepth(noCut = false) {

@@ -1224,7 +1224,8 @@ await run('виды камеры', `
     const B = M.colliders.rects.filter(o => o.tag === 'b' && o.x1 - o.x0 > 8 && !o.dead).find(o => { const q = { x: (o.x0 + o.x1) / 2, z: o.z1 + 1.3 }, q0 = { ...q }; M.pushOut(q, 0.5); return Math.hypot(q.x - q0.x, q.z - q0.z) < 0.01 && M.surface(q.x, q.z) !== 'water'; });
     tp((B.x0 + B.x1) / 2, B.z1 + 1.3); d.sim(0.1); CV.yaw = Math.PI; CV.snap = false; CV.camD = 1; aimNow(8);
     const c = E.camera.position, q = { x: c.x, z: c.z }; M.pushOut(q, 0.05); const inside = Math.hypot(q.x - c.x, q.z - c.z) > 0.001 || (c.x > B.x0 && c.x < B.x1 && c.z > B.z0 && c.z < B.z1);
-    eq(CV.camD < 0.6 && !inside, 'спиной к дому камера встаёт перед стеной, а не в доме (' + (CV.camD * 100).toFixed(0) + ' % расстояния)'); }
+    eq(CV.camD < 0.6 && inside === (d.U.uTpN.value.x > 0.5) && Math.hypot(c.x - h.x, c.z - h.z) > 1.3, 'спиной к дому камера не ближе 1,3 м к герою (' + (CV.camD * 100).toFixed(0) + ' % расстояния), а стена перед ним не рисуется');
+    tp((B.x0 + B.x1) / 2, B.z1 + 3.4); d.sim(0.1); CV.yaw = Math.PI; CV.snap = false; CV.camD = 1; aimNow(8); eq(c.z > B.z1 + 0.2 && d.U.uTpN.value.x === 0, 'стена в 3,4 м — камера встаёт перед ней: до стены ' + (c.z - B.z1).toFixed(2) + ' м'); }
   { // в машине: камера за машиной, ниже светофоров; машины потока дальше 0,55 дальности не рисуются
     fresh(); g.police.off = true; S.set.cam = 'chase'; const e = M.nearestEdge(h.x, h.z), c = V.spawn('sedan', null, e.px, e.pz, Math.atan2(e.e.dx, e.e.dz), {}); tp(c.x + e.e.dz * 1.6, c.z - e.e.dx * 1.6); d.sim(0.1); g.enter(); drive(0.6); d.sim(1.5); drive(0); CV.snap = true; aimNow(2);
     const fx = Math.sin(c.a), fz = Math.cos(c.a), cp = E.camera.position, b = (cp.x - c.x) * fx + (cp.z - c.z) * fz; eq(h.car === c && b < -5 && cp.y < 4, 'в машине камера сзади: ' + (-b).toFixed(1).replace('.', ',') + ' м за машиной, ' + cp.y.toFixed(1).replace('.', ',') + ' м над дорогой');
@@ -1665,6 +1666,25 @@ await run('анимации и физика', `
   // декоративные лодки: у моторных и парусника есть рулевой
   for (let i = 0; i < 450 && !g.boats.list.some(b => b.model); i++) await new Promise(r => setTimeout(r, 100)); /* модели лодок грузятся после людей */
   { const L = g.boats.list, need = L.filter(b => b.model === 'bt-motor' || b.model === 'bt-sail'); eq(need.length === 3 && need.every(b => b.crew), 'у моторных лодок и парусника есть рулевой: ' + need.filter(b => b.crew).length + ' из ' + need.length); }
+`);
+
+await run('камера и герой вблизи', `
+  // этап 21: камера от третьего лица у стен, ладони, ремень, развёртка моделей, драка по очереди
+  fresh(); const P = d.people, V = g.vehicles, cv = g.camv, E = d.engine; for (let i = 0; i < 450 && !(P.folk && P.types.length > 20); i++) await new Promise(r => setTimeout(r, 100));
+  S.set.cam = 'chase'; let R = 777; const rnd = () => (R = (R * 16807) % 2147483647) / 2147483647, sh = { x: 0, z: 0 }; let n = 0, near = 0, lost = 0, cut = 0, wall = 0; const v3 = E.camera.position.clone();
+  for (let i = 0; i < 40000 && n < 3000; i++) { const x = M.VX[0] + rnd() * (M.VX[8] - M.VX[0]), z = M.HZ[0] + rnd() * (M.HZ[6] - M.HZ[0]), sf = M.surface(x, z); if (sf !== 'block' && sf !== 'walk') continue; sh.x = x; sh.z = z; if (M.pushOut(sh, 0.36)) continue; const ne = M.nearestEdge(x, z); if (!ne || Math.hypot(ne.px - x, ne.pz - z) > 12) continue;
+    h.x = h.p.x = x; h.z = h.p.z = z; h.p.y = M.groundY(x, z); cv.yaw = rnd() * 6.283; cv.pitch = 0; cv.snap = false; cv.mode = 'chase'; cv.manT = 0; cv.camD = 1; cv.aim('play', g, 0, 9); n++;
+    const C = E.camera.position, dh = Math.hypot(C.x - x, C.z - z); if (dh < 1.3) near++; if (cv.free < 1.45) cut++; v3.set(x, h.p.y + 1.5, z).project(E.camera); if (Math.abs(v3.x) > 1 || Math.abs(v3.y) > 1 || v3.z > 1) lost++; if (cv.free < 1.38 && !d.U.uTpN.value.x) wall++; }
+  eq(n === 3000 && near === 0 && lost === 0, 'Рико в кадре всегда: положений ' + n + ', камера ближе 1,3 м — ' + near + ', голова за кадром — ' + lost + ', у стены спиной — ' + cut);
+  eq(wall === 0 && cut < n * 0.05, 'у стены спиной стена перед ним не рисуется (без среза осталось ' + wall + ')'); S.set.cam = 'iso'; cv.aim('play', g, 0, 0.1); eq(d.U.uTpH.value.w === 0, 'в классике таяния нет');
+  { const T = P.byCast.rico, all = P.types.filter(t => t.palmTw); eq(all.length === P.types.length && T.palmTw[0] < -1.2 && T.palmTw[1] > 1.2, 'ладони довёрнуты к бёдрам у всех ' + all.length + ' моделей, у Рико на ' + T.palmTw.map(a => Math.round(a * 57.3)).join('° и ') + '°'); }
+  { let bad = []; for (const T of P.types) { const U = T.geo.attributes.uv, I = T.geo.index; for (let t = 0; t < T.geo.drawRange.count && t < I.count; t += 3) for (let a = 0; a < 3; a++) { const i = I.getX(t + a), j = I.getX(t + (a + 1) % 3); if (Math.hypot(U.getX(i) - U.getX(j), U.getY(i) - U.getY(j)) > 0.6) { bad.push(T.id); t = 1e9; break; } } } eq(!bad.length, 'полосатых осколков на людях нет: ' + bad.join(' ')); }
+  for (let i = 0; i < 300 && !P.sbag; i++) await new Promise(r => setTimeout(r, 100));
+  { tp(370, 0); d.sim(0.2); P.draw(h.x, h.z, 30); const st = P.sbag && P.sbag.strap, S1 = st && st.userData.S; eq(!!S1 && S1.N === 44 && st.visible, 'ремень сумки — лента вокруг тела'); }
+  // драка: двое с битами не стоят в одной точке, вплотную — не больше двух
+  { g.god = true; g.police.off = true; const res = []; for (const [id, gi] of [['cobra', 0], ['shark', 0], ['shark', 1]]) { const G = g.gangs.of(id), gr = G.groups[gi]; tp(gr.x + 9, gr.z); h.a = -Math.PI / 2; d.sim(1); S.guns.pistol = 1; S.ammo.pistol = 60; g.cycle(1, 'pistol'); h.cool = 0; g.attack({ x: -1, z: 0 }); let ov = 0, m = 0, hit = 0; d.sim(2.5);
+      for (let t = 0; t < 32; t++) { d.sim(0.25); const A = gr.members.filter(a => a.st !== 'down'); m++; if (A.some((a, i) => A.some((b, j) => j > i && Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z) < 0.6))) ov++; if (A.some(a => a.tok && Math.hypot(a.p.x - h.x, a.p.z - h.z) < 1.8)) hit++; } res.push([ov / m, hit / m]); g.gangs.calm ? g.gangs.calm() : 0; for (const a of G.members) { a.hostile = false; } G.hostile = false; }
+    eq(res.every(q => q[0] < 0.05) && res.some(q => q[1] > 0.4), 'в драке никто не стоит в другом: доля времени ' + res.map(q => q[0].toFixed(2)).join(', ') + '; вплотную бьют ' + res.map(q => q[1].toFixed(2)).join(', ')); g.god = false; }
 `);
 
 await run('английский', `

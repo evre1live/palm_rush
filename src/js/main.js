@@ -352,6 +352,7 @@ async function boot() {
       photo.eye(pt, _pe, _pt); _ps.set(_pt.x, 0, _pt.z); engine.lookPersp(_pe, _pt, _up, photo.fov, _ps, 90); }
     if (ct) { if (engine.mode !== 'chase') { engine.setView('chase', 220); camv.mode = 'cine'; } _ps.set(ct.target.x, 0, ct.target.z); engine.lookPersp(ct.eye, ct.target, _up, ct.fov, _ps, 60); }
     wheelTick(dt, st); camLook(st);
+    if (pt) { const T = U.uTpH.value, H = game.hero; T.set(H.x, (H.p.y || 0) + 1.2, H.z, ct ? 1 : 0); U.uTpN.value.set(0, H.p.y || 0, 0.7, 1.2); U.uTpM.value = 0.6; } // сцена перед делом: ствол или столб перед Рико тает; фоторежим — всё как есть
     const cv = pt ? null : camv.aim(st, game, shx, dt); // виды камеры (этап 13): классика, следом, от третьего лица, сверху
     camXhair(st);
     const vx = pt ? pt.x : cv.x, vz = pt ? pt.z : cv.z, vr = pt ? 70 : cv.r;

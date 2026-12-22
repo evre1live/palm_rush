@@ -1168,7 +1168,7 @@ export class Game {
     const ch = VIEW.mode === 'chase' && !this.engine.camera.isOrthographicCamera && h.mode !== 'boat', gy = (h.p.y || 0) + 1.3; // высота ствола
     // от третьего лица (этап 14): что под прицелом — в 3D, лучом из камеры; на человека навёл сам — туда и стреляет (в голову — так в голову)
     const person = (pk) => pk && (pk.kind === 'ped' || pk.kind === 'cop' || pk.kind === 'foe');
-    const slopeTo = (x, y, z) => clamp((y - gy) / Math.max(2, Math.hypot(x - h.x, z - h.z)), -1.2, 1.2);
+    const slopeTo = (x, y, z) => clamp((y - gy) / Math.max(1, Math.hypot(x - h.x, z - h.z) - (h.foot ? 0.55 : 0)), -1.2, 1.2);
     if (this.mouseMode) {
       const m = this.input.mouse, pk = ch ? this.pickScreen(m.x, m.y) : null; this.aimPick = pk;
       const p0 = pk || this.screenToGround(m.x, m.y, 1.0), pt = this.aimPt = VIEW.mode === 'chase' ? this.fwdPt(p0) : p0; let dx = pt.x - h.x, dz = pt.z - h.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;

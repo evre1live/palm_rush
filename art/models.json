@@ -157,7 +157,11 @@
    "kind": "coupe",
    "name": "Розовая молния",
    "prompt": "an original low wide wedge-shaped 1980s mid-engine supercar coupe: sharp pointed nose with closed pop-up headlights, long low hood, short cabin set far back with opaque smoky black window glass, a simple air scoop behind each door, flat rear deck with a big black rear wing on two struts, slim red tail light bar, five-spoke silver alloy wheels. Glossy hot magenta pink paint on the whole body. No logos, badges, text or plates",
-   "front": "+x"
+   "front": "+x",
+   "unstain": [
+    30,
+    170
+   ]
   },
   {
    "id": "pr-police",

@@ -7,7 +7,7 @@
 // прохожий снимает героя на камеру (filmed), розыск не тает.
 import { nearestEdge, surface, groundY, pushOut, rayHit, CURB } from './map.js';
 import { randomLook } from './people.js';
-import { turn, throwBy, slideStep } from './peds.js';
+import { turn, throwBy, slideStep, separate } from './peds.js';
 import { rng } from './geom.js';
 
 // heat — сколько «жара» нужно на звезду; evade — сколько секунд не попадаться на глаза; cars — сколько патрульных машин гонится
@@ -236,6 +236,7 @@ export class Police {
         if (p.act === 'punch' && p.actT > 0.35) p.act = null;
       }
     }
+    separate(this.cops, hero, dt, 0.9, 0.85);
     if (this.grab > 0 && !(near < 1.6)) this.grab = Math.max(0, this.grab - dt * 1.5);
     if (this.grab > 1.15 && st > 0 && st <= 2 && !hero.down) { this.grab = 0; if (this.hooks.busted) this.hooks.busted(); return; }
     // --- видят ли героя: патрульные машины тоже смотрят

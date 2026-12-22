@@ -12,6 +12,20 @@ export const turn = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * M
 
 // сбитый машиной (0.24.0): не падает на месте, а отлетает по ходу машины (тем дальше, чем она быстрее) и скользит по земле;
 // стена или дом останавливают. v — скорость машины, fx, fz — её курс, sg — с какой стороны от середины капота человек
+// Люди не стоят друг в друге (этап 21): кто ближе gap метров, расходятся — каждый на половину, не быстрее 2,6 м/с; к герою вплотную не
+// подходят (gapH). L — список { p, st }; лежащие не в счёт. Кто стоял ровно в одной точке, расходится по своему номеру.
+export function separate(L, h, dt, gap = 0.95, gapH = 0.95) {
+  const mv = 2.6 * dt;
+  for (let i = 0; i < L.length; i++) {
+    const a = L[i]; if (a.st === 'down' || !a.p) continue;
+    for (let j = i + 1; j < L.length; j++) {
+      const b = L[j]; if (b.st === 'down' || !b.p) continue; let dx = b.p.x - a.p.x, dz = b.p.z - a.p.z; if (Math.abs(dx) > gap || Math.abs(dz) > gap) continue;
+      let d = Math.hypot(dx, dz); if (d >= gap) continue; if (d < 0.02) { const k = (i * 2.4 + j) % 6.283; dx = Math.cos(k); dz = Math.sin(k); d = 1; }
+      const m = Math.min(mv, (gap - d) / 2) / d; a.p.x -= dx * m; a.p.z -= dz * m; b.p.x += dx * m; b.p.z += dz * m; pushOut(a.p, 0.3); pushOut(b.p, 0.3);
+    }
+    if (h && h.foot && !h.swim) { const dx = a.p.x - h.x, dz = a.p.z - h.z, d = Math.hypot(dx, dz); if (d < gapH && d > 0.02) { const m = Math.min(mv, gapH - d) / d; a.p.x += dx * m; a.p.z += dz * m; pushOut(a.p, 0.3); } }
+  }
+}
 export function throwBy(w, p, fx, fz, sg, v) {
   const vp = Math.min(9, v * 0.6); w.slide = { vx: (fx * 0.85 + fz * sg * 0.5) * vp, vz: (fz * 0.85 - fx * sg * 0.5) * vp }; // вперёд и в сторону — с пути машины
 }

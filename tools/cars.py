@@ -15,6 +15,7 @@
 import base64, io, json, os, struct, sys
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'art', 'tripo', 'raw')
@@ -24,6 +25,8 @@ KIND = {'sedan': (-2.25, 2.3, 1.78), 'sedan2': (-2.3, 2.35, 1.82), 'suv': (-2.45
 CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 
+
+def wrap1(u): return np.where((u >= 0) & (u <= 1), u, u % 1.0)  # ровно 1,0 — это край текстуры, а не 0: иначе треугольник тянется через всю текстуру (этап 21)
 
 def read_glb(path):
     """Все треугольники файла в мировых координатах и картинка цвета."""
@@ -584,6 +587,20 @@ def seats_of(P, IDX, belt, roof, L0, L1, W, hood_z0, show=False):
     return rows[:3], prof
 
 
+def unstain(rgb, hues):
+    """Цветное пятно, которое нейросеть нарисовала на краске ("unstain": [от, до] — тона пятна, градусы): точки пятна и мягкий переход
+    вокруг него берут тон и насыщенность краски, светлота остаётся своей. Лампы, диски и стёкла не трогаются: они темнее, бледнее или
+    другого тона (этап 21)."""
+    hsv = np.asarray(Image.fromarray(rgb).convert('HSV')).astype(np.float32); h, s, v = hsv[..., 0] * 360 / 255, hsv[..., 1] / 255, hsv[..., 2] / 255
+    ph, ps, pv = paint_of(rgb); spot = (h > hues[0]) & (h < hues[1]) & (s > 0.10) & (v > 0.55); spot = ndimage.binary_opening(spot, iterations=2)
+    near = ndimage.distance_transform_edt(~spot); k = np.clip(1 - near / (rgb.shape[0] / 22), 0, 1)
+    body = (v > 0.55) & ((s > 0.10) | spot) & ~((s > 0.62) & (np.abs((h - ph + 180) % 360 - 180) > 40)) & ~((h > 180) & (h < 260))
+    k = ndimage.gaussian_filter(np.where(body, np.minimum(1, k * 2.2), 0), rgb.shape[0] / 1024)
+    full = np.zeros_like(hsv); full[..., 0] = ph * 255 / 360; full[..., 1] = ps * 255; full[..., 2] = np.clip(np.maximum(v, pv * 0.94), 0, 1) * 255
+    good = np.asarray(Image.fromarray(full.astype(np.uint8), 'HSV').convert('RGB')).astype(np.float32); print(f'  пятно на краске: {spot.mean() * 100:.2f} % текстуры')
+    return np.clip(rgb * (1 - k[..., None]) + good * k[..., None], 0, 255).astype(np.uint8)
+
+
 def paint_of(rgb, skip=None):
     """Главный насыщенный цвет текстуры — краска кузова: [тон в градусах, насыщенность, яркость]. skip — точки не в счёт (стёкла, лампы)."""
     a = rgb.reshape(-1, 3).astype(np.float32) / 255
@@ -661,6 +678,7 @@ def build(m, spec):
     gd = spec.get('groupDefaults', {}).get(m['group'], {})
     T = int(m.get('tex', gd.get('tex', 1024)))
     rgb = np.asarray(img.convert('RGB').resize((T, T), Image.LANCZOS)).copy()
+    if m.get('unstain'): rgb = unstain(rgb, m['unstain'])
     # где на текстуре какая точка машины и куда смотрит её грань — для всей модели (лампы, стёкла, надписи)
     pm = np.zeros((T, T, 3), np.float32); nm = np.zeros((T, T, 3), np.float32); hit = np.zeros((T, T), bool)
     fn = np.cross(P[IDX[:, 1]] - P[IDX[:, 0]], P[IDX[:, 2]] - P[IDX[:, 0]]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
@@ -734,7 +752,7 @@ def build(m, spec):
     # сетка: квантуем и склеиваем одинаковые вершины
     pmin, pmax = P.min(0), P.max(0)
     qp = np.round((P - pmin) / (pmax - pmin) * 65535).astype(np.uint16)
-    quv = np.round(np.clip(np.stack([UV[:, 0] % 1.0, 1.0 - (UV[:, 1] % 1.0)], 1), 0, 1) * 65535).astype(np.uint16)
+    quv = np.round(np.clip(np.stack([wrap1(UV[:, 0]), 1.0 - wrap1(UV[:, 1])], 1), 0, 1) * 65535).astype(np.uint16)
     qn = np.round(N * 127).astype(np.int8)
     key = np.concatenate([qp.astype(np.int32), quv.astype(np.int32), qn.astype(np.int32)], 1)
     uniq, inv = np.unique(key, axis=0, return_inverse=True)

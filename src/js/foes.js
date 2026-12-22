@@ -2,7 +2,7 @@
 // и маленький «ум»: спокоен — стоит у своего места (или идёт к нему) и поглядывает на героя; зол — стреляет
 // или бьёт; убит — лежит. Кого и когда злить, решают хозяева: залы (halls.js) и банды (gangs.js).
 import { rayHit, groundY, surface, pushOut } from './map.js';
-import { turn, throwBy, slideStep } from './peds.js';
+import { turn, throwBy, slideStep, separate } from './peds.js';
 import { MELEE_HIT } from './people.js';
 import { rng } from './geom.js';
 
@@ -16,7 +16,7 @@ export const FOE_W = {
 let SEQ = 1;
 
 export class Foes {
-  constructor(game) { this.g = game; this.list = []; this.R = rng(4711); this.events = []; }
+  constructor(game) { this.g = game; this.list = []; this.R = rng(4711); this.events = []; this.melee = []; }
   // p — человек; o: { kind: 'guard' | 'gang', team, hp, gun, stay (охранник не выходит из зала), range, leash, cash, onHurt, onDown }
   add(p, o = {}) {
     const a = { p, kind: o.kind || 'gang', team: o.team || '', hp: o.hp || 60, hp0: o.hp || 60, gun: o.gun || 'fist', st: 'idle', t: 0, cool: 0.4, home: { x: p.x, z: p.z, a: p.a }, stay: !!o.stay,
@@ -58,6 +58,11 @@ export class Foes {
   }
   update(dt, h) {
     const g = this.g, car = h.mode === 'car' ? h.car : null;
+    // драка по очереди (этап 21): вплотную бьют двое ближних, остальные кружат в двух с половиной метрах и ждут; очередь держится, пока
+    // не упал, не отстал дальше 4 м или не прошло 3,5 с
+    { const M = this.melee; M.length = 0; for (const a of this.list) { if (a.st === 'attack' && a.hostile && !FOE_W[a.gun].gun) { a.md = Math.hypot(a.p.x - h.x, a.p.z - h.z); if (a.tok && (a.md > 4 || (a.tokT -= dt) <= 0)) { a.tok = false; a.wait = 1.6; } if (a.wait > 0) a.wait -= dt; M.push(a); } else a.tok = false; }
+      let n = 0; for (const a of M) if (a.tok) n++;
+      while (n < 2) { let best = null; for (const a of M) if (!a.tok && (!best || a.md + (a.wait > 0 ? 5 : 0) < best.md + (best.wait > 0 ? 5 : 0))) best = a; if (!best) break; best.tok = true; best.tokT = 3.5; n++; } }
     for (const a of this.list) {
       const p = a.p; a.t += dt; a.cool -= dt;
       if (a.st === 'down') { p.moving = false; slideStep(a, p, dt); p.fall = Math.min(1, p.fall + dt * 3); if (a.t > 12) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5); if (a.t > 13.5) p.vis = false; continue; }
@@ -103,7 +108,9 @@ export class Foes {
         }
       } else {
         const gap = h.foot ? 1.2 : 2.6; // машину кулаком не взять — стоит рядом и ругается
-        if (d > gap) { if (a.stay && Math.hypot(a.home.x - p.x, a.home.z - p.z) > 4) this.go(a, a.home.x, a.home.z, 2.2, dt); else this.go(a, los ? h.x : a.lx, los ? h.z : a.lz, 4.5, dt); }
+        if (h.foot && !a.tok && !a.stay && los && d < 3.4) { // ждёт очереди: держит 2,5 м и идёт по кругу
+          const l = d || 1, sg = a.id & 1 ? 1 : -1, k = d > 2.8 ? 0.9 : d < 2.2 ? -0.9 : 0; this.step(a, dx / l * k - dz / l * sg * 0.55, dz / l * k + dx / l * sg * 0.55, 1.5, dt); p.a = turn(p.a, Math.atan2(dx, dz), dt * 14);
+        } else if (d > gap) { if (a.stay && Math.hypot(a.home.x - p.x, a.home.z - p.z) > 4) this.go(a, a.home.x, a.home.z, 2.2, dt); else this.go(a, los ? h.x : a.lx, los ? h.z : a.lz, 4.5, dt); }
         else {
           p.moving = false; p.a = turn(p.a, Math.atan2(dx, dz), dt * 10);
           if (a.cool <= 0 && h.foot && !h.swim) { a.cool = W.cool[0] + this.R() * (W.cool[1] - W.cool[0]); p.act = 'punch'; p.actT = 0; p.side = (a.id + (a.sw = (a.sw || 0) + 1)) & 1; p.wpn = a.gun === 'bat' ? 'bat' : null; g.later(MELEE_HIT[a.gun === 'bat' ? 'bat' : 'fist'], () => { if (a.st !== 'down' && h.foot && !h.swim && !h.down && Math.hypot(h.x - a.p.x, h.z - a.p.z) < gap + 0.6) g.foeHit(a, W.dmg); }); } // удар — когда кулак или бита дошли (0.24.0)
@@ -111,5 +118,6 @@ export class Foes {
         if (p.act === 'punch' && p.actT > 0.4) { p.act = null; if (a.gun !== 'bat') p.wpn = null; }
       }
     }
+    separate(this.list, h, dt);
   }
 }

@@ -4,6 +4,7 @@
 // Базис экрана на земле (VIEW) меняется вместе с камерой: «вперёд» стика и клавиш — вперёд по экрану.
 import * as THREE from 'three';
 import { CAM, DEG, VIEW, CAM_MODES } from './config.js';
+import { U } from './gfx.js';
 import { queryColliders } from './map.js';
 import { SPR } from './streetprops.js';
 
@@ -12,15 +13,18 @@ export const CAMV = {
   follow: { d: 34, foot: 0.62, boat: 1.1, pitch: 54 * DEG, fov: 46 }, // «Следом»: расстояние делится на масштаб; пешком ближе
   top: { h: 85, fov: 22 },                               // «Сверху»: высота делится на масштаб; узкий угол — крыши высоких домов не лезут в кадр
   // «Сзади»: расстояние и высота камеры; у машины растут со скоростью; look — куда смотрит (вперёд, высота); side — плечо
-  car: { d: 8.2, dk: 2.4, h: 2.6, hk: 0.5, look: 6, ly: 1.15, fov: 56, fovK: 9 },
-  boat: { d: 9.5, dk: 2.5, h: 3.0, hk: 0.5, look: 7, ly: 1.0, fov: 56, fovK: 8 },
-  foot: { d: 4.4, h: 2.1, side: 0.55, look: 5, ly: 1.45, fov: 58 },
+  car: { d: 7.7, dk: 2.3, h: 2.6, hk: 0.5, look: 6, ly: 1.15, fov: 56, fovK: 9 },
+  boat: { d: 8.95, dk: 2.35, h: 3.0, hk: 0.5, look: 7, ly: 1.0, fov: 56, fovK: 8 },
+  foot: { d: 4.14, h: 2.06, side: 0.55, look: 5, ly: 1.45, fov: 58 },
   // как быстро камера разворачивается за машиной (за катером, за героем); задним ходом — почти не разворачивается
   turn: { car: 3.4, carF: 2.4, boat: 2.8, foot: 2.4, rev: 0.12 },
   wall: { b: 1, cont: 1, wall: 1, tower: 1, ship: 1, crane: 1 }, // во что камера «Сзади» не залезает
   // поворот камеры мышью и пальцем (этап 13.2): радиан на точку экрана (×чувствительность из настроек); наклон — от низа
   // (камера ниже плеча, смотрит вверх) до верха (сверху на героя); в машине и на катере через hold с камера плавно встаёт за ними
   look: { k: 0.0032, pitch: [-0.37, 1.08], th: [-0.3, 1.15], hold: 1.6, back: 1.4 }, // th — наклон взгляда: от 17° вверх до 66° вниз
+  // стена за спиной (этап 21): ближе near метров (пешком, в машине, на катере) камера к герою не подходит — тогда она встаёт в стену,
+  // а стена между ней и героем не рисуется (gfx.js, uTpN); gap — зазор от камеры до стены
+  near: { foot: 1.45, car: 4.2, boat: 4.5 }, gap: 0.3,
   shadow: { k: 0.3, ahead: 0.15 }, // от третьего лица: сторона коробки тени и её середина впереди — доли дальности (этап 13.3)
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -48,14 +52,16 @@ export class CamView {
       if (!CAMV.wall[o.tag] || o.y1 !== undefined || o.dead) continue;
       let t = 2;
       if (o.t === 0) {
-        let t0 = 0, t1 = 1; const m = 0.35;
+        // герой стоит у самой стены (ближе запаса 0,35 м): запас меньше, иначе камеру прижимало бы к нему в любую сторону (этап 21)
+        const oxd = Math.max(o.x0 - ax, ax - o.x1), ozd = Math.max(o.z0 - az, az - o.z1), od = Math.max(oxd, ozd); if (od <= 0) continue;
+        let t0 = 0, t1 = 1; const m = Math.min(0.35, od * 0.96);
         for (const [a, d, lo, hi] of [[ax, dx, o.x0 - m, o.x1 + m], [az, dz, o.z0 - m, o.z1 + m]]) {
           if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) { t0 = 2; break; } continue; }
           let ta = (lo - a) / d, tb = (hi - a) / d; if (ta > tb) { const q = ta; ta = tb; tb = q; } t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) { t0 = 2; break; }
         }
         t = t0;
       } else if (o.t === 1) {
-        const fx = ax - o.x, fz = az - o.z, r = o.r + 0.35, A = dx * dx + dz * dz, B = 2 * (fx * dx + fz * dz), Cq = fx * fx + fz * fz - r * r, D = B * B - 4 * A * Cq;
+        const fx = ax - o.x, fz = az - o.z, r = Math.min(o.r + 0.35, Math.hypot(fx, fz) * 0.98), A = dx * dx + dz * dz, B = 2 * (fx * dx + fz * dz), Cq = fx * fx + fz * fz - r * r, D = B * B - 4 * A * Cq;
         if (D >= 0) { const s = (-B - Math.sqrt(D)) / (2 * A); if (s >= 0 && s <= 1) t = s; }
       } else {
         const ex = o.x1 - o.x0, ez = o.z1 - o.z0, den = dx * ez - dz * ex;
@@ -94,6 +100,7 @@ export class CamView {
   // поставить камеру. Возвращает, где мелочи улиц и людей рисовать: середина (x, z), радиус мелочей r, радиус людей pr
   aim(st, game, shx, dt) {
     const e = this.e, mode = this.pick(st, game), O = this.out, q = e.quality; O.cone = null;
+    U.uTpH.value.w = 0; O.eye = null;
     const far = mode === 'chase' ? (CAMV.far[q] || CAMV.far.mid) : 320;
     if (mode !== e.mode || e.persp.far !== far) { e.setView(mode, far); this.signals.faceCam(mode === 'iso' ? null : e.camera); if (mode !== this.mode) { this.snap = true; if (mode === 'iso') for (const c of this.traffic.cars) if (c.mesh) c.mesh.visible = true; } }
     this.mode = VIEW.mode = mode;
@@ -119,15 +126,21 @@ export class CamView {
       const P = foot ? CAMV.foot : h.mode === 'boat' ? CAMV.boat : CAMV.car, sf = v ? clamp(v.speed / 18, 0, 1) : 0;
       const px = v ? v.x : h.x, pz = v ? v.z : h.z, py = v ? y0 : (h.p && h.p.y) || 0;
       const dist = (P.d + (P.dk || 0) * sf) * pk / zk, hgt = Math.min(3.4, (P.h + (P.hk || 0) * sf) * Math.sqrt(pk) / Math.sqrt(zk));
-      const sx = (P.side || 0) * kf * Math.min(1, e.aspect), ox = px + Rx * sx, oz = pz + Rz * sx; // пешком — через правое плечо (на узком экране — меньше)
+      let sx = (P.side || 0) * kf * Math.min(1, e.aspect);
+      if (sx > 0) sx = Math.max(0, this.ray(px, pz, px + Rx * (sx + CAMV.gap), pz + Rz * (sx + CAMV.gap)) * (sx + CAMV.gap) - CAMV.gap); // справа стена — плечо меньше
+      const ox = px + Rx * sx, oz = pz + Rz * sx; // пешком — через правое плечо (на узком экране — меньше)
       // камера ходит по дуге вокруг точки над плечом и смотрит через неё (этап 13.2): без наклона — как прежде (из-за спины на шаги впереди),
       // мышь вниз — камера поднимается и смотрит вниз на героя, вверх — опускается ниже плеча и смотрит вверх
       const dh = hgt - P.ly, ah = dh * P.look / (dist + P.look), cy = py + P.ly + ah, R0 = Math.hypot(dist, dh - ah), LK = Math.hypot(P.look, ah);
       const th = clamp(Math.atan2(dh - ah, dist) + this.pitch - this.kick, CAMV.look.th[0], CAMV.look.th[1]), cth = Math.cos(th), sth = Math.sin(th), hor = R0 * cth;
-      const want = Math.max(foot ? 0.18 : 0.28, this.ray(px, pz, ox - Fx * hor, oz - Fz * hor) - 0.06);
-      this.camD += (want - this.camD) * (1 - Math.exp(-dt * (want < this.camD ? 30 : 2.5)));
+      // сколько места за спиной до стены; меньше near — камера остаётся на near, а стена перед ней не рисуется
+      const far0 = hor + CAMV.gap, free = this.ray(px, pz, ox - Fx * far0, oz - Fz * far0) * far0 - CAMV.gap, near = Math.min(hor, foot ? CAMV.near.foot : v === h.boat ? CAMV.near.boat : CAMV.near.car);
+      const want = Math.max(near, Math.min(hor, free)) / hor;
+      this.camD += (want - this.camD) * (1 - Math.exp(-dt * (want < this.camD ? 30 : 2.5))); this.free = free;
       const kd = this.camD, dd = hor * kd;
       _e.set(ox - Fx * dd + shx, Math.max(py + 0.35, cy + R0 * sth * kd + (1 - kd) * (foot ? 0.6 : 1.6)), oz - Fz * dd + shx * 0.6);
+      { const T = U.uTpH.value, N = U.uTpN.value; T.set(px, py + (foot ? 1.0 : 0.8), pz, 1); N.set(dd > free + 0.05 ? 1 : 0, py, foot ? 0.6 : 1.3, foot ? 1.15 : 2.1); U.uTpM.value = foot ? 0.5 : (v.len || 4.4) * 0.5 + 0.3; }
+      O.eye = _e;
       _t.set(ox + Fx * LK * cth + game.camK.x * 0.5, cy - LK * sth, oz + Fz * LK * cth + game.camK.z * 0.5);
       // тень (этап 13.3): коробка тени — квадрат вокруг точки впереди; солнце видит её по диагонали, поэтому 120 м давали 188 м на 188 —
       // с домами позади камеры и далеко по бокам. Теперь сторона — 0,3 дальности (90 м на высокой графике), середина — на 0,15 дальности впереди

@@ -31,7 +31,7 @@ function leanUpper(q, th) { for (const [j, w] of LEAN) { const a = th * w / 2, s
 const _ia = new THREE.Vector3(), _ib = new THREE.Vector3(), _ic = new THREE.Vector3(), _id = new THREE.Vector3(), _ie = new THREE.Vector3(), _iu = new THREE.Vector3(), _if = new THREE.Vector3(), _it = new THREE.Vector3(), _ip = new THREE.Vector3();
 const _iq = new THREE.Quaternion(), _iq2 = new THREE.Quaternion(), _rv = new Float32Array(3), _ipo = new THREE.Vector3();
 // руки и ноги за рулём: [сустав, локоть или колено, кисть или стопа, номер точки (0 — правая), сторона (−1 — правая, по −x)]
-const RIDE_ARMS = [[KI.aR, KI.eR, KI.hR, 0, -1], [KI.aL, KI.eL, KI.hL, 1, 1]], RIDE_LEGS = [[KI.lR, KI.kR, KI.fR, 0, -1], [KI.lL, KI.kL, KI.fL, 1, 1]], PALM = -Math.PI / 2;
+const RIDE_ARMS = [[KI.aR, KI.eR, KI.hR, 0, -1], [KI.aL, KI.eL, KI.hL, 1, 1]], RIDE_LEGS = [[KI.lR, KI.kR, KI.fR, 0, -1], [KI.lL, KI.kL, KI.fL, 1, 1]];
 // две кости от сустава A к цели Tg (длины L1, L2); средний сустав (локоть, колено) уходит в сторону pole → направления костей в u, f
 function ik2(A, Tg, L1, L2, pole, u, f) {
   _ia.subVectors(Tg, A); let dd = _ia.length(); _ia.multiplyScalar(1 / (dd || 1));
@@ -374,18 +374,48 @@ export class People {
     if (!m || this.sbag) return false;
     const g = m.geo.clone(); g.translate(0, -(CURB - 0.02) - 0.15, 0); g.rotateY(Math.PI / 2); // середина сумки — в начале координат; широкой стороной к бедру
     const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.visible = false; mesh.scale.setScalar(1.05); mesh.name = 'rico-bag';
-    const sg = new THREE.BoxGeometry(0.05, 1, 0.014); const strap = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: 0x5a3220 })); strap.visible = false; strap.castShadow = true;
+    const strap = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ color: 0x5a3220, side: THREE.DoubleSide })); strap.visible = false; strap.castShadow = true; strap.frustumCulled = false; strap.name = 'rico-strap';
     this.scene.add(mesh, strap); this.sbag = { mesh, strap }; return true;
+  }
+  // Ремень сумки (этап 21): лента, натянутая вокруг тела от правого плеча к левому бедру. Раньше была прямая планка, она врастала
+  // в рубашку. Плоскость ремня режет туловище в исходной стойке, выпуклая оболочка среза — это и есть натянутый ремень; каждая его
+  // точка держится за ближайшую вершину рубашки и двигается вместе с ней.
+  strapBuild(strap, T, side, sc) {
+    const pos = T.geo.attributes.position, bn = T.geo.attributes.aBone, bw = T.geo.attributes.aWeight, body = new Set(['hips', 'spine', 'spine1', 'spine2', 'neck'].map(k => T.kb[KI[k]]));
+    for (let i = 0; i < T.nb; i++) if (T.keyOf[i] === KI.shL || T.keyOf[i] === KI.shR) body.add(i);
+    const sp = T.kBoneSpine * 3, x1 = side * 0.118, y1 = T.rp[sp + 1] - 0.42 / sc + 0.1, x0 = -side * 0.062, y0 = T.rp[sp + 1] + 0.12; // низ — у сумки, верх — на плече
+    let dx = x0 - x1, dy = y0 - y1; const L = Math.hypot(dx, dy); dx /= L; dy /= L; const nx = -dy, ny = dx, P = [];
+    for (let v = 0; v < pos.count; v++) {
+      let w = 0; for (let k = 0; k < 4; k++) if (body.has(bn.getComponent(v, k))) w += bw.getComponent(v, k); if (w < 0.7) continue;
+      const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v), off = (x - x1) * nx + (y - y1) * ny; if (Math.abs(off) > 0.013) continue;
+      P.push([(x - x1) * dx + (y - y1) * dy, z, v]);
+    }
+    P.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), H = [];
+    for (const A of [P, [...P].reverse()]) { const h = []; for (const q of A) { while (h.length > 1 && cr(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); } h.pop(); H.push(...h); }
+    if (H.length < 6) return false;
+    // оболочка → 44 точки через равные отрезки, чуть над тканью
+    let mS = 0, mZ = 0; for (const q of H) { mS += q[0] / H.length; mZ += q[1] / H.length; }
+    const seg = H.map((q, i) => { const r = H[(i + 1) % H.length]; return Math.hypot(r[0] - q[0], r[1] - q[1]); }), per = seg.reduce((a, b) => a + b, 0), N = 44, W = 0.0115, R = [];
+    for (let i = 0, e = 0, acc = 0; i < N; i++) { const t = per * i / N; while (acc + seg[e] < t) acc += seg[e++]; const k = (t - acc) / seg[e], q = H[e], r = H[(e + 1) % H.length]; let S = q[0] + (r[0] - q[0]) * k, Z = q[1] + (r[1] - q[1]) * k; const g = Math.hypot(S - mS, Z - mZ), o = 1 + 0.0055 / g; S = mS + (S - mS) * o; Z = mZ + (Z - mZ) * o;
+      let best = q[2], bd = 1e9; for (const u of P) { const d = (u[0] - S) ** 2 + (u[1] - Z) ** 2; if (d < bd) { bd = d; best = u[2]; } } R.push([x1 + dx * S, y1 + dy * S, Z, best]); }
+    const rest = new Float32Array(N * 6), bone = new Uint8Array(N * 4), wt = new Float32Array(N * 4), idx = [];
+    R.forEach((q, i) => { rest.set([q[0] + nx * W, q[1] + ny * W, q[2], q[0] - nx * W, q[1] - ny * W, q[2]], i * 6); for (let k = 0; k < 4; k++) { bone[i * 4 + k] = bn.getComponent(q[3], k); wt[i * 4 + k] = bw.getComponent(q[3], k); } const a = i * 2, b = (i + 1) % N * 2; idx.push(a, b, a + 1, b, b + 1, a + 1); });
+    const g = strap.geometry; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); g.setIndex(idx);
+    strap.userData.S = { N, rest, bone, wt }; return true;
+  }
+  strapPose(strap, T, row, side, sc) {
+    if (strap.userData.S === undefined && !this.strapBuild(strap, T, side, sc)) strap.userData.S = null; const S = strap.userData.S; if (!S) return;
+    const P = strap.geometry.attributes.position; let ax = 0, ay = 0, az = 0;
+    for (let i = 0; i < S.N * 2; i++) { _w3.set(0, 0, 0); const q = (i >> 1) * 4; for (let k = 0; k < 4; k++) { const w = S.wt[q + k]; if (w > 0.01) _w3.addScaledVector(T.point(row, S.bone[q + k], S.rest[i * 3], S.rest[i * 3 + 1], S.rest[i * 3 + 2], _w4), w); } P.setXYZ(i, _w3.x, _w3.y, _w3.z); ax += _w3.x; ay += _w3.y; az += _w3.z; }
+    const M = strap.geometry.attributes.normal, n = S.N * 2; ax /= n; ay /= n; az /= n; for (let i = 0; i < n; i++) { _w3.set(P.getX(i) - ax, (P.getY(i) - ay) * 0.3, P.getZ(i) - az).normalize(); M.setXYZ(i, _w3.x, _w3.y, _w3.z); }
+    P.needsUpdate = M.needsUpdate = true; _m.decompose(strap.position, strap.quaternion, strap.scale); strap.visible = true;
   }
   shoulder(p, T, row, sc) {
     const B = this.sbag; if (p.act === 'swim' || p.pose === 'sit' || p.pose === 'lie' || p.fall > 0.2) return;
     const b = T.kBoneSpine * 3, side = Math.sign(T.rp[T.kBoneHandL * 3]) || 1; // в какую сторону по x у модели левая рука
     T.point(row, T.kBoneSpine, T.rp[b] + side * 0.23 / sc, T.rp[b + 1] - 0.42 / sc, T.rp[b + 2] + 0.07 / sc, _w1); _w1.applyMatrix4(_m);
     B.mesh.position.copy(_w1); B.mesh.quaternion.copy(_q); B.mesh.visible = true;
-    T.point(row, T.kBoneSpine, T.rp[b] - side * 0.12 / sc, T.rp[b + 1] + 0.12 / sc, T.rp[b + 2] + 0.15 / sc, _w2); _w2.applyMatrix4(_m); // правое плечо, спереди
-    T.point(row, T.kBoneSpine, T.rp[b] + side * 0.18 / sc, T.rp[b + 1] - 0.24 / sc, T.rp[b + 2] + 0.17 / sc, _w1); _w1.applyMatrix4(_m); // ремень идёт по груди к верху сумки
-    _w3.subVectors(_w2, _w1); const len = _w3.length(); _w3.multiplyScalar(1 / (len || 1));
-    B.strap.position.addVectors(_w1, _w2).multiplyScalar(0.5); B.strap.quaternion.setFromUnitVectors(_UP, _w3); B.strap.scale.set(1, len, 1); B.strap.visible = true;
+    this.strapPose(B.strap, T, row, side, sc);
   }
   // ---------- люди в машинах ----------
   // host — машина: host.seat(i) → {x, z, cy, k} (место в осях кузова) и host.seatObj() → её кузов (Object3D)
@@ -416,7 +446,7 @@ export class People {
       // на гидроцикле ноги — по обе стороны сиденья, стопы — в нишах для ног. Точки — в осях лодки: grip — [правая, левая], feet — тоже
       if (S.lean) leanUpper(_q1, S.lean + Math.sin((this.clock + ph) * 1.3) * 0.015);
       T.fk(_q1, _h1); this.rideAt = { ox, oy, oz, sc, T }; // для проверок: где оси человека в осях лодки
-      for (const [A, B, C, gp, sg] of RIDE_ARMS) { const g = S.grip[gp]; _it.set((g[0] - ox) / sc, (g[1] - oy) / sc, (g[2] - oz) / sc); limb(T, _q1, A, B, C, _it, _ipo.set(sg * 0.8, -0.55, -0.35), sg * PALM); }
+      for (const [A, B, C, gp, sg] of RIDE_ARMS) { const g = S.grip[gp]; _it.set((g[0] - ox) / sc, (g[1] - oy) / sc, (g[2] - oz) / sc); limb(T, _q1, A, B, C, _it, _ipo.set(sg * 0.8, -0.55, -0.35)); }
       if (S.feet) for (const [A, B, C, gp, sg] of RIDE_LEGS) { const g = S.feet[gp]; _it.set((g[0] - ox) / sc, (g[1] - oy) / sc, (g[2] - oz) / sc); limb(T, _q1, A, B, C, _it, _ipo.set(sg * 0.55, 0.25, 1), 0, true); }
     }
     _m.compose(_p.set(ox, oy, oz), _q.identity(), _s.set(sc, sc, sc)).premultiply(ob.matrixWorld);

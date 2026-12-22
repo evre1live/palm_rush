@@ -33,6 +33,8 @@ from cars import read_glb, ROOT, RAW, OUT  # noqa: E402
 CURB = 0.14
 
 
+def wrap1(u): return np.where((u >= 0) & (u <= 1), u, u % 1.0)  # ровно 1,0 — это край текстуры, а не 0: иначе треугольник тянется через всю текстуру (этап 21)
+
 def hsv(rgb):
     r, g, b = [rgb[..., i].astype(np.float32) / 255 for i in range(3)]
     mx = np.maximum(np.maximum(r, g), b); mn = np.minimum(np.minimum(r, g), b); d = mx - mn
@@ -280,7 +282,7 @@ def build(m, spec, mask=False):
         Image.fromarray(dim).save(os.path.join(ROOT, 'shots', 'models', mid + '-glow.png'))
     pmin, pmax = P.min(0), P.max(0)
     qp = np.round((P - pmin) / (pmax - pmin) * 65535).astype(np.uint16)
-    quv = np.round(np.clip(np.stack([UV[:, 0] % 1.0, 1.0 - (UV[:, 1] % 1.0)], 1), 0, 1) * 65535).astype(np.uint16)
+    quv = np.round(np.clip(np.stack([wrap1(UV[:, 0]), 1.0 - wrap1(UV[:, 1])], 1), 0, 1) * 65535).astype(np.uint16)
     qn = np.round(N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9) * 127).astype(np.int8)
     uniq, inv = np.unique(np.concatenate([qp.astype(np.int32), quv.astype(np.int32), qn.astype(np.int32)], 1), axis=0, return_inverse=True)
     idx = inv.reshape(-1)[IDX]; idx = idx[(idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])]

@@ -6,7 +6,7 @@
 // Поворот кости = поворот сустава × её исходная ориентация в стойке куклы (её готовит tools/folk.py).
 import * as THREE from 'three';
 import { MODELS, parseMesh, lodSetup } from './models.js';
-import { lightPatch } from './gfx.js';
+import { lightPatch, tpPatch } from './gfx.js';
 
 export const KEYS = ['hips', 'spine', 'spine1', 'spine2', 'neck', 'head', 'shL', 'aL', 'eL', 'hL', 'shR', 'aR', 'eR', 'hR', 'lL', 'kL', 'fL', 'lR', 'kR', 'fR'];
 const NK = KEYS.length, TW = 64, COL0 = 48; // ширина таблицы костей; с какой точки строки лежат цвета
@@ -80,7 +80,7 @@ const VS_POS = `
 const FS_TINT = `
   { vec3 fm = texture2D(uMask, vMapUv).rgb; float fh = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0);
     diffuseColor.rgb *= vec3(1.0) + fm.r * (vT0 - 1.0) + fm.g * (vT1 - 1.0) + fm.b * (vT2 - 1.0) + fh * (vT3 - 1.0); diffuseColor.a = 1.0; }`;
-function folkMat(map, mask, bones) {
+function folkMat(map, mask, bones, hero = false) {
   const m = new THREE.MeshLambertMaterial({ map });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBones = { value: bones }; sh.uniforms.uMask = { value: mask };
@@ -88,9 +88,9 @@ function folkMat(map, mask, bones) {
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + VS_NORMAL).replace('#include <begin_vertex>', '#include <begin_vertex>' + VS_POS);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask; varying vec3 vT0; varying vec3 vT1; varying vec3 vT2; varying vec3 vT3;')
       .replace('#include <map_fragment>', '#include <map_fragment>' + FS_TINT);
-    lightPatch(sh);
+    lightPatch(sh); if (!hero) tpPatch(sh); // сам Рико перед камерой не тает
   };
-  m.customProgramCacheKey = () => 'folk';
+  m.customProgramCacheKey = () => 'folk21' + (hero ? 'h' : '');
   return m;
 }
 function folkDepth(bones) {
@@ -137,12 +137,34 @@ export class FolkType {
     const geo = this.geo = parseMesh(u.buffer), nv = geo.attributes.position.count;
     const sk = atob(j.skin), su = new Uint8Array(sk.length); for (let i = 0; i < sk.length; i++) su[i] = sk.charCodeAt(i);
     geo.setAttribute('aBone', new THREE.BufferAttribute(su.subarray(0, nv * 4), 4, false)); geo.setAttribute('aWeight', new THREE.BufferAttribute(su.subarray(nv * 4, nv * 8), 4, true));
+    this.palms(geo, su, nv);
     lodSetup(this, j.lod ? { b64: j.lod, err: j.lodErr } : null); // облегчённая сетка (этап 12.1): кости и веса — те же
-    this.mat = folkMat(tex, mask, bt);
+    this.mat = folkMat(tex, mask, bt, id === 'pd-rico');
     const mesh = this.mesh = new THREE.InstancedMesh(geo, this.mat, max);
     mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false; mesh.renderOrder = 2; mesh.customDepthMaterial = folkDepth(bt); mesh.name = 'folk:' + id;
     this.count = 0;
     const N = meta.native || {}; this.native = ['top', 'bottom', 'skin', 'hair'].map(k => (N[k] ? parseInt(N[k], 16) : 0xffffff));
+  }
+  // Кисти (этап 21). У моделей Tripo руки в исходной стойке повёрнуты по-разному, и в стойке куклы (руки вниз) ладони смотрели вперёд,
+  // а большие пальцы — в стороны. По точкам кисти находится её плоскость и большой палец, и рука закручивается вокруг своей оси так,
+  // чтобы большой палец смотрел вперёд, ладонь — к бедру: плечо — на четверть, предплечье — на три четверти, кисть — полностью.
+  palms(geo, su, nv) {
+    const pos = geo.attributes.position, { iq, rp, canon } = this, v = new Float32Array(3), t = new Float32Array(4), w = new Float32Array(4); this.palmTw = [0, 0];
+    [['aL', 'eL', 'hL', 1], ['aR', 'eR', 'hR', -1]].forEach(([A, E, H, sg], side) => {
+      const kh = KEYS.indexOf(H), b = this.kb[kh], X = [], Z = [];
+      for (let i = 0; i < nv; i++) {
+        let k = 0; for (let q = 0; q < 4; q++) if (su[i * 4 + q] === b) k += su[nv * 4 + i * 4 + q]; if (k < 153) continue;
+        qrot(v, 0, iq, b * 4, pos.getX(i) - rp[b * 3], pos.getY(i) - rp[b * 3 + 1], pos.getZ(i) - rp[b * 3 + 2]); qrot(v, 0, canon, kh * 4, v[0], v[1], v[2]); X.push(v[0]); Z.push(v[2]);
+      }
+      const n = X.length; if (n < 20) return;
+      let mx = 0, mz = 0, xx = 0, zz = 0, xz = 0, sk = 0; for (let i = 0; i < n; i++) { mx += X[i] / n; mz += Z[i] / n; }
+      for (let i = 0; i < n; i++) { const x = X[i] - mx, z = Z[i] - mz; xx += x * x; zz += z * z; xz += x * z; }
+      const th = 0.5 * Math.atan2(2 * xz, xx - zz), ax = Math.cos(th), az = Math.sin(th); // ось наибольшей ширины кисти
+      let a = Math.atan2(ax, az), want = sg * 1.4; for (const c of [a + Math.PI, a - Math.PI]) if (Math.abs(c - want) < Math.abs(a - want)) a = c; // большой палец — с наружной стороны
+      let tw = -(a - sg * -0.12); // куда довернуть: пальцем вперёд и чуть внутрь
+      if (Math.abs(tw) > 2.4) tw = Math.sign(tw) * 2.4; this.palmTw[side] = tw;
+      for (const [J, share] of [[A, 0.25], [E, 0.75], [H, 1]]) { const o = KEYS.indexOf(J) * 4, h = tw * share / 2; t[1] = Math.sin(h); t[3] = Math.cos(h); qmul(w, 0, t, 0, canon, o); canon.set(w, o); }
+    });
   }
   begin() { this.count = 0; }
   // поза → повороты и места всех костей в осях человека (wq, wp), без записи в таблицу: по ним руки и ноги ставятся в цель

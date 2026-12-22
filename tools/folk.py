@@ -33,6 +33,8 @@ CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.u
 NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 
 # (hsv и texel_map — из tools/props.py «Такси»)
+def wrap1(u): return np.where((u >= 0) & (u <= 1), u, u % 1.0)  # ровно 1,0 — это край текстуры, а не 0: иначе треугольник тянется через всю текстуру (этап 21)
+
 def hsv(rgb):
     r, g, b = [rgb[..., i].astype(np.float32) / 255 for i in range(3)]
     mx = np.maximum(np.maximum(r, g), b); mn = np.minimum(np.minimum(r, g), b); d = mx - mn
@@ -306,7 +308,7 @@ def build(m, spec, mask=False):
     # ---------- сетка ----------
     pmin, pmax = P.min(0), P.max(0)
     qp = np.round((P - pmin) / (pmax - pmin) * 65535).astype('<u2')
-    quv = np.round(np.clip(np.stack([g['UV'][:, 0] % 1.0, 1.0 - (g['UV'][:, 1] % 1.0)], 1), 0, 1) * 65535).astype('<u2')
+    quv = np.round(np.clip(np.stack([wrap1(g['UV'][:, 0]), 1.0 - wrap1(g['UV'][:, 1])], 1), 0, 1) * 65535).astype('<u2')
     qn = np.round(N * 127).astype(np.int8)
     idx = g['IDX']; nv, ni = len(P), idx.size
     assert nv <= 65535
