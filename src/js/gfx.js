@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { rng } from './geom.js';
 import { tr } from './lang.js';
+import { litPatch } from './lit.js';
 
 // uHdr — во сколько раз вечерние огни ярче белого, когда включена обработка кадра (без неё 1: ярче белого экран не покажет)
 export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 }, uHdr: { value: 1 }, uBill: { value: 0 }, // uBill: 1 — ореолы разворачиваются к камере (не классический вид)
@@ -11,10 +12,16 @@ export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 
 // отражения на машинах (этап 13, envcube.js): панорама вокруг машины игрока; uEnvK = (сила, на сколько уровней карта мельче 256 точек, 1 — в карте одно небо, запас);
 // uSunW — направление на солнце (блик на лаке)
 U.uEnv = { value: null }; U.uEnvK = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uSunW = { value: new THREE.Vector3(0, 1, 0) };
+U.uSkyZ = { value: new THREE.Color(0.2, 0.45, 0.8) }; U.uSkyH = { value: new THREE.Color(0.9, 0.7, 0.6) }; U.uBnc = { value: new THREE.Color(0, 0, 0) }; U.uLitK = { value: new THREE.Vector4(1, 1, 46, 0) }; U.uSunC = { value: new THREE.Color(1, 0.8, 0.6) };  // блеск и рельеф вблизи (этап 22, lit.js)
 
 // Ночной свет: карта света города (lightmap.js) по месту точки прибавляется к её освещению — земля и стены у фонарей
 // и вывесок светлеют. Свет фонарей падает сверху: выше девяти метров его уже нет, стены получают меньше, чем земля.
+// Фары, которые по-настоящему освещают город (этап 22): у трёх ближних к камере машин свет считается в каждой точке — на дороге, стенах,
+// людях и других машинах. uHl = (x, y, z фар, сила; 0 — нет), uHd = (куда светят: x, z; докуда, м; полуширина между фарами, м).
+// Ставит wallbeam.js в видах с перспективой; у остальных машин и в видах сверху — пятно на дороге (TEX.beam)
+U.uHl = { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }; U.uHd = { value: [new THREE.Vector4(0, 1, 30, 0.6), new THREE.Vector4(0, 1, 30, 0.6), new THREE.Vector4(0, 1, 30, 0.6)] };
 export function lightPatch(sh) {
+  sh.uniforms.uHl = U.uHl; sh.uniforms.uHd = U.uHd;
   sh.uniforms.uLm = U.uLm; sh.uniforms.uLmB = U.uLmB; sh.uniforms.uLmS = U.uLmS; sh.uniforms.uLmK = U.uLmK;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vLmP;')
@@ -25,12 +32,22 @@ export function lightPatch(sh) {
 #endif
  vLmP = (modelMatrix * lmW).xyz; }`);
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform sampler2D uLm; uniform vec4 uLmB; uniform float uLmS; uniform float uLmK; varying vec3 vLmP;')
+    .replace('#include <common>', '#include <common>\nuniform sampler2D uLm; uniform vec4 uLmB; uniform float uLmS; uniform float uLmK; varying vec3 vLmP; uniform vec4 uHl[3]; uniform vec4 uHd[3];')
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   if (uLmK > 0.001) {
     vec3 lmL = texture2D(uLm, (vLmP.xz - uLmB.xy) * uLmB.zw).rgb * uLmS;
     float lmUp = inverseTransformDirection(normal, viewMatrix).y;
     reflectedLight.indirectDiffuse += lmL * (uLmK * (1.0 - smoothstep(3.0, 9.5, vLmP.y)) * (0.6 + 0.4 * clamp(lmUp, 0.0, 1.0))) * material.diffuseColor;
+    vec3 hWN = inverseTransformDirection(normal, viewMatrix); float hSum = 0.0;
+    for (int i = 0; i < 3; i++) if (uHl[i].w > 0.0) {
+      vec3 hv = vLmP - uHl[i].xyz; float al = dot(hv.xz, uHd[i].xy), hd = length(hv);
+      if (al > 0.0 && hd < uHd[i].z) {
+        vec3 hl = hv / hd; float lat = max(abs(hv.x * uHd[i].y - hv.z * uHd[i].x) - uHd[i].w, 0.0) / hd, nl = -dot(hWN, hl);
+        float cone = exp(-lat * lat * 11.0) * (1.0 - smoothstep(0.0, 0.17, hl.y)) * smoothstep(0.0, 2.4, al) * (1.0 - smoothstep(uHd[i].z * 0.55, uHd[i].z, hd));
+        hSum += uHl[i].w * cone * clamp(nl * 4.0 + 0.35, 0.0, 1.0) * (0.42 + 0.58 * max(nl, 0.0)) / (1.0 + hd * hd * 0.014);
+      }
+    }
+    reflectedLight.indirectDiffuse += vec3(1.0, 0.87, 0.66) * (hSum / (1.0 + hSum * 0.12)) * material.diffuseColor;
   }`);
 }
 
@@ -52,6 +69,15 @@ const TP_GLSL = `
     vec3 tA = vSeeP - cameraPosition, tD = uTpH.xyz - cameraPosition; float tL = length(tD); tD /= tL; float tT = dot(tA, tD);
     if (tT < tL - uTpM) {
       float tR = length(tA - tD * tT), tK = uTpN.x > 0.5 ? smoothstep(3.2, 4.2, tR) : smoothstep(uTpN.z, uTpN.w, tR);
+      if (tK < 1.0 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= tK) discard;
+    }
+  }`;
+// для людей расстояние до луча берётся по земле, без высоты: прохожий тает целиком, а не остаётся парой ботинок (этап 22)
+const TP_MAN = `
+  if (uTpH.w > 0.5) {
+    vec2 tA = vSeeP.xz - cameraPosition.xz, tD = uTpH.xz - cameraPosition.xz; float tL = max(length(tD), 1e-3); tD /= tL; float tT = dot(tA, tD);
+    if (tT < tL - uTpM) {
+      float tR = length(tA - tD * tT), tK = min(smoothstep(uTpN.z * 0.8, uTpN.w * 0.9, tR), smoothstep(1.9, 2.3, length(tA))); // и тот, кто подошёл к самой камере сбоку
       if (tK < 1.0 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= tK) discard;
     }
   }`;
@@ -92,7 +118,7 @@ export function tpPatch(sh) {
  seW = instanceMatrix * seW;
 #endif
  vSeeP = (modelMatrix * seW).xyz; }`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeeP; uniform vec4 uTpH; uniform vec4 uTpN; uniform float uTpM;').replace('void main() {', 'void main() {' + TP_GLSL);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeeP; uniform vec4 uTpH; uniform vec4 uTpN; uniform float uTpM;').replace('void main() {', 'void main() {' + TP_MAN); // люди — целиком, вместе с ногами
 }
 // то же для готового материала без своих вставок (вывески, ореолы): key — метка для кэша программ
 export function seeWrap(m, key) {
@@ -170,8 +196,9 @@ export function makeMain(opts = {}) {
   }`);
     sh.uniforms.uEnv = U.uEnv; sh.uniforms.uEnvK = U.uEnvK; sh.uniforms.uBill = U.uBill;
     aoPatch(sh); lightPatch(sh); seePatch(sh, noCut);
+    litPatch(sh, { rough: 0.82, spec: 0.9, sky: 0.7, detail: opts.transparent ? null : 'plaster', k: 1, mask: 'step(vSwy, 0.0001) * step(vGlow, 0.02)', leaf: 'step(0.0001, vSwy)' }); // этап 22
   };
-  m.customProgramCacheKey = () => 'main21' + (opts.side || 0) + (opts.transparent ? 't' : '') + (noCut ? 'n' : '');
+  m.customProgramCacheKey = () => 'main22' + (opts.side || 0) + (opts.transparent ? 't' : '') + (noCut ? 'n' : '');
   return m;
 }
 export function makeDepth(noCut = false) {
@@ -207,8 +234,9 @@ export function makeTex(map, opts = {}) {
     if (!opts.transparent) aoPatch(sh);
     if (wet && !opts.transparent) wetPatch(sh, wet);
     lightPatch(sh); if (see) seePatch(sh, noCut);
+    if (!opts.transparent) litPatch(sh, { rough: wet === 2 ? 0.55 : wet === 1 ? 0.7 : 0.85, spec: 1, sky: 1, detail: wet === 1 ? 'ground1' : wet === 2 ? 'ground2' : null });
   };
-  m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '') + (see ? 's' : '') + (noCut ? 'n' : '');
+  m.customProgramCacheKey = () => 'tex22' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '') + (see ? 's' : '') + (noCut ? 'n' : '');
   return m;
 }
 // Ореолы лицом к камере (этап 11.1): у вершин квадрата — середина aC и смещение угла aO (TBatch.glow). В классическом виде квадрат
@@ -404,12 +432,12 @@ export function makeTextures() {
   TEX.beam = canvasTex(128, 256, (g, w, h) => {
     const im = g.createImageData(w, h), d = im.data;
     for (let y = 0; y < h; y++) {
-      const v = (y + 0.5) / h, half = 0.2 + 0.78 * Math.pow(v, 0.8);
-      const along = Math.min(1, v / 0.04) * Math.pow(1 - v, 1.45) * (0.75 + 0.55 * Math.exp(-Math.pow((v - 0.2) / 0.16, 2)));
+      const v = (y + 0.5) / h, half = 0.34 + 0.66 * Math.pow(v, 0.62), r0 = Math.min(1, v / 0.17);
+      const along = r0 * r0 * (3 - 2 * r0) * Math.pow(1 - v, 1.7) * (0.55 + 0.75 * Math.exp(-Math.pow((v - 0.24) / 0.17, 2))); // этап 22: без жёсткого края у бампера и по бокам
       for (let x = 0; x < w; x++) {
         const u = (x + 0.5) / w * 2 - 1, a = Math.abs(u) / half;
         const lobes = 1 + 0.35 * Math.exp(-Math.pow((Math.abs(u) - 0.22 * (1 - v)) / (0.1 + 0.3 * v), 2)) * (1 - v); // два пятна у бампера сливаются вдали
-        const across = a >= 1 ? 0 : Math.pow(1 - a * a, 1.6);
+        const across = a >= 1 ? 0 : Math.exp(-a * a * 2.0) * Math.pow(1 - a, 0.7);
         const i = (y * w + x) * 4; d[i] = 255; d[i + 1] = 238; d[i + 2] = 206; d[i + 3] = Math.round(Math.min(1, along * across * lobes) * 255);
       }
     }

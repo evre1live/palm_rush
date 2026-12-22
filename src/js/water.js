@@ -101,7 +101,10 @@ vec2 wh2(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p
 float wh1(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); } // без синуса: вдали от начала координат синус больших чисел даёт полосы вместо случайных искр
 float voro(vec2 x, float t){ vec2 n=floor(x), f=fract(x); float md=8.0; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)); vec2 o=wh2(n+g); o=0.5+0.42*sin(t+6.2831*o); vec2 r=g+o-f; md=min(md,dot(r,r)); } return md; }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(wh1(i),wh1(i+vec2(1,0)),f.x), mix(wh1(i+vec2(0,1)),wh1(i+vec2(1,1)),f.x), f.y); }
-uniform vec3 uSunW; uniform float uBill;
+uniform vec3 uSunW; uniform float uBill; uniform vec3 uSkyZ; uniform vec3 uSkyH; uniform vec4 uLitK; uniform vec3 uSunC;
+// шум с наклонами: (высота, dh/dx, dh/dz)
+vec3 vnd(vec2 p){ vec2 i = floor(p), f = fract(p), u = f*f*(3.0-2.0*f), du = 6.0*f*(1.0-f); float a = wh1(i), b = wh1(i+vec2(1,0)), c = wh1(i+vec2(0,1)), d = wh1(i+vec2(1,1)); return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y, du*(vec2(b-a, c-a)+(a-b-c+d)*u.yx)); }
+vec3 gWN = vec3(0.0, 1.0, 0.0); float gWO = 0.0;
 ${SWELL_GLSL}`)
       .replace('#include <map_fragment>', `
   vec2 p = vWP.xz;
@@ -147,6 +150,13 @@ ${SWELL_GLSL}`)
       wc += vec3(0.10, 0.15, 0.14) * smoothstep(0.5, 1.0, sw.x / (0.25 * op * (1.0 + ${SWELL.rain.toFixed(2)} * uRain) + 0.001)) * day * op;
       swShade = glint * day * op;
     } }
+  // мелкая рябь (этап 22): нормаль воды для отражения неба и солнечной дорожки в видах с перспективой; вдали рябь сглаживается
+  if (uBill > 0.5) {
+    float wd = distance(vWP, cameraPosition), fine = 1.0 - smoothstep(14.0, 70.0, wd), mid = 1.0 - smoothstep(60.0, 260.0, wd); vec2 g = vec2(0.0);
+    g += vnd(p * 0.42 + vec2(uTime * 0.28, -uTime * 0.17)).yz * 0.42 * 0.30; g += vnd(mat2(0.8, 0.6, -0.6, 0.8) * p * 1.15 - vec2(uTime * 0.5, uTime * 0.21)).yz * 1.15 * 0.10 * mid;
+    if (fine > 0.01) { g += vnd(p * 3.3 + vec2(-uTime * 0.9, uTime * 0.7)).yz * 3.3 * 0.030 * fine; g += vnd(mat2(0.6, -0.8, 0.8, 0.6) * p * 8.1 + uTime * 1.3).yz * 8.1 * 0.010 * fine; }
+    g *= 0.75 + 0.7 * uRain; gWN = normalize(vec3(-g.x, 1.0, -g.y)); gWO = 1.0 - smoothstep(0.30, 0.46, mk.r);
+  }
   // тёмные пятна дна
   float bed = vnoise(p*0.07 + 3.1);
   wc *= 1.0 - smoothstep(0.62, 0.9, bed) * 0.16 * (1.0 - depth*0.6);
@@ -156,7 +166,7 @@ ${SWELL_GLSL}`)
   vec2 sc = floor(sp), sf = fract(sp) - 0.5;
   float tw = wh1(sc + floor(uTime*2.2 + wh1(sc)*3.0));
   float sd = max(abs(sf.x), abs(sf.y)*1.6);
-  float spark = step(0.993 - gpatch*0.055, tw) * smoothstep(0.5, 0.12, sd) * (0.3 + gpatch) * (1.0 - 0.85*uRain) * (1.0 - 0.92 * smoothstep(0.5, 1.0, uNight)); // ночью солнца нет — искры гаснут
+  float spark = step(0.993 - gpatch*0.055, tw) * smoothstep(0.5, 0.12, sd) * (0.3 + gpatch) * (1.0 - 0.85*uRain) * (1.0 - 0.92 * smoothstep(0.5, 1.0, uNight)) * (1.0 - uBill); // ночью солнца нет — искры гаснут; в видах с перспективой вместо них — рябь и дорожка (этап 22)
   wc += spark * mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.5, 0.65), uNight) * 0.55;
   // след от катеров
   for (int i=0;i<4;i++){ vec4 wk = uWake[i]; if (wk.w > 0.0){ vec2 d = p - wk.xy; float r = length(d); float ring = smoothstep(wk.z+0.9, wk.z, r) * smoothstep(wk.z-1.6, wk.z-0.3, r); wc = mix(wc, vec3(0.96,1.0,0.98), ring * wk.w); } }
@@ -183,8 +193,18 @@ ${SWELL_GLSL}`)
   diffuseColor.rgb = wc;`)
       // с обработкой кадра искры заката на воде ярче белого и сами дают лёгкое сияние
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.5, 0.65), uNight) * spark * (uHdr - 1.0) * 1.1 + vec3(1.0, 0.9, 0.75) * swShade * (uHdr - 1.0) * 0.7;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+  if (uBill > 0.5 && uLitK.x > 0.0) {
+    vec3 wV = normalize(cameraPosition - vWP), wL = normalize(uSunW + vec3(0.0, 0.02, 0.0)), wH = normalize(wV + wL), wR = reflect(-wV, gWN); wR.y = abs(wR.y);
+    float wf = (0.02 + 0.98 * pow(1.0 - max(dot(gWN, wV), 0.0), 5.0)) * gWO; vec3 ws = mix(uSkyH, uSkyZ, smoothstep(0.0, 0.5, wR.y + 0.12));
+    outgoingLight = mix(outgoingLight, mix(ws, ws * outgoingLight * 1.9, 0.45), clamp(wf * 0.85, 0.0, 0.52)); // небо в воде остаётся бирюзовым
+    float wn = max(dot(gWN, wH), 0.0), sp = pow(wn, 900.0) * 5.5 + pow(wn, 140.0) * 0.35;
+    outgoingLight += uSunC * sp * gWO * (1.0 - 0.85 * uRain) * (0.35 + 0.65 * pow(1.0 - max(wV.y, 0.0), 2.0));
+  }
+  #include <opaque_fragment>`);
+    sh.uniforms.uSkyZ = U.uSkyZ; sh.uniforms.uSkyH = U.uSkyH; sh.uniforms.uLitK = U.uLitK; sh.uniforms.uSunC = U.uSunC;
   };
-  mat.customProgramCacheKey = () => 'water' + quality;
+  mat.customProgramCacheKey = () => 'water22' + quality;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = 'water';
   mesh.userData.uni = uni;

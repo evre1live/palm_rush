@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import MAN from '../../assets/models/manifest.json';
 import { U, addKeepA, lightPatch, seePatch } from './gfx.js';
+import { litPatch } from './lit.js';
 
 export const MODELS = MAN.models;
 export const TAXI_MODEL = {};   // машина игрока → модель
@@ -236,7 +237,7 @@ void RE_Direct_Car( const in IncidentLight directLight, const in vec3 geometryPo
   RE_Direct_Lambert( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   if (uEnvK.x > 0.0 && dot(directLight.direction, normalize((viewMatrix * vec4(uSunW, 0.0)).xyz)) > 0.99) {
     float nl = saturate(dot(gNs, directLight.direction)), nh = saturate(dot(gNs, normalize(directLight.direction + geometryViewDir)));
-    float sp = pow(nh, mix(110.0, 420.0, gGlass)) * mix(0.9, 2.0, gGlass) + pow(nh, 22.0) * 0.11;
+    float sp = pow(nh, mix(110.0, 420.0, gGlass)) * mix(1.5, 2.4, gGlass) + pow(nh, 22.0) * 0.16;
     if (isOrthographic) sp *= 0.3; // в классическом виде блик ложится на всю плоскость сразу — делаем его мягче
     gSpec += directLight.color * (RECIPROCAL_PI * sp * smoothstep(0.0, 0.15, nl) * gGloss * uEnvK.x);
   }
@@ -253,7 +254,7 @@ void RE_Direct_Car( const in IncidentLight directLight, const in vec3 geometryPo
     // кузов из Tripo неровный: резкое отражение на нём дробится в полосы, поэтому у лака оно сильно размыто (мягкие пятна света:
     // небо сверху, тёплые дома сбоку, неон ночью), а у стекла и дисков — чёткое
     float gdark = 1.0 - smoothstep(0.02, 0.25, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
-    float glod = mix(mix(3.4, 2.6, gw), 0.9, gGlass); glod = mix(glod, 2.3, gMetal) + (1.0 - gGloss) * 2.0;
+    float glod = mix(mix(3.7, 2.8, gw), 0.9, gGlass); glod = mix(glod, 2.3, gMetal) + (1.0 - gGloss) * 2.0;
     vec3 genv = textureLod(uEnv, grW, clamp(glod - uEnvK.y, 0.0, 6.0)).rgb, gavg = textureLod(uEnv, grW, 5.6 - uEnvK.y).rgb;
     if (uEnvK.z > 0.5) { float gk = mix(0.16, 1.0, smoothstep(-0.10, 0.08, grW.y)); genv *= gk; gavg *= mix(0.16, 1.0, smoothstep(-0.5, 0.5, grW.y)); } // в панораме одно небо: вместо земли — тёмное
     // Стекло тёмное: отражение его заменяет — тем сильнее, чем острее угол взгляда.
@@ -263,14 +264,14 @@ void RE_Direct_Car( const in IncidentLight directLight, const in vec3 geometryPo
     float gedge = pow(1.0 - gnv, 5.0) * 0.9, gfg = (0.15 + 0.05 * gw + 0.85 * gedge) * gGlass;
     float gpk = (1.0 - gGlass) * gGloss * uEnvK.x;
     outgoingLight = outgoingLight * (1.0 - 0.55 * gfg * uEnvK.x - 0.5 * gedge * gpk) + genv * (gfg * gGloss * uEnvK.x + (gedge + 0.05 * gdark + 0.03 * gw) * gpk);
-    outgoingLight = max(outgoingLight + clamp(genv - gavg, vec3(-0.3), vec3(0.7)) * (0.75 * (1.0 + gw) * gpk * (1.0 - gMetal)), vec3(0.0));
+    outgoingLight = max(outgoingLight + clamp(genv - gavg, vec3(-0.22), vec3(0.5)) * (0.5 * (1.0 + gw) * gpk * (1.0 - gMetal)), vec3(0.0));
     outgoingLight = mix(outgoingLight, genv * min(diffuseColor.rgb * 1.5 + 0.06, vec3(1.0)), gMetal * gGloss * uEnvK.x * 0.8);
     outgoingLight += gSpec;
   }
 #endif`);
     lightPatch(sh);
   };
-  m.customProgramCacheKey = () => 'carTex14' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '') + (spin ? 'spin' : '') + (matte ? 'matte' : '');
+  m.customProgramCacheKey = () => 'carTex22' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '') + (spin ? 'spin' : '') + (matte ? 'matte' : '');
   return m;
 }
 // материал здания или предмета из Tripo: цвет из текстуры; в альфа-канале — маска огней (неон, лампочки, окна): вечером светятся.
@@ -283,9 +284,9 @@ export function propMat(map, opts = {}, warm = 0, noCut = false) { // noCut — 
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uHdr; uniform float uWarm;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0); totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.8, 0.52), uWarm) * gk * (0.25 * (1.0 - uWarm) + 1.15 * uNight) * (1.0 + (uHdr - 1.0) * uNight); }');
-    lightPatch(sh); seePatch(sh, noCut);
+    lightPatch(sh); seePatch(sh, noCut); litPatch(sh, { rough: 0.72, spec: 1, sky: 0.9, detail: 'plaster', k: 0.8, mask: 'step(0.97, diffuseColor.a)' });
   };
-  m.customProgramCacheKey = () => 'propTexS' + (noCut ? 'n' : '');
+  m.customProgramCacheKey = () => 'prop22' + (noCut ? 'n' : '');
   return m;
 }
 const SIG0 = { uSig: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector3(-9, 9, 1.2) }, uBump: { value: new THREE.Vector4(-9, 9, 0, 0) } };

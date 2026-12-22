@@ -6,6 +6,7 @@ import { U } from './gfx.js';
 import { Sky } from './sky.js';
 import { EnvCube } from './envcube.js';
 
+softShadows();
 const HDR = 2.8; // во сколько раз вечерние огни ярче белого при включённой обработке кадра
 
 const PI = Math.PI;
@@ -15,6 +16,22 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 // высота солнца, градусы (этап 6): днём (золотой час), на закате — низко, тени пальм длинные; ночью — «луна»
 export const SUN = { day: 34, low: 11, moon: 22 };
+// Полутень по расстоянию (этап 22): у ног и колёс край тени чёткий, у тени кроны с восьми метров — мягкий, как у настоящего солнца.
+// Карта теней отдаёт только «закрыто или нет», поэтому расстояние до заслона узнаётся тремя сравнениями с запасом по глубине
+// (заслон хотя бы в 0, 2 и 6 м): какая доля закрыта на каждом — так далеко он и стоит. Глубина карты — около 420 м.
+function softShadows() {
+  const C = THREE.ShaderChunk, a = 'shadow = (\n\t\t\t\t\ttexture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( 0, 5, phi )', s = C.shadowmap_pars_fragment, i = s.indexOf(a), end = ') * 0.2;'; if (i < 0 || C._pr) return;
+  const j = s.indexOf(end, i) + end.length; C._pr = true;
+  C.shadowmap_pars_fragment = s.slice(0, i) + `if ( shadowRadius > 2.5 ) {
+    vec2 wr = texelSize * 11.0; float s0 = 0.0, s2 = 0.0, s6 = 0.0;
+    for ( int k = 0; k < 4; k ++ ) { vec2 o = shadowCoord.xy + vogelDiskSample( k, 4, phi ) * wr; s0 += 1.0 - texture( shadowMap, vec3( o, shadowCoord.z ) ); s2 += 1.0 - texture( shadowMap, vec3( o, shadowCoord.z - 2.0 / 420.0 ) ); s6 += 1.0 - texture( shadowMap, vec3( o, shadowCoord.z - 6.0 / 420.0 ) ); }
+    if ( s0 > 0.001 ) {
+      vec2 pr = texelSize * ( 1.5 + 3.5 * s2 / s0 + 6.5 * s6 / s0 ); shadow = 0.0;
+      for ( int k = 0; k < 12; k ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( k, 12, phi ) * pr, shadowCoord.z ) );
+      shadow /= 12.0;
+    }
+  } else ` + s.slice(i, j) + s.slice(j);
+}
 export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
@@ -64,7 +81,8 @@ export class Engine {
     const ms = weak ? 1024 : q === 'high' && this.renderer.capabilities.maxTextureSize >= 8192 ? 4096 : 2048;
     this.sun.castShadow = q !== 'min'; // на самом слабом уровне теней нет вовсе
     if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
-    this.sun.shadow.radius = weak ? 1.2 : 2.2;
+    this.sun.shadow.radius = weak ? 1.2 : q === 'high' ? 3 : 2.2; // больше 2,5 — тени с полутенью по расстоянию (этап 22, softShadows)
+    U.uLitK.value.set(q === 'min' ? 0 : 1, weak ? 0 : 1, q === 'high' ? 46 : 26, 0); // блеск и мелкий рельеф вблизи (этап 22)
     this.syncShadowSkip();
     // обработка кадра (свечение, цвет) — на средней и высокой графике; на слабой кадр идёт прямо на экран, как раньше
     this.post.on = this.post.ok && !weak && !this.noPost; this.post.samples = q === 'high' ? 4 : 2; if (!this.post.on) this.post.dispose();
@@ -130,9 +148,9 @@ export class Engine {
     // цвета заданы в линейном пространстве (доля света на белой поверхности): день → закат → ночь
     const t = n < 0.5 ? n * 2 : n * 2 - 1;
     const L3 = (o, d, e, f) => { const a = n < 0.5 ? d : e, b = n < 0.5 ? e : f; o.setRGB(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)); };
-    L3(this.sun.color, [0.85, 0.78, 0.425], [0.50, 0.25, 0.20], NIGHT.sun); this.sun.intensity = PI;
-    L3(this.fill.color, [0.234, 0.13, 0.161], [0.17, 0.10, 0.25], NIGHT.fill); this.fill.intensity = PI;
-    L3(this.hemi.color, [0.42, 0.36, 0.46], [0.50, 0.33, 0.56], NIGHT.sky); L3(this.hemi.groundColor, [0.50, 0.36, 0.34], [0.60, 0.33, 0.42], NIGHT.ground); this.hemi.intensity = PI;
+    L3(this.sun.color, [1.02, 0.83, 0.555], [0.92, 0.42, 0.21], NIGHT.sun); this.sun.intensity = PI;
+    L3(this.fill.color, [0.13, 0.115, 0.17], [0.14, 0.095, 0.24], NIGHT.fill); this.fill.intensity = PI;
+    L3(this.hemi.color, [0.35, 0.40, 0.56], [0.42, 0.33, 0.60], NIGHT.sky); L3(this.hemi.groundColor, [0.31, 0.27, 0.29], [0.40, 0.26, 0.37], NIGHT.ground); this.hemi.intensity = PI;
     // дождь: солнце за тучами — прямой свет слабее и серее, тени мягче, рассеянный свет холоднее
     const r = this.rain || 0;
     if (r > 0.002) {
@@ -140,7 +158,9 @@ export class Engine {
       g(this.sun.color, 1 - 0.55 * r, 0.6 * r); g(this.fill.color, 1 - 0.2 * r, 0.5 * r); g(this.hemi.color, 1 - 0.06 * r, 0.55 * r); g(this.hemi.groundColor, 1 - 0.1 * r, 0.5 * r);
     }
     this.sun.shadow.intensity = 1 - 0.6 * r;
-    this.sky.set(n, r, this.sunDir); this.scene.fog.color.copy(this.sky.hor); this.mistK = -1; // небо и дымка у горизонта (вид «сзади»); утренний туман перекрасит заново
+    U.uBnc.value.copy(this.sun.color).multiplyScalar(PI * Math.sin(el) * 0.34); U.uSunC.value.copy(this.sun.color).multiplyScalar(PI); U.uBnc.value.g *= 0.86; U.uBnc.value.b *= 0.74; // свет солнца, отражённый землёй (этап 22)
+    this.sky.set(n, r, this.sunDir); U.uSkyZ.value.copy(this.sky.uni.uZen.value); U.uSkyH.value.copy(this.sky.uni.uHor.value);
+    { const F = this.post && this.post.fx; if (F) { F.air.copy(this.sky.uni.uSunCol.value); F.airB.copy(this.sky.uni.uMid.value); F.airK = (1 - 0.6 * r) * (1 - 0.75 * sm(0.5, 0.9, n)); } } /* воздух (этап 22) */ this.scene.fog.color.copy(this.sky.hor); this.mistK = -1; // небо и дымка у горизонта (вид «сзади»); утренний туман перекрасит заново
   }
   // молния (этап 11.10): на миг город заливает холодный свет — рассеянный и боковой; ночью вспышка заметнее
   setFlash(f) {

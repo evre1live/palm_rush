@@ -13,7 +13,15 @@ import { rampAt } from './ramps.js';
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const DYN = 2; // порядок отрисовки подвижных объектов
 // свет ночью (этап 6): beam — сила пятна фар на дороге в полной ночи, beamLen — его длина, м (у машин потока — на 1,3 м короче)
-export const NIGHT_LIGHT = { beam: 0.92, beamLen: 12.5 };
+// hdr — во сколько раз светлеет дорога под фарами, когда у кадра есть запас по яркости (этап 22): свет умножает то, на что падает —
+// зерно асфальта и разметка видны и под фарами, а не закрашены ровным пятном; без запаса — прежнее пятно, прибавляется к цвету
+export const NIGHT_LIGHT = { beam: 0.92, beamLen: 12.5, hdr: 34, tint: [1.15, 1.6, 0.95] };
+let beamHdr = false, beamN = 0;
+export function beamMode(on) { // on — кадр рисуется с запасом по яркости (U.uHdr > 1)
+  if (!beamMat || on === beamHdr) return; beamHdr = on;
+  beamMat.blendSrc = on ? THREE.DstColorFactor : THREE.SrcAlphaFactor; beamMat.premultipliedAlpha = on; beamMat.needsUpdate = true; beamTint();
+}
+function beamTint() { if (!beamMat) return; const k = Math.max(0, beamN * NIGHT_LIGHT.beam - 0.12), T = NIGHT_LIGHT.tint; if (beamHdr) beamMat.color.setRGB(k * NIGHT_LIGHT.hdr * T[0], k * NIGHT_LIGHT.hdr * T[1], k * NIGHT_LIGHT.hdr * T[2]); else beamMat.color.setScalar(k); } // tint — ночной асфальт сиреневый, а свет фар тёплый
 let sharedMat = null, xrayMat = null, beamMat = null, blobMat = null;
 export function carMaterials() {
   if (!sharedMat) {
@@ -460,7 +468,7 @@ export class PlayerCar {
       this.cutU.uBoxOn.value.set(a ? 1 : 0, c ? 1 : 0, l ? 1 : 0); this.doors[0].visible = a; this.doors[1].visible = c; this.lid.visible = l;
     }
   }
-  setNight(n) { if (beamMat) beamMat.color.setScalar(Math.max(0, n * NIGHT_LIGHT.beam - 0.12)); } // этап 6: фары светят ярче
+  setNight(n) { beamN = n; beamTint(); } // этап 6: фары светят ярче
   // on — в машине кто-то есть: горят фары и огни; xray — силуэт сквозь дома (у машины героя)
   // разбитая фара или фонарь (этап 4): k — 0, 1 задние (+X, −X), 2, 3 передние; свечение гаснет, у двух разбитых передних — и свет на дороге
   breakLamp(k) { const g = this.lampG; if (!g || (this.broken & (1 << k))) return false; this.broken |= 1 << k; const P = g.geometry.attributes.position; for (let v = k * 4; v < k * 4 + 4; v++) P.setXYZ(v, 0, -50, 0); P.needsUpdate = true; if ((this.broken & 12) === 12 && this.beam) this.beam.visible = false; return true; }

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { MODELS, parseMesh, lodSetup } from './models.js';
 import { lightPatch, tpPatch } from './gfx.js';
+import { litPatch } from './lit.js';
 
 export const KEYS = ['hips', 'spine', 'spine1', 'spine2', 'neck', 'head', 'shL', 'aL', 'eL', 'hL', 'shR', 'aR', 'eR', 'hR', 'lL', 'kL', 'fL', 'lR', 'kR', 'fR'];
 const NK = KEYS.length, TW = 64, COL0 = 48; // ширина таблицы костей; с какой точки строки лежат цвета
@@ -88,9 +89,9 @@ function folkMat(map, mask, bones, hero = false) {
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + VS_NORMAL).replace('#include <begin_vertex>', '#include <begin_vertex>' + VS_POS);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask; varying vec3 vT0; varying vec3 vT1; varying vec3 vT2; varying vec3 vT3;')
       .replace('#include <map_fragment>', '#include <map_fragment>' + FS_TINT);
-    lightPatch(sh); if (!hero) tpPatch(sh); // сам Рико перед камерой не тает
+    lightPatch(sh); litPatch(sh, { rough: 0.58, spec: 0.8, sky: 0.8, rim: 0.55 }); if (!hero) tpPatch(sh); // сам Рико перед камерой не тает
   };
-  m.customProgramCacheKey = () => 'folk21' + (hero ? 'h' : '');
+  m.customProgramCacheKey = () => 'folk22' + (hero ? 'h' : '');
   return m;
 }
 function folkDepth(bones) {

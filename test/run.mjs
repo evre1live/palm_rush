@@ -1668,6 +1668,23 @@ await run('анимации и физика', `
   { const L = g.boats.list, need = L.filter(b => b.model === 'bt-motor' || b.model === 'bt-sail'); eq(need.length === 3 && need.every(b => b.crew), 'у моторных лодок и парусника есть рулевой: ' + need.filter(b => b.crew).length + ' из ' + need.length); }
 `);
 
+await run('свет, небо, материалы', `
+  // этап 22: блеск материалов, облака, мягкие тени, вода, настоящий свет фар, гладкие борта
+  fresh(); const E = d.engine, U = d.U, V = g.vehicles, WB = g.wallBeams, q0 = E.quality, cam0 = S.set.cam;
+  E.setQuality('min'); const k0 = U.uLitK.value.x; E.setQuality('low'); const kl = U.uLitK.value.toArray(); E.setQuality('high'); const kh = U.uLitK.value.toArray(), r0 = E.sun.shadow.radius;
+  eq(k0 === 0 && kl[0] === 1 && kl[1] === 0 && kh[1] === 1 && kh[2] === 46, 'блеск есть везде, кроме самой простой графики; мелкий рельеф — только на средней и высокой, до ' + kh[2] + ' м');
+  eq(r0 === 3 && E.sky.uni.uMid.value.r > 0 && E.sky.uni.uCover.value >= 0.35, 'на высокой графике край тени мягче вдали от предмета (радиус ' + r0 + '), у неба три цвета и облака');
+  { E.setNight(0); const day = U.uBnc.value.clone(), sun = U.uSunC.value.clone(), z = U.uSkyZ.value.clone(); E.setNight(1); const n = U.uBnc.value; eq(day.r > 0.02 && n.r < day.r * 0.5 && sun.r > U.uSunC.value.r && z.b > U.uSkyZ.value.b, 'отсвет от земли, блик солнца на воде и цвет неба в отражениях идут за временем суток'); E.setNight(E.night); }
+  // фары: у ближних машин в видах с перспективой светят по-настоящему, пятно на дороге у них не рисуется; сверху — пятно
+  { g.forceNight = 1; const c = V.spawn('coupe', null, M.VX[2] - 4.8, -90, 0, {}); tp(M.VX[2] - 2, -90); g.enter(); S.set.cam = 'iso'; g.camv.mode = 'iso'; U.uBill.value = 0; d.sim(0.6); const HL = () => U.uHl.value.map(v => v.w), my = () => WB.slots.findIndex(s => s.o === h.car);
+    const isoW = Math.max(...HL()), isoM = h.car.beam.layers.mask, isoC = WB.cones.shown; S.set.cam = 'chase'; g.camv.mode = 'chase'; U.uBill.value = 1; for (let i = 0; i < 12; i++) { U.uBill.value = 1; d.sim(0.05); }
+    const s = my(), L = s >= 0 ? U.uHl.value[s] : null, D = s >= 0 ? U.uHd.value[s] : null;
+    eq(h.car === c && isoW === 0 && isoM === 1 && isoC === 0, 'в виде сверху — пятно на дороге, лучей в воздухе нет');
+    eq(s >= 0 && L.w > 5 && h.car.beam.layers.mask === 0 && WB.cones.shown >= 2 && Math.hypot(L.x - h.car.x, L.z - h.car.z) < 3 && Math.abs(D.x - Math.sin(h.car.a)) < 0.01, 'от третьего лица фары своей машины освещают город (сила ' + (L ? L.w.toFixed(1) : '?') + ', до ' + (D ? D.z.toFixed(0) : '?') + ' м), лучей в воздухе ' + WB.cones.shown);
+    g.forceNight = 0; for (let i = 0; i < 6; i++) { U.uBill.value = 1; d.sim(0.1); } eq(Math.max(...HL()) === 0 && WB.cones.shown === 0, 'днём фары погашены'); U.uBill.value = 0; S.set.cam = cam0; g.camv.mode = 'iso'; d.sim(0.1); g.leaveCar(true); V.remove(c); g.forceNight = null; d.sim(0.1); }
+  E.setQuality(q0); d.G.nightInit = false;
+`);
+
 await run('камера и герой вблизи', `
   // этап 21: камера от третьего лица у стен, ладони, ремень, развёртка моделей, драка по очереди
   fresh(); const P = d.people, V = g.vehicles, cv = g.camv, E = d.engine; for (let i = 0; i < 450 && !(P.folk && P.types.length > 20); i++) await new Promise(r => setTimeout(r, 100));

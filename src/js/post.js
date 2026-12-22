@@ -80,7 +80,7 @@ const FS_OUT = `precision highp float; varying vec2 vUv;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom; uniform float uNight; uniform float uAspect; uniform float uVig; uniform float uGrade; uniform float uTime;
 uniform sampler2D tDepth; uniform float uRefl; uniform vec4 uHgt; uniform float uRefK; uniform float uRefMax; uniform vec3 uSky; uniform float uRain;
 uniform float uFlash; uniform float uMist; uniform vec3 uMistCol; uniform float uRays; uniform vec3 uRayCol; uniform vec3 uSunUV; uniform float uPersp; uniform float uDep; uniform vec2 uRayDir; uniform float uFilter;
-uniform mat4 uInvP; uniform mat4 uPm; uniform vec3 uUpV; uniform mat4 uInvVP; uniform vec3 uCamP;
+uniform vec4 uAir; uniform vec3 uAirB; uniform vec3 uSunD; uniform mat4 uInvP; uniform mat4 uPm; uniform vec3 uUpV; uniform mat4 uInvVP; uniform vec3 uCamP;
 uniform sampler2D tAO; uniform vec4 uAO; uniform vec4 uAOr; uniform vec2 uAOt; // затенение в углах (этап 13.2)
 ${AO_LIB}// свет в углу не пропадает, а переотражается между стенками: светлая поверхность темнеет меньше тёмной, цветная — меньше в своём цвете,
 // поэтому складка на жёлтом кузове становится гуще и оранжевее, а не серой (формула Хименеса и др., 2016)
@@ -187,6 +187,12 @@ void main(){
       c += uRayCol * uRays * lk * lk * (0.75 + 0.25 * smoothstep(0.0, 12.0, hh)) * (uPersp > 0.5 ? 0.7 : 1.0);
     }
   }
+  // воздух (этап 22): даль в сторону солнца светится его цветом, в другую — уходит в синеву неба; небо светит само (sky.js)
+  if (uPersp > 0.5 && uDep > 0.5 && uAir.w > 0.003) {
+    float dz = texture2D(tDepth, vUv).r;
+    if (dz < 0.99999) { vec4 w4 = uInvVP * vec4(vUv * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0); vec3 vd = w4.xyz / w4.w - uCamP; float L = length(vd), f = 1.0 - exp(-max(L - 6.0, 0.0) * 0.0042), s = max(dot(vd / L, uSunD), 0.0);
+      c = mix(c, uAirB, f * 0.16 * uAir.w * (1.0 - s)); c += uAir.rgb * (pow(s, 5.0) * 0.26 + pow(s, 24.0) * 0.3) * f * uAir.w; }
+  }
   // Камера с перспективой: лучи от солнца сквозь просветы неба (по глубине: небо — дальняя плоскость), только когда солнце низко
   if (uPersp > 0.5 && uDep > 0.5 && uRays > 0.003 && uSunUV.z > 0.5) {
     vec2 dv = uSunUV.xy - vUv; float acc = 0.0;
@@ -202,7 +208,7 @@ void main(){
   c = toS(c);
   // цвет: тени — в бирюзу (вечером в сирень), света — в тёплое; чуть контраста и насыщенности
   float l = dot(c, vec3(0.299, 0.587, 0.114));
-  vec3 sh = mix(vec3(0.955, 1.0, 1.045), vec3(0.99, 0.955, 1.07), uNight), hi = vec3(1.035, 1.0, 0.955);
+  vec3 sh = mix(vec3(0.955, 1.0, 1.045), vec3(0.99, 0.955, 1.07), uNight), hi = vec3(1.022, 1.0, 0.972);
   c *= mix(vec3(1.0), mix(sh, hi, smoothstep(0.08, 0.78, l)), uGrade);
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.14 * uGrade);
   l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, 1.0 + 0.09 * uGrade);
@@ -213,7 +219,7 @@ void main(){
     else if (uFilter < 2.5) c *= vec3(0.9, 1.0, 1.1);
     else if (uFilter < 3.5) c = vec3(L) * 1.02;
     else if (uFilter < 4.5) c = mix(c, vec3(L) * vec3(1.1, 0.95, 0.76), 0.6) * 0.9 + 0.055;
-    else if (uFilter > 5.5) { c *= mix(vec3(0.93, 0.965, 1.115), vec3(1.085, 0.985, 0.945), smoothstep(0.1, 0.8, L)); c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.14); } // 6 — «Неон-Бэй»: тени в фиолетово-синее, света в розово-оранжевое, цвета сочнее
+    else if (uFilter > 5.5) { c *= mix(vec3(0.95, 0.975, 1.085), vec3(1.045, 0.99, 0.962), smoothstep(0.1, 0.8, L)); c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.13); } // 6 — «Неон-Бэй»: тени в фиолетово-синее, света в розово-оранжевое, цвета сочнее
     else { float q = smoothstep(0.1, 0.85, L); c = vec3(q * q * (3.0 - 2.0 * q)); }
   }
   vec2 d = (vUv - 0.5) * vec2(clamp(uAspect, 0.6, 1.9), 1.0) / max(1.0, clamp(uAspect, 0.6, 1.9));
@@ -243,7 +249,7 @@ export class Post {
       uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.2 }, uNight: { value: 0 }, uAspect: { value: 1 }, uVig: { value: 0.16 }, uGrade: { value: 1 }, uTime: { value: 0 },
         tDepth: { value: null }, uRefl: { value: 0 }, uHgt: { value: new THREE.Vector4() }, uRefK: { value: 1 }, uRefMax: { value: 0.5 }, uSky: { value: new THREE.Color() }, uRain: U.uRain,
         uFlash: { value: 0 }, uMist: { value: 0 }, uMistCol: { value: new THREE.Color() }, uRays: { value: 0 }, uRayCol: { value: new THREE.Color() }, uSunUV: { value: new THREE.Vector3() }, uPersp: { value: 0 }, uDep: { value: 0 },
-        uRayDir: { value: new THREE.Vector2(1, 0) }, uFilter: { value: 0 },
+        uRayDir: { value: new THREE.Vector2(1, 0) }, uAir: { value: new THREE.Vector4() }, uAirB: { value: new THREE.Color() }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uFilter: { value: 0 },
         uInvP: { value: new THREE.Matrix4() }, uPm: { value: new THREE.Matrix4() }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uInvVP: { value: new THREE.Matrix4() }, uCamP: { value: new THREE.Vector3() } } });
     // затенение в углах (этап 13.2): aoOn включает engine.setQuality (высокая графика), aoK — общий множитель (карта города ставит 0)
     this.aoOn = false; this.aoK = 1; this.aoS = 1; this.aoR = [2, 1.8]; this.aoI = [2.4, 1.8]; this.aoN = 12; this.aoA = null; this.aoB = null; // aoR и aoI — радиус (м) и сила: в классическом виде и в видах с перспективой
@@ -252,7 +258,7 @@ export class Post {
     this.mAO = raw(FS_AO, { tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uPr: { value: new THREE.Vector4() }, uCz, uK: { value: new THREE.Vector4() } });
     this.mAOB = raw(FS_AOB, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() }, uCz, uTol: { value: new THREE.Vector2() } });
     Object.assign(this.mOut.uniforms, { tAO: { value: null }, uAO: { value: new THREE.Vector4() }, uAOr: { value: new THREE.Vector4(1, 1, 1, 1) }, uAOt: { value: new THREE.Vector2(1, 0) }, uCz });
-    this.fx = { flash: 0, mist: 0, mistCol: new THREE.Color(), rays: 0, rayCol: new THREE.Color(), sun: new THREE.Vector3(0, 1, 0), filter: 0 }; // свет и жизнь в кадре (этап 11.10) — заполняет main.js
+    this.fx = { flash: 0, mist: 0, mistCol: new THREE.Color(), rays: 0, rayCol: new THREE.Color(), sun: new THREE.Vector3(0, 1, 0), filter: 0, air: new THREE.Color(), airB: new THREE.Color(), airK: 0 }; // свет и жизнь в кадре (этап 11.10) — заполняет main.js
     this.depthOk = true; // буфер кадра с читаемой глубиной — для отражений в лужах
     this.rt = null; this.chain = [];
   }
@@ -329,7 +335,8 @@ export class Post {
     const F = this.fx;
     u.uFlash.value = F.flash; u.uFilter.value = F.filter || 0; u.uMist.value = F.mist; u.uMistCol.value.copy(F.mistCol); u.uRays.value = F.rays; u.uRayCol.value.copy(F.rayCol);
     u.uPersp.value = ortho ? 0 : 1; u.uDep.value = this.rt.depthTexture ? 1 : 0; u.tDepth.value = this.rt.depthTexture || null;
-    if (this.rt.depthTexture && (F.mist > 0.003 || F.rays > 0.003)) { u.uInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.uCamP.value.setFromMatrixPosition(camera.matrixWorld);
+    u.uAir.value.set(F.air.r, F.air.g, F.air.b, ortho ? 0 : F.airK); u.uAirB.value.copy(F.airB); u.uSunD.value.copy(F.sun);
+    if (this.rt.depthTexture && (F.mist > 0.003 || F.rays > 0.003 || !ortho)) { u.uInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.uCamP.value.setFromMatrixPosition(camera.matrixWorld);
       _q.copy(F.sun).transformDirection(camera.matrixWorldInverse); { const l = Math.hypot(_q.x, _q.y) || 1; u.uRayDir.value.set(_q.x / l, _q.y / l); } } // направление на солнце в кадре
     if (!ortho && F.rays > 0.003) { _p.copy(camera.position).addScaledVector(F.sun, 1000); _q.copy(_p).applyMatrix4(camera.matrixWorldInverse); _p.project(camera);
       u.uSunUV.value.set(_p.x * 0.5 + 0.5, _p.y * 0.5 + 0.5, _q.z < 0 ? 1 : 0); } else u.uSunUV.value.z = 0;
