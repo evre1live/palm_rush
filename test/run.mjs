@@ -1668,6 +1668,18 @@ await run('анимации и физика', `
   { const L = g.boats.list, need = L.filter(b => b.model === 'bt-motor' || b.model === 'bt-sail'); eq(need.length === 3 && need.every(b => b.crew), 'у моторных лодок и парусника есть рулевой: ' + need.filter(b => b.crew).length + ' из ' + need.length); }
 `);
 
+await run('брызги на воде', `
+  // 0.27.1: брызги гидроцикла висели серыми шарами на высоте тротуара — пол у облачков был один на всех
+  fresh(); g.police.off = true; const F = g.fleet, b = F.list.find(q => q.kind === 'jetski'), X = g.dfx, D = X.drops; b.x = 168; b.z = 34; b.a = Math.PI; b.vx = 0; b.vz = -16; b.w = 0;
+  const run1 = (dt) => { D.i = 0; F.acc = {}; const i0 = g.fx.smoke.i; for (let i = 0; i < Math.round(1 / dt); i++) { b.vz = -16; b.speed = 16; F.spray(b, dt); } return [D.i, g.fx.smoke.i - i0]; };
+  const [n60, s60] = run1(1 / 60), [n20, s20] = run1(1 / 20), Y = Array.from({ length: Math.min(D.i, 300) }, (_, i) => D.p.getY(i));
+  eq(n60 > 300 && Math.abs(n60 - n20) < n60 * 0.05, 'капель за секунду хода поровну при 60 и 20 кадрах: ' + n60 + ' и ' + n20);
+  eq(s60 === 0 && s20 === 0 && Y.every(y => y > M.WATER_Y && y < M.WATER_Y + 0.3), 'дымных облачков из-под носа нет, капли рождаются у самой воды');
+  eq(D.mat.vertexShader.includes('position.y < -1.0 ? ' + (M.WATER_Y + 0.04).toFixed(2)) && g.fx.smoke.mat.vertexShader.includes('position.y < -1.0'), 'пол у облачков над водой — её гладь, а не тротуар');
+  { const t = b.nav.children[2]; eq(t.position.y < 0.5 && t.position.z < -b.len * 0.45, 'кормовой огонь гидроцикла — на корме, а не на спине у Рико'); }
+  F.respawn(b);
+`);
+
 await run('Оушен-драйв вблизи', `
   // этап 23: показательная улица — дома из деталей, комнаты за стеклом, террасы, пальмы с настоящими листьями, предметы Tripo
   fresh(); const O = d.OCEAN, R = O.OCEAN, C = O.OCEAN_STAT, L = O.ch, inR = (x, z) => x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1; for (let i = 0; i < 600 && !O.ocean.on; i++) await new Promise(r => setTimeout(r, 100));

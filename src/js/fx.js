@@ -329,9 +329,10 @@ float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main(){
   float e = 1.0 - abs(vUv.y * 2.0 - 1.0), n = vn(vec2(vUv.x * 22.0 - uTime * 1.4, vUv.y * 7.0)) * 0.6 + vn(vec2(vUv.x * 55.0 - uTime * 2.3, vUv.y * 15.0)) * 0.4;
-  float foam = (smoothstep(0.3, 0.0, e) * 0.6 * (1.0 - vUv.x) + smoothstep(0.45, 1.0, e) * (1.0 - vUv.x) * 0.95) * smoothstep(0.3, 0.72, n + 0.3 * (1.0 - vUv.x));
+  float rg = vn(vec2(vUv.x * 40.0 - uTime * 1.7, vUv.y * 4.0)) * 0.12, ed = smoothstep(0.0, 0.10 + rg, e) * smoothstep(0.36, 0.12, e); // «усы»: мягкие с обеих сторон, рваные — без прямого края ленты
+  float foam = (ed * 0.75 * (1.0 - vUv.x) + smoothstep(0.42, 1.0, e + rg - 0.06) * (1.0 - vUv.x) * 0.95) * smoothstep(0.32, 0.74, n + 0.24 * (1.0 - vUv.x));
   float a = min(0.95, foam * pow(1.0 - vUv.x, uP) * smoothstep(0.0, 0.06, vUv.x + 0.02) * 0.8 * uK);
-  gl_FragColor = vec4(mix(vec3(0.96, 0.98, 1.0), vec3(0.3, 0.34, 0.48), uNight), a);
+  gl_FragColor = vec4(mix(vec3(0.96, 0.98, 1.0), vec3(0.13, 0.16, 0.25), uNight), a);
   #include <colorspace_fragment>
 }`, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
 }

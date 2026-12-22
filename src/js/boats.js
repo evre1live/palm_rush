@@ -84,7 +84,7 @@ export class Boat {
   // ходовые огни (горят вечером и ночью): слева у носа красный, справа зелёный, на корме белый
   navLights() {
     const g = this.nav = new THREE.Group(), L = this.len / 2, W = this.wid / 2, geo = new THREE.SphereGeometry(0.09, 6, 4), top = this.kind === 'jetski' ? 0.55 : 0.62;
-    for (const [x, y, z, c] of [[-W * 0.62, top, L * 0.42, 0xff3040], [W * 0.62, top, L * 0.42, 0x30ff70], [0, top + 0.35, -L * 0.82, 0xfff4e0]]) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); m.position.set(x, y, z); m.material.clippingPlanes = this.clip; m.material.clipIntersection = true; g.add(m); }
+    for (const [x, y, z, c] of [[-W * 0.62, top, L * 0.42, 0xff3040], [W * 0.62, top, L * 0.42, 0x30ff70], [0, this.kind === 'jetski' ? 0.34 : top + 0.35, -L * (this.kind === 'jetski' ? 0.99 : 0.82), 0xfff4e0]]) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); m.position.set(x, y, z); m.scale.setScalar(this.kind === 'jetski' ? 0.5 : 0.8); m.material.clippingPlanes = this.clip; m.material.clipIntersection = true; g.add(m); }
     g.visible = false; this.group.add(g);
   }
   // мигалка: на дуге над ветровым стеклом; у своей модели полицейского катера — на крыше рубки, где её огни (этап 9)
@@ -230,7 +230,7 @@ class Trail {
 // ---------- лодки города: у причалов, у героя, полиция ----------
 export class Fleet {
   constructor(game) {
-    this.g = game; this.list = []; this.cops = []; this.t = 0; this.spawnT = 0; this.ringT = 0; this.sprayT = 0;
+    this.g = game; this.list = []; this.cops = []; this.t = 0; this.spawnT = 0; this.ringT = 0;
     this.moors = mooring();
     for (const m of this.moors) this.list.push(new Boat(game.engine.scene, m.kind, m.x, m.z, m.a, { home: m }));
     this.stats = { boarded: 0, copBoats: 0, shots: 0, rams: 0 };
@@ -254,16 +254,27 @@ export class Fleet {
     for (const b of this.list) if (!b.driver && b !== mine && Math.hypot(b.x - b.home.x, b.z - b.home.z) > 6 && Math.hypot(hero.x - b.x, hero.z - b.z) > 140 && Math.hypot(hero.x - b.home.x, hero.z - b.home.z) > 140) this.respawn(b);
     // брызги и кольца у лодки героя
     if (mine) {
-      if (mine.speed > 6 && !mine.under) { this.sprayT -= dt; if (this.sprayT <= 0) { this.sprayT = 0.045; this.spray(mine); } } // под мостом брызг не видно
+      if (mine.speed > 6 && !mine.under) { this.spray(mine, dt); } // под мостом брызг не видно
       if (mine.impact > 3) g.boats.ring(mine.x, mine.z); // удар — круг по воде
     }
     this.police(dt, hero, stars);
     { const on = g.night > 0.35; if (on !== this.navOn) { this.navOn = on; for (const b of this.list) b.nav.visible = on; } for (const c of this.cops) c.nav.visible = on; } // ходовые огни
   }
-  spray(b) {
-    const g = this.g, fx = Math.sin(b.a), fz = Math.cos(b.a), lx = fz, lz = -fx, k = clamp(b.speed / b.S.vmax, 0, 1), f = b.len * 0.28, sm = g.fx.smoke;
-    for (const s of [-1, 1]) { const x = b.x + fx * f + lx * s * b.wid * 0.5, z = b.z + fz * f + lz * s * b.wid * 0.5; sm.add(g.fx.t, x, WATER_Y + 0.25, z, lx * s * (1.5 + 2 * k) - fx * 1.5, 1.2 + 1.6 * k, lz * s * (1.5 + 2 * k) - fz * 1.5, 0.55, 0.35, 1.3, 0.95, 0.98, 1, 0.42 * k + 0.12); }
-    if (Math.abs(b.w) > 0.6 && b.speed > 9) { const x = b.x - fx * b.len * 0.4, z = b.z - fz * b.len * 0.4, s = Math.sign(b.w); sm.add(g.fx.t, x, WATER_Y + 0.3, z, -lx * s * 4, 2.2, -lz * s * 4, 0.7, 0.5, 2.2, 0.95, 0.98, 1, 0.4); } // веер в заносе (концепт 06)
+  // брызги: по бокам носа корпус разваливает воду на две стороны — капли летят дугой и падают, у самого борта — мелкая
+  // пена; за кормой гидроцикла бьёт струя водомёта, в заносе корма бросает веер наружу. Считается по секундам хода, а не по кадрам, и
+  // место размазано вдоль пройденного за кадр пути — при любой частоте кадров это полоса, а не цепочка шаров
+  spray(b, dt) {
+    const X = this.g.dfx, D = X.drops, t = X.t, R = Math.random, fx = Math.sin(b.a), fz = Math.cos(b.a), lx = fz, lz = -fx, k = clamp(b.speed / b.S.vmax, 0, 1), W = b.wid, L = b.len, y = WATER_Y + 0.06, big = b.kind === 'jetski' ? 1 : 1.35;
+    const at = (f, s) => { const q = R() * dt; return [b.x + fx * f + lx * s - b.vx * q, b.z + fz * f + lz * s - b.vz * q]; };
+    const n = (key, rate) => { const a = (this.acc || (this.acc = {})), v = (a[key] || 0) + rate * dt, m = Math.min(60, Math.floor(v)); a[key] = v - Math.floor(v); return m; };
+    X.dropT = t + 1.2;
+    for (const s of [-1, 1]) {
+      for (let i = n('b' + s, (120 + 300 * k) * k); i > 0; i--) { const u = R(), [x, z] = at(L * (0.30 - 0.42 * u), s * W * (0.34 + 0.16 * u)), o = (1.4 + 3.4 * k) * (0.45 + 0.75 * R()), up = (1.0 + 2.5 * k) * (0.35 + 0.8 * R()) * big, c = 0.82 + 0.16 * R();
+        D.add(t, x, y, z, lx * s * o + b.vx * 0.30, up, lz * s * o + b.vz * 0.30, 0.36 + up * 0.13, 0.022 * big, (0.035 + 0.06 * R() * R()) * big, c * 0.95, c, c, 0.35 + 0.4 * R()); }
+      for (let i = n('m' + s, 300 * k); i > 0; i--) { const u = R(), [x, z] = at(L * (0.26 - 0.7 * u), s * W * (0.42 + 0.12 * R())), o = 0.7 + 1.7 * R(); D.add(t, x, y, z, lx * s * o + b.vx * 0.12, 0.25 + 0.7 * R(), lz * s * o + b.vz * 0.12, 0.25 + 0.25 * R(), 0.03, (0.05 + 0.05 * R()) * big, 0.88, 0.96, 0.98, 0.22 + 0.25 * R()); } // мелкая пена у борта
+    }
+    if (b.kind === 'jetski') for (let i = n('j', 240 * k); i > 0; i--) { const [x, z] = at(-L * 0.5, (R() - 0.5) * W * 0.3), up = (1.6 + 2.6 * k) * (0.5 + 0.6 * R()); D.add(t, x, y + 0.05, z, -fx * (1 + 2 * R()) + b.vx * 0.42 + lx * (R() - 0.5) * 1.1, up, -fz * (1 + 2 * R()) + b.vz * 0.42 + lz * (R() - 0.5) * 1.1, 0.35 + up * 0.13, 0.025, 0.04 + 0.05 * R(), 0.9, 0.96, 0.98, 0.35 + 0.35 * R()); }
+    if (Math.abs(b.w) > 0.6 && b.speed > 9) { const s = Math.sign(b.w); for (let i = n('t', 420 * Math.min(1.4, Math.abs(b.w))); i > 0; i--) { const [x, z] = at(-L * (0.22 + 0.26 * R()), -s * W * 0.45), o = 3.2 + 4.2 * R(), up = 1.6 + 2.8 * R(); D.add(t, x, y, z, -lx * s * o + b.vx * 0.3, up, -lz * s * o + b.vz * 0.3, 0.4 + up * 0.13, 0.025 * big, (0.045 + 0.07 * R() * R()) * big, 0.9, 0.96, 0.98, 0.35 + 0.4 * R()); } } // веер в заносе (концепт 06)
   }
   // новая игра: лодки — к причалам, полиция на воде — прочь
   reset() { this.clearCops(); for (const b of this.list) { b.driver = null; this.respawn(b); } this.grab = 0; }

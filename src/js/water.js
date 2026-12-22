@@ -146,6 +146,7 @@ ${SWELL_GLSL}`)
       float glint = pow(max(dot(nrm, Hh), 0.0), uBill > 0.5 ? 170.0 : 90.0) * smoothstep(0.02, 0.2, L.y) * (uBill > 0.5 ? 0.8 : 1.0); // вскользь блик шире — уже и тише, чтобы искрил, а не лежал пятном
       float day = 1.0 - 0.75 * uNight;
       wc *= 1.0 + dif * (dif > 0.0 ? 1.5 : 1.1) * day; // тень мягче света: впадины не чернеют
+      if (uBill > 0.5) glint = 0.0; // в видах с перспективой блик считает рябь ниже: широкий блик волны ложился бежевыми пятнами
       wc += vec3(1.0, 0.92, 0.78) * glint * 0.55 * day * op * (1.0 - 0.7 * uRain);
       wc += vec3(0.10, 0.15, 0.14) * smoothstep(0.5, 1.0, sw.x / (0.25 * op * (1.0 + ${SWELL.rain.toFixed(2)} * uRain) + 0.001)) * day * op;
       swShade = glint * day * op;
@@ -199,7 +200,7 @@ ${SWELL_GLSL}`)
     float wf = (0.02 + 0.98 * pow(1.0 - max(dot(gWN, wV), 0.0), 5.0)) * gWO; vec3 ws = mix(uSkyH, uSkyZ, smoothstep(0.0, 0.5, wR.y + 0.12));
     outgoingLight = mix(outgoingLight, mix(ws, ws * outgoingLight * 1.9, 0.45), clamp(wf * 0.85, 0.0, 0.52)); // небо в воде остаётся бирюзовым
     float wn = max(dot(gWN, wH), 0.0), sp = pow(wn, 900.0) * 5.5 + pow(wn, 140.0) * 0.35;
-    outgoingLight += uSunC * sp * gWO * (1.0 - 0.85 * uRain) * (0.35 + 0.65 * pow(1.0 - max(wV.y, 0.0), 2.0));
+    outgoingLight += uSunC * sp * gWO * (1.0 - smoothstep(0.1, 0.7, uRain)) * (1.0 - 0.35 * uNight) * (0.35 + 0.65 * pow(1.0 - max(wV.y, 0.0), 2.0));
   }
   #include <opaque_fragment>`);
     sh.uniforms.uSkyZ = U.uSkyZ; sh.uniforms.uSkyH = U.uSkyH; sh.uniforms.uLitK = U.uLitK; sh.uniforms.uSunC = U.uSunC;

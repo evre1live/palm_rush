@@ -1,6 +1,6 @@
 // Мелочи езды: следы и дым шин в заносе, искры при ударе, дымок из-под капота у битой машины.
 import * as THREE from 'three';
-import { surfaceR, CURB } from './map.js';
+import { surfaceR, CURB, WATER_Y } from './map.js';
 import { U, addKeepA } from './gfx.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -8,7 +8,9 @@ const NQ = 900; // звеньев следа в запасе: старые за�
 
 // облачка-точки: дым (обычное смешение) и искры (сложение, падают).
 // o.g — своё ускорение падения (брызги воды: обычное смешение, но падают); o.hold — точка не тает сразу, а держится почти всю жизнь
-// и гаснет в конце (след от пули)
+// и гаснет в конце (след от пули); o.streak — капля вытянута вдоль полёта (брызги из-под лодки).
+// Облачко не проваливается под землю: пол — у дороги; у того, что родилось у воды (ниже −1 м), пол — её гладь. Раньше пол был один на всех,
+// и брызги гидроцикла поднимало с воды на высоту тротуара — серые шары висели в воздухе
 export class Puffs {
   constructor(scene, n, add, o = {}) {
     this.n = n; this.i = 0;
@@ -17,13 +19,14 @@ export class Puffs {
     this.p = A('position', 3); this.v = A('aV', 3); this.b = A('aB', 2); this.s = A('aS', 2); this.c = A('aC', 4);
     for (let i = 0; i < n; i++) this.b.setXY(i, -1e6, 1);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: 0 }, uPx: { value: 30 }, uG: { value: o.g != null ? o.g : add ? 9 : 0 }, uLit: { value: 1 }, uPersp: { value: 0 }, uHold: { value: o.hold ? 1 : 0 } },
-      vertexShader: `attribute vec3 aV; attribute vec2 aB; attribute vec2 aS; attribute vec4 aC; uniform float uT; uniform float uPx; uniform float uG; uniform float uLit; uniform float uPersp; uniform float uHold; varying vec4 vC;
+      uniforms: { uT: { value: 0 }, uPx: { value: 30 }, uG: { value: o.g != null ? o.g : add ? 9 : 0 }, uLit: { value: 1 }, uPersp: { value: 0 }, uHold: { value: o.hold ? 1 : 0 }, uStreak: { value: o.streak ? 1 : 0 } },
+      vertexShader: `attribute vec3 aV; attribute vec2 aB; attribute vec2 aS; attribute vec4 aC; uniform float uT; uniform float uPx; uniform float uG; uniform float uLit; uniform float uPersp; uniform float uHold; uniform float uStreak; varying vec4 vC; varying vec3 vDr;
 void main(){ float age = uT - aB.x, k = clamp(age / aB.y, 0.0, 1.0), live = step(0.0, age) * step(age, aB.y);
-  vec3 p = position + aV * age * (1.0 - 0.4 * k); p.y -= 0.5 * uG * age * age; p.y = max(p.y, 0.04);
+  vec3 p = position + aV * age * (1.0 - 0.4 * k); p.y -= 0.5 * uG * age * age; p.y = max(p.y, position.y < -1.0 ? ${(WATER_Y + 0.04).toFixed(2)} : 0.04);
   vC = vec4(aC.rgb * uLit, aC.a * live * mix((1.0 - k) * smoothstep(0.0, 0.1, k), 1.0 - smoothstep(0.8, 1.0, k), uHold));
-  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(1.0, mix(aS.x, aS.y, sqrt(k)) * uPx / (uPersp > 0.5 ? max(0.6, -mv.z) : 1.0)) * live; }`, // с перспективой — меньше вдали
-      fragmentShader: `varying vec4 vC; void main(){ float a = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)); if (a * vC.a < 0.004) discard; gl_FragColor = vec4(vC.rgb, vC.a * a);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(1.0, mix(aS.x, aS.y, sqrt(k)) * uPx / (uPersp > 0.5 ? max(0.6, -mv.z) : 1.0)) * live; vDr = vec3(1.0, 0.0, 1.0);
+  if (uStreak > 0.5) { vec3 w = aV * (1.0 - 0.8 * k); w.y -= uG * age; vec3 q = mat3(modelViewMatrix) * w; float l = length(q.xy); vDr = vec3(l > 0.01 ? q.xy / l : vec2(0.0, 1.0), 1.0 + min(l * 0.35, 2.2)); gl_PointSize *= vDr.z; } }`, // с перспективой — меньше вдали
+      fragmentShader: `varying vec4 vC; varying vec3 vDr; void main(){ vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); q = vec2(dot(q, vDr.xy), (q.y * vDr.x - q.x * vDr.y) * vDr.z); float a = smoothstep(0.5, 0.1, length(q)); if (a * vC.a < 0.004) discard; gl_FragColor = vec4(vC.rgb, vC.a * a);
 #include <colorspace_fragment>
 }`,
       transparent: true, depthWrite: false, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -57,6 +60,7 @@ export class DriveFx {
     });
     this.marks = new THREE.Mesh(g, this.markMat); this.marks.frustumCulled = false; this.marks.renderOrder = 2; scene.add(this.marks);
     this.smoke = new Puffs(scene, 140, false); this.spark = new Puffs(scene, 160, true);
+    this.drops = new Puffs(scene, 1500, false, { g: 9.8, streak: true }); this.drops.pts.visible = false; this.dropT = 0; // капли из-под лодки: летят дугой и падают в воду
   }
   // звено следа колеса i: от прошлой точки до нынешней
   mark(i, x, z, y, dx, dz, w, a) {
@@ -119,6 +123,7 @@ export class DriveFx {
     const cam = engine.camera, Hp = (engine.viewport ? engine.viewport.h : engine.height) * engine.pixelRatio, persp = !cam.isOrthographicCamera;
     const px = persp ? Hp * cam.projectionMatrix.elements[5] / 2 : Hp / Math.max(1e-3, cam.top - cam.bottom); // точек на метр (с перспективой — на метр на расстоянии 1 м)
     this.smoke.flush(t, px, 1 - 0.4 * night, persp); this.spark.flush(t, px, 1, persp);
+    if (this.drops.pts.visible = t < this.dropT) this.drops.flush(t, px, 1 - 0.62 * night, persp);
   }
   clear() { for (let i = 0; i < NQ * 4; i++) this.mm.setXY(i, -1e6, 0); this.dirtyM = true; for (const s of this.last) if (s) s.on = false; }
 }
