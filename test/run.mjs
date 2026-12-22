@@ -1283,7 +1283,7 @@ await run('виды камеры', `
     g.pickups.update(0.1, h.x + 60, h.z + 60, 0.1, () => false); const ok = !a.sp.visible && b.sp.visible; g.pickups.remove(a); g.pickups.remove(b); S.set.cam = 'iso'; aimNow(1);
     eq(ok, 'от третьего лица значок у самой камеры (аптечка) прячется и не заслоняет экран; дальше — виден'); }
   // этап 13.3: окна на северных и западных стенах (в классике их не видно, от третьего лица стены были гладкими); город тот же
-  { const n = d.CAMVIEW.BACKWIN.n, sw = d.SHOP.SHOP_WINS.length; eq(n > 1500 && sw === 193, 'окна на северных и западных стенах домов: ' + n + '; витрин на фасадах — те же ' + sw); }
+  { const n = d.CAMVIEW.BACKWIN.n, sw = d.SHOP.SHOP_WINS.length; eq(n > 1500 && sw === 201, 'окна на северных и западных стенах домов: ' + n + '; витрин на фасадах ' + sw + ' (с этапа 23 — и на Оушен-драйв)'); }
   S.set.cam = 'iso'; aimNow(1);
 `);
 
@@ -1666,6 +1666,24 @@ await run('анимации и физика', `
   // декоративные лодки: у моторных и парусника есть рулевой
   for (let i = 0; i < 450 && !g.boats.list.some(b => b.model); i++) await new Promise(r => setTimeout(r, 100)); /* модели лодок грузятся после людей */
   { const L = g.boats.list, need = L.filter(b => b.model === 'bt-motor' || b.model === 'bt-sail'); eq(need.length === 3 && need.every(b => b.crew), 'у моторных лодок и парусника есть рулевой: ' + need.filter(b => b.crew).length + ' из ' + need.length); }
+`);
+
+await run('Оушен-драйв вблизи', `
+  // этап 23: показательная улица — дома из деталей, комнаты за стеклом, террасы, пальмы с настоящими листьями, предметы Tripo
+  fresh(); const O = d.OCEAN, R = O.OCEAN, C = O.OCEAN_STAT, L = O.ch, inR = (x, z) => x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1; for (let i = 0; i < 600 && !O.ocean.on; i++) await new Promise(r => setTimeout(r, 100));
+  const lay = (k) => L.filter(q => q.k === k), tri = (k) => lay(k).reduce((a, q) => a + q.m.geometry.attributes.position.count / 3, 0);
+  eq(C.houses === 6 && C.rooms > 200 && C.palms >= 14 && tri('room') > 400, 'домов ' + C.houses + ', окон с комнатами ' + C.rooms + ', пальм с листочками ' + C.palms);
+  eq(tri('fine') < 420000 && lay('fine').every(q => inR(q.x, q.z) || q.r > 5), 'мелких деталей ' + Math.round(tri('fine') / 1000) + ' тыс. треугольников — в пределах');
+  eq(O.ocean.on && Object.values(O.OCEAN_SPOTS).every(l => l.length > 0) && Object.values(O.OCEAN_SPOTS).flat().every(q => q.x > R.x0 - 8 && q.x < R.x1 && q.z > R.z0 - 3 && q.z < R.z1 + 3), 'девять видов предметов пришли моделями: ' + Object.values(O.OCEAN_SPOTS).flat().length + ' мест');
+  // вдали мелочь прячется, вместо подробных пальм — прежние; в классике видно подробные
+  { const cam = (x, z) => ({ position: { x, z } }); d.world.lodPass(cam(364, -80), 300, 0); const f1 = lay('fine').filter(q => q.m.visible).length, a1 = lay('far').filter(q => q.m.visible).length; d.world.lodPass(cam(-150, 0), 300, 0); const f2 = lay('fine').filter(q => q.m.visible).length, a2 = lay('far').filter(q => q.m.visible).length;
+    let mix = 0, sw = 0; for (let z = -300; z < 200; z += 6) { d.world.lodPass(cam(366, z), 300, 0); for (const q of lay('far')) { const p = lay('fine').find(w => w.m.name.slice(5) === q.m.name.slice(4)); if (p && p.m.visible && q.m.visible) mix++; if (q.m.visible) sw++; } } d.world.lodPass(null, 300, 0);
+    eq(f1 >= 4 && a1 <= lay('far').length - 4 && f2 === 0 && mix === 0 && sw > 20 && lay('fine').every(q => q.m.visible) && lay('far').every(q => !q.m.visible), 'рядом — подробное, вдали — простое, вместе не бывают (кусков ' + f1 + ', замен вдоль улицы ' + sw + ')'); }
+  // к двери «Соланы» можно подойти, место отдыха — на тротуаре
+  { const p = d.PLACES.find(q => q.id === 'home'); tp(p.x, p.z); d.sim(0.1); h.a = -Math.PI / 2; g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx: -1, mz: 0, mag: 1, fire: false, run: false }); d.sim(2.2); g.auto = null; const reach = p.x - h.x;
+    eq(M.surface(p.x, p.z) === 'walk' && reach > 3.6 && reach < 6.5 && Math.abs(h.z - p.z) < 0.6, 'от тротуара до двери «Соланы» проход свободен: ' + reach.toFixed(1) + ' м'); }
+  { const W = d.SHOP.SHOP_WINS.filter(w => inR(w.x + 3, w.z)); const w = W[0]; eq(W.length >= 10 && w && g.shopGlass.find(w.x, w.y, w.z) === w && g.shopGlass.smash(w) === true && w.broken, 'витрин на улице ' + W.length + ', они бьются'); if (w && g.shopGlass.fix) g.shopGlass.fix(w); }
+  eq(d.U.uOc.value.x === R.x0 && d.U.uOcK.value.x < d.U.uOcK.value.y, 'узор тротуара — только на показательной улице');
 `);
 
 await run('свет, небо, материалы', `

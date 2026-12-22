@@ -889,6 +889,335 @@
    "door": 0.0,
    "name": "Антикрыло"
   },
+  "pd-retiree": {
+   "id": "pd-retiree",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4990,
+   "verts": 3256,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.72,
+   "native": {
+    "top": "5ccec9",
+    "bottom": "477071",
+    "skin": "e58e54",
+    "hair": "70543c"
+   },
+   "name": "Пенсионер"
+  },
+  "pd-jogger": {
+   "id": "pd-jogger",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4954,
+   "verts": 3592,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.68,
+   "native": {
+    "top": "84ddc3",
+    "bottom": "588ffe",
+    "skin": "eaa074",
+    "hair": "754823"
+   },
+   "name": "Бегунья"
+  },
+  "pd-surfer": {
+   "id": "pd-surfer",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4934,
+   "verts": 3677,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.8,
+   "native": {
+    "top": "7fe3ca",
+    "bottom": "4f99f4",
+    "skin": "c47549",
+    "hair": "7b3e25"
+   },
+   "name": "Сёрфер"
+  },
+  "pd-yuppie": {
+   "id": "pd-yuppie",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4986,
+   "verts": 3639,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.72,
+   "native": {
+    "top": "68d79e",
+    "bottom": "4d90ea",
+    "skin": "d7824c",
+    "hair": "4d3731"
+   },
+   "name": "Деловая дама"
+  },
+  "oc-trolley": {
+   "id": "oc-trolley",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 6408,
+   "verts": 5944,
+   "bin": 115760,
+   "tex": 1024,
+   "webp": 132574,
+   "webpS": 57374,
+   "box": [
+    -0.32,
+    -0.63,
+    0.33,
+    0.64
+   ],
+   "wall": [
+    -0.3,
+    -0.56,
+    0.3,
+    0.56
+   ],
+   "H": 1.87,
+   "roofY": 1.02,
+   "cWall": "cfae6d",
+   "cRoof": "877357",
+   "door": 0.0,
+   "name": "Багажная тележка отеля"
+  },
+  "oc-menu": {
+   "id": "oc-menu",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 6654,
+   "verts": 5495,
+   "bin": 111400,
+   "tex": 1024,
+   "webp": 118826,
+   "webpS": 52158,
+   "box": [
+    -0.42,
+    -0.47,
+    0.61,
+    0.44
+   ],
+   "wall": [
+    -0.19,
+    -0.42,
+    0.19,
+    0.42
+   ],
+   "H": 1.27,
+   "roofY": 1.24,
+   "cWall": "7ecec4",
+   "cRoof": "74b5ad",
+   "door": 0.0,
+   "name": "Стойка с меню"
+  },
+  "oc-cafe": {
+   "id": "oc-cafe",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 6972,
+   "verts": 4824,
+   "bin": 104584,
+   "tex": 1024,
+   "webp": 122818,
+   "webpS": 50980,
+   "box": [
+    -0.31,
+    -0.78,
+    0.32,
+    0.78
+   ],
+   "wall": [
+    -0.31,
+    -0.77,
+    0.31,
+    0.77
+   ],
+   "H": 1.1,
+   "roofY": 0.76,
+   "cWall": "cd9c53",
+   "cRoof": "c79581",
+   "door": 0.0,
+   "name": "Столик кафе"
+  },
+  "oc-meter": {
+   "id": "oc-meter",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 6595,
+   "verts": 4411,
+   "bin": 96954,
+   "tex": 1024,
+   "webp": 68434,
+   "webpS": 30386,
+   "box": [
+    -0.32,
+    -0.24,
+    0.27,
+    0.25
+   ],
+   "wall": [
+    -0.2,
+    -0.11,
+    0.2,
+    0.11
+   ],
+   "H": 1.57,
+   "roofY": 1.44,
+   "cWall": "66656b",
+   "cRoof": "878888",
+   "door": 0.0,
+   "name": "Паркомат"
+  },
+  "oc-agave": {
+   "id": "oc-agave",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 6906,
+   "verts": 5455,
+   "bin": 112392,
+   "tex": 1024,
+   "webp": 79342,
+   "webpS": 35258,
+   "box": [
+    -0.79,
+    -0.73,
+    0.77,
+    0.8
+   ],
+   "wall": [
+    -0.72,
+    -0.55,
+    0.72,
+    0.55
+   ],
+   "H": 1.82,
+   "roofY": 1.08,
+   "cWall": "51b184",
+   "cRoof": "205722",
+   "door": 0.0,
+   "name": "Кадка со стрелицией"
+  },
+  "oc-cart": {
+   "id": "oc-cart",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 6727,
+   "verts": 5333,
+   "bin": 109734,
+   "tex": 1024,
+   "webp": 101500,
+   "webpS": 45044,
+   "box": [
+    -0.58,
+    -1.27,
+    0.58,
+    0.84
+   ],
+   "wall": [
+    -0.57,
+    -0.67,
+    0.57,
+    0.67
+   ],
+   "H": 2.37,
+   "roofY": 2.22,
+   "cWall": "d0b795",
+   "cRoof": "ca8fa3",
+   "door": 0.0,
+   "name": "Тележка мороженщика"
+  },
+  "oc-valet": {
+   "id": "oc-valet",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 6492,
+   "verts": 5461,
+   "bin": 109988,
+   "tex": 1024,
+   "webp": 111516,
+   "webpS": 48190,
+   "box": [
+    -0.47,
+    -0.67,
+    0.5,
+    0.39
+   ],
+   "wall": [
+    -0.46,
+    -0.38,
+    0.46,
+    0.38
+   ],
+   "H": 1.82,
+   "roofY": 1.2,
+   "cWall": "1c9b92",
+   "cRoof": "909876",
+   "door": 0.0,
+   "name": "Стойка парковщика"
+  },
+  "oc-sofa": {
+   "id": "oc-sofa",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 6637,
+   "verts": 6379,
+   "bin": 122790,
+   "tex": 1024,
+   "webp": 117314,
+   "webpS": 51678,
+   "box": [
+    -0.77,
+    -0.77,
+    0.76,
+    0.77
+   ],
+   "wall": [
+    -0.69,
+    -0.76,
+    0.69,
+    0.76
+   ],
+   "H": 0.97,
+   "roofY": 0.55,
+   "cWall": "cd8455",
+   "cRoof": "ab9271",
+   "door": 0.0,
+   "name": "Диванчик на террасе"
+  },
+  "oc-monstera": {
+   "id": "oc-monstera",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 6763,
+   "verts": 5955,
+   "bin": 118034,
+   "tex": 1024,
+   "webp": 89622,
+   "webpS": 39868,
+   "box": [
+    -0.5,
+    -0.36,
+    0.64,
+    0.44
+   ],
+   "wall": [
+    -0.32,
+    -0.35,
+    0.32,
+    0.35
+   ],
+   "H": 1.27,
+   "roofY": 0.61,
+   "cWall": "53a410",
+   "cRoof": "659937",
+   "door": 0.0,
+   "name": "Ящик с зеленью"
+  },
   "taxi-palma": {
    "id": "taxi-palma",
    "group": "taxi",
@@ -5756,74 +6085,6 @@
    "W": 2.3,
    "H": 0.514,
    "name": "Пеликан в полёте"
-  },
-  "pd-retiree": {
-   "id": "pd-retiree",
-   "group": "person",
-   "kind": "folk",
-   "tris": 4990,
-   "verts": 3256,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.72,
-   "native": {
-    "top": "5ccec9",
-    "bottom": "477071",
-    "skin": "e58e54",
-    "hair": "70543c"
-   },
-   "name": "Пенсионер"
-  },
-  "pd-jogger": {
-   "id": "pd-jogger",
-   "group": "person",
-   "kind": "folk",
-   "tris": 4954,
-   "verts": 3592,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.68,
-   "native": {
-    "top": "84ddc3",
-    "bottom": "588ffe",
-    "skin": "eaa074",
-    "hair": "754823"
-   },
-   "name": "Бегунья"
-  },
-  "pd-surfer": {
-   "id": "pd-surfer",
-   "group": "person",
-   "kind": "folk",
-   "tris": 4934,
-   "verts": 3677,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.8,
-   "native": {
-    "top": "7fe3ca",
-    "bottom": "4f99f4",
-    "skin": "c47549",
-    "hair": "7b3e25"
-   },
-   "name": "Сёрфер"
-  },
-  "pd-yuppie": {
-   "id": "pd-yuppie",
-   "group": "person",
-   "kind": "folk",
-   "tris": 4986,
-   "verts": 3639,
-   "bones": 23,
-   "tex": 512,
-   "h": 1.72,
-   "native": {
-    "top": "68d79e",
-    "bottom": "4d90ea",
-    "skin": "d7824c",
-    "hair": "4d3731"
-   },
-   "name": "Деловая дама"
   }
  }
 }

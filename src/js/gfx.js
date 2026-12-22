@@ -12,7 +12,7 @@ export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 
 // отражения на машинах (этап 13, envcube.js): панорама вокруг машины игрока; uEnvK = (сила, на сколько уровней карта мельче 256 точек, 1 — в карте одно небо, запас);
 // uSunW — направление на солнце (блик на лаке)
 U.uEnv = { value: null }; U.uEnvK = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uSunW = { value: new THREE.Vector3(0, 1, 0) };
-U.uSkyZ = { value: new THREE.Color(0.2, 0.45, 0.8) }; U.uSkyH = { value: new THREE.Color(0.9, 0.7, 0.6) }; U.uBnc = { value: new THREE.Color(0, 0, 0) }; U.uLitK = { value: new THREE.Vector4(1, 1, 46, 0) }; U.uSunC = { value: new THREE.Color(1, 0.8, 0.6) };  // блеск и рельеф вблизи (этап 22, lit.js)
+U.uSkyZ = { value: new THREE.Color(0.2, 0.45, 0.8) }; U.uSkyH = { value: new THREE.Color(0.9, 0.7, 0.6) }; U.uBnc = { value: new THREE.Color(0, 0, 0) }; U.uLitK = { value: new THREE.Vector4(1, 1, 46, 0) }; U.uSunC = { value: new THREE.Color(1, 0.8, 0.6) }; U.uOc = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uOcK = { value: new THREE.Vector4(0, 0, 0, 0) };  // блеск и рельеф вблизи (этап 22, lit.js)
 
 // Ночной свет: карта света города (lightmap.js) по месту точки прибавляется к её освещению — земля и стены у фонарей
 // и вывесок светлеют. Свет фонарей падает сверху: выше девяти метров его уже нет, стены получают меньше, чем земля.

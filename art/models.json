@@ -748,6 +748,96 @@
     ]
    },
    "tintNote": "у тёмных волос синеватый блик (оттенок 210–220°): он идёт в волосы, а не в юбку — юбка ограничена по высоте (пояс до 0,64 роста); синее пятно на левом рукаве (x 0,2–0,4) — в верх, цветом жакета"
+  },
+  {
+   "id": "oc-trolley",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Багажная тележка отеля",
+   "prompt": "a polished brass birdcage hotel luggage trolley with a domed frame of thick round tubes, a deep red carpeted deck, four chunky black wheels, loaded with three vintage leather suitcases of different colors (teal, mustard, burgundy) and one round hat box",
+   "h": 1.75,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "oc-menu",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Стойка с меню",
+   "prompt": "a sidewalk cafe A-frame chalkboard menu stand with a thick rounded pastel turquoise wooden frame, simple chalk drawings of a cocktail glass and a fish on the black board with no letters and no text, a small terracotta pot of pink flowers at its foot",
+   "h": 1.15,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "oc-cafe",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Столик кафе",
+   "prompt": "a small round white marble bistro table on a thick cast iron leg with two chunky rattan armchairs with coral cushions, pulled up to the table on opposite sides, on the table a tall pink cocktail with a straw and an orange slice, a coffee cup and a small vase with one hibiscus flower",
+   "h": 0.98,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "oc-meter",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Паркомат",
+   "prompt": "a vintage 1980s American double-head parking meter: two rounded chrome and grey meter heads side by side on one thick round grey steel post with a small round base, simple dials with no letters and no numbers",
+   "h": 1.45,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "oc-agave",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Кадка со стрелицией",
+   "prompt": "a large round glazed turquoise ceramic pot, art deco style with three raised rings, holding a lush bird of paradise plant with broad thick glossy green paddle leaves and four orange and blue flowers",
+   "h": 1.7,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "oc-cart",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Тележка мороженщика",
+   "prompt": "a retro 1980s ice cream push cart, rounded pastel pink and cream body with chrome trim, two big white spoked wheels made as solid discs, a push handle, a striped pink and white fabric canopy on four thick poles, a painted ice cream cone picture on the side, no text",
+   "h": 2.25,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "oc-valet",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Стойка парковщика",
+   "prompt": "a hotel valet podium: a rounded glossy white and teal wooden stand with gold trim, an open cabinet with rows of little hanging car keys, a brass bell on top, and beside it a thick brass post with a round sign showing a simple car silhouette, no text",
+   "h": 1.7,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "oc-sofa",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Диванчик на террасе",
+   "prompt": "an outdoor lounge set: a chunky rattan two-seat sofa with thick cream and mint striped cushions and two coral throw pillows, and a low round rattan coffee table in front of it with a bowl of oranges and two glasses",
+   "h": 0.85,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "oc-monstera",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Ящик с зеленью",
+   "prompt": "a long rectangular white art deco stone planter box with a pink stripe, filled with dense tropical greenery: big thick monstera leaves, ferns, and a few red ginger flowers, the plants rising about as high again as the box",
+   "h": 1.15,
+   "faces": 7000,
+   "tex": 1024
   }
  ]
 }

@@ -25,6 +25,7 @@ import { surfaceR } from './map.js';
 import { zonesAt } from './zones.js';
 import { StreetProps, STREET_IDS, SPR } from './streetprops.js';
 import { DRESS, DRESS_IDS } from './dress.js';
+import { OCEAN, OCEAN_SET, OCEAN_IDS, OCEAN_SPOTS, OCEAN_STAT } from './ocean.js';
 import { Birds } from './birds.js';
 import { HALL_MODELS } from './halls.js';
 import { BOAT_MODELS } from './boats.js';
@@ -213,7 +214,7 @@ async function boot() {
   if (Q.get('night') != null && Q.get('night') !== '') game.forceNight = clamp(+Q.get('night') || 0, 0, 1);
   if (Q.get('rain') != null && Q.get('rain') !== '') game.weather.force = clamp(+Q.get('rain') || 0, 0, 1);
   const sprops = new StreetProps(engine.scene); game.initWreck(sprops);
-  const dress = new StreetProps(engine.scene, DRESS, 'dressProps'); // вазоны, мотороллеры, фрукты, доски (этап 6)
+  const ocean = new StreetProps(engine.scene, OCEAN_SET, 'oceanProps'); /* предметы показательной улицы (этап 23) */ const dress = new StreetProps(engine.scene, DRESS, 'dressProps'); // вазоны, мотороллеры, фрукты, доски (этап 6)
   game.knock.addProps(dress); // с этапа 12 вазоны и мотороллеры тоже сбиваются
   const birds = game.birds = new Birds(engine.scene); // пеликаны, чайки, голуби (этап 6)
   mini = new Minimap(ui.el('minimap')); mini.resize(Math.round((ui.touch ? 150 : 176) * ui.hs));
@@ -230,7 +231,7 @@ async function boot() {
   const propLoad = (async () => { await folkFirst; for (const p of PROPS3D) { try { attachProp(world, p, await loadModel(p.id)); } catch (e) { /* без модели — пусто */ } } })();
   const lateLoad = folkFirst.then(() => loadModels([...STREET_IDS, 'bt-yacht', 'bt-motor', 'bt-sail', ...BOAT_MODELS].filter(id => MODELS[id]))).then(() => { try { game.boats.useModels(model); game.boats.crew(people); } catch (e) { console.warn('лодки', e); } try { game.fleet.useModels(model); } catch (e) { console.warn('катера', e); } try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } });
   const bagLoad = MODELS['pp-bag'] ? loadModel('pp-bag').then(m => { try { people.setBag(m, propMat(m.tex)); } catch (e) { console.warn('сумка', e); } }).catch(() => {}) : Promise.resolve(); // сумка Рико через плечо (этап 9)
-  const dressLoad = folkFirst.then(() => loadModels([...DRESS_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id]))).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { people.useWear(model); } catch (e) { console.warn('шляпы', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
+  const dressLoad = folkFirst.then(() => loadModels([...DRESS_IDS, ...OCEAN_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id]))).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { ocean.useModels(model); } catch (e) { console.warn('Оушен-драйв', e); } try { people.useWear(model); } catch (e) { console.warn('шляпы', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
   // модели машин не успели к старту — придут позже, и машины из кода на улицах сменятся моделями прямо в игре (0.22.5)
   firstModels.then(() => { try { const n = game.upgradeCars(); if (n) console.info('Модели машин пришли после старта — машин заменено: ' + n); G.carsUp = (G.carsUp || 0) + n; } catch (e) { console.warn('машины-модели', e); } });
   G.all = Promise.all([siteRun(), siteRun(), siteRun(), folkLoad, propLoad, lateLoad, dressLoad, bagLoad]).then(() => { G.modelsT = performance.now(); G.modelsDone = true; reAO(); });
@@ -356,7 +357,7 @@ async function boot() {
     const cv = pt ? null : camv.aim(st, game, shx, dt); // виды камеры (этап 13): классика, следом, от третьего лица, сверху
     camXhair(st);
     const vx = pt ? pt.x : cv.x, vz = pt ? pt.z : cv.z, vr = pt ? 70 : cv.r;
-    sprops.update(vx, vz, vr, cv && cv.cone); dress.update(vx, vz, vr, cv && cv.cone); // в виде от третьего лица — только перед камерой (этап 13)
+    sprops.update(vx, vz, vr, cv && cv.cone); dress.update(vx, vz, vr, cv && cv.cone); ocean.update(vx, vz, vr, cv && cv.cone); // в виде от третьего лица — только перед камерой (этап 13)
     const play = st === 'play' || st === 'dead';
     game.dfx.update(play ? gdt : 0, car, engine, ng, play && !!car, wx.wet);
     game.fx.update(play ? gdt : 0, engine, ng);
@@ -378,7 +379,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, TUNEA: (c) => tuneAnchors(model(c.model)), FOLKP: { CAST, castOf, randomLook, rng, KEYS }, MELEE_HIT, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
+  window.__dbg = { OCEAN: { OCEAN, OCEAN_SPOTS, OCEAN_STAT, ocean, ch: world.lod }, G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, TUNEA: (c) => tuneAnchors(model(c.model)), FOLKP: { CAST, castOf, randomLook, rng, KEYS }, MELEE_HIT, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame(); G.loadT = performance.now(); // для проверки скорости (этап 1): от начала загрузки страницы до меню
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

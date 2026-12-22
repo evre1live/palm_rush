@@ -12,6 +12,7 @@ import { neonBB, marketStall, stringLights, bunting } from './deco.js';
 import { MODELS } from './models.js';
 import { palmPit } from './street.js';
 import { parkLot, RICH } from './parking.js';
+import { oceanNE11, oceanSolana, oceanNE12, oceanJewel } from './ocean.js';
 
 // места игры: { id, kind, name, x, z (точка у входа на тротуаре), nx, nz (наружу от фасада), … }
 export const PLACES = [];
@@ -119,11 +120,10 @@ const villa = (id, q) => site(id, q);
 // ---------- ювелирный салон: дом в стиле ар-деко с золотом и неоновым бриллиантом ----------
 function jewelLot(world, x0, z0, x1, z1, R) {
   const bx0 = x0 + 2.5, bz0 = z0 + 4;
-  const info = building(world, bx0, bz0, x1, z1, { seed: 7707, floors: 2, gh: 5.2, shopS: true, shopE: true, roof: 'flat', fin: true, round: 3.6, pent: false, sign: 'ЮВЕЛИРНЫЙ ДОМ', signE: 'БРИЛЛИАНТ', signStyle: 1, wall: 0x2f8f86, trim: 0xf2c66a, acc: 0xf2c66a, frame: 0xf2c66a, awn: [0xff8fa8, 0xfff6ea] });
+  const info = oceanJewel(world, bx0, bz0, x1, z1);
   addPlace({ id: 'jewel', kind: 'rob', tier: 3, name: 'Ювелирный дом «Бриллиант»', x: x1 + 2.6, z: (bz0 + z1) / 2, nx: 1, nz: 0 });
   roofNeon(world, { rect: [bx0, bz0, x1, z1], meta: { roofY: info.H - CURB }, q: 1, y: 0 }, [['diamond', 3.0, 1.9], ['jewel', 2.0, 0]], 2, 0.3);
-  const b = world.at(x1, z1).main;
-  for (const [px, pz] of [[x1 + 1.0, z1 - 1.5], [x1 + 1.0, bz0 + 1.5]]) { b.stamp(PROTO.plants[4], px, CURB, pz, px, 1.2); addCircle(px, pz, 0.5, 'pot'); }
+  // кадок у входа нет: дом раскрывается в зал, и от них оставались висящие листья (этап 23)
   gardenStrip(world, x0 + 0.2, z0 + 0.3, x1 - 0.3, bz0 - 0.6, R);
   pool(world.at(x1, z1).halo, x1 + 2, (bz0 + z1) / 2, 12, 0x30606a);
 }
@@ -179,11 +179,10 @@ export function cityPlan(world) {
     SW: site('lm-club', 0, { id: 'club', kind: 'spot', name: 'Клуб «Фламинго»' }, (S) => { roofNeon(world, S, [['flamingo', 5.0, 2.5]], 2, 0.3); roofNeon(world, S, [['club', 1.7, 0]], 2, 0.3, 5.4); }),
     SE: site('hs-pink', 0), NE: tall(3, { signE: 'СЁРФ' }) } };
   P.E11 = { ov: {
-    SE: site('lm-hotel', 1, { id: 'home', kind: 'home', name: 'Отель «Солана»' }, (S) => roofNeon(world, S, [['solana', 2.7, 1.3], ['hotel', 1.2, 0]], 2, 1.05, 7.4)),
-    NE: site('hs-white', 1), SW: parkLot({ hero: true, fill: 0.45 }) } };
+    SE: (w, a, b, c, d) => oceanSolana(w, a, b, c, d, addPlace), NE: oceanNE11, SW: parkLot({ hero: true, fill: 0.45 }) } };
   // ===== Бич-Айленд: Оушен-драйв (ряды 2–3) =====
   P.E02 = { ov: { SE: tall(3, { sign: 'ОТЕЛЬ «КОРАЛЛ»', round: 3.4, fin: true }), NE: site('hs-mint', 1), SW: parkLot() } };
-  P.E12 = { ov: { NE: site('hs-pink', 1, null, (S, info) => { roofNeon(world, S, [['surf', 2.0, 0]]); const [dx, dz] = info.door, [nx, nz] = info.n; for (const u of [-2.4, 2.4]) SURF.push({ x: dx + nx * 1.3 - nz * u, z: dz + nz * 1.3 + nx * u, ry: Math.atan2(nx, nz) + Math.PI / 2 }); }), SE: jewelLot } }; // доски у сёрф-лавки (этап 6)
+  P.E12 = { ov: { NE: (w, a, b, c, d) => oceanNE12(w, a, b, c, d, SURF), SE: jewelLot } }; // этап 23: дома — в ocean.js
   P.E03 = { ov: { SE: site('lm-dealer', 1, { id: 'dealer3', kind: 'spot', name: 'Автосалон «Оушен»' }) } };
   P.E13 = { ov: { SE: site('hs-diner', 1, rob(1, 'Закусочная «Дюна»', 'diner2')), NE: site('hs-motel', 1), SW: parkLot() } };
   // ===== Бич-Айленд: Саут-Пойнт (ряды 4–5) =====

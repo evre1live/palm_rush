@@ -5,6 +5,7 @@ import { rng, shade, WET } from './geom.js';
 import * as THREE from 'three';
 import { TEX, addKeepA } from './gfx.js';
 import { PROTO, halo, pool, GL, POOLS } from './props.js';
+import { oceanPalm, oceanPit } from './ocean.js';
 
 export const lamps = []; // позиции ламп (для мини-эффектов)
 // фонари, которые можно сбить (этап 12): где стоит столб, в каком куске города его ореол (вершины i0…i1 слоя halo) и пятно света на земле
@@ -55,7 +56,7 @@ export function buildStreets(world) {
         const p = P(s, side * (e.hw + 1.0));
         const bus = false, stopNear = nearStop(p[0], p[1], 6.8) || bus; // у автобусной остановки — свободный путь к двери (этап 11.9)
         const m = k % 4;
-        if (m === 0 || m === 2) { if (!stopNear) palmPit(world, p[0], p[1], R); }
+        if (m === 0 || m === 2) { if (!stopNear) { if (oceanPalm(p[0], p[1])) oceanPit(world, p[0], p[1], R, Math.abs(dz) < 0.5); else palmPit(world, p[0], p[1], R); } }
         else if (m === 1) { if (!bus) lampAt(world, p[0], p[1], vx, vz); }
         else if (!stopNear) {
           const b = world.at(p[0], p[1]).main, t = R();

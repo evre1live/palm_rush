@@ -2,6 +2,7 @@
 // фрукты в ящиках у прилавков рынка, доски для сёрфинга у сёрф-лавки и на пляже, столбики со светом на набережной.
 // Модели — Tripo (pp-*): места пишет dressCity при сборке города, рисует их второй набор StreetProps (DRESS) — копиями,
 // только ближние к камере. Пока модели не пришли, на этих местах пусто, но препятствия уже стоят.
+import { inOcean } from './ocean.js';
 import { edges, nodes, surface, addCircle, addRect, addSeg, queryColliders, removeCollider, CURB, SW, BEACH, ISLANDS } from './map.js';
 import { PLACES, FRUIT, SURF } from './plan.js';
 import { rng } from './geom.js';
@@ -65,7 +66,7 @@ export function dressCity(world, beach) {
       for (let i = 0; i < n; i++) {
         const s = s0 + (i + 0.5) * step + R.range(-0.6, 0.6), p = P(s, side * (e.hw + 1.05)), t = R();
         if (nearPlace(p[0], p[1], 2.2)) continue;
-        if (t < DENSE.planterCurb[isl]) planter(p[0], p[1], R() * 6.28);
+        if (t < DENSE.planterCurb[isl] * (inOcean(p[0], p[1]) ? 0.35 : 1)) planter(p[0], p[1], R() * 6.28);
         else if (t < DENSE.planterCurb[isl] + DENSE.scooterCurb[isl]) { const q = P(s, side * (e.hw + 1.25)); scooter(q[0], q[1], ry + Math.PI / 2 + R.range(-0.25, 0.25)); } // поперёк бордюра, колесом к дороге
       }
     }
@@ -97,7 +98,7 @@ export function dressCity(world, beach) {
   for (const p of PLACES) {
     if (!['rob', 'gun', 'spray', 'spot', 'home', 'hospital', 'repair', 'police'].includes(p.kind) || p.id === 'lane' || p.id === 'export') continue;
     const tx = -p.nz, tz = p.nx; // вдоль фасада
-    if (surface(p.x, p.z) === 'walk') for (const u of [-2.5, 2.5]) if (R() < DENSE.door) planter(p.x + tx * u - p.nx * 1.4, p.z + tz * u - p.nz * 1.4, R() * 6.28);
+    if (surface(p.x, p.z) === 'walk' && !inOcean(p.x, p.z)) for (const u of [-2.5, 2.5]) if (R() < DENSE.door) planter(p.x + tx * u - p.nx * 1.4, p.z + tz * u - p.nz * 1.4, R() * 6.28);
     const want = { club: 4, home: 3, cafe: 3, diner1: 2, diner2: 2, rio: 2, store: 2, laundry: 1, market: 0 }[p.id] ?? (p.kind === 'rob' ? 1 : 0);
     let got = 0; for (let k = 0; k < 10 && got < want; k++) {
       const u = (k % 2 ? 1 : -1) * (4.2 + Math.floor(k / 2) * 1.1), x = p.x + tx * u + p.nx * 1.1, z = p.z + tz * u + p.nz * 1.1;

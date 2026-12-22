@@ -58,7 +58,7 @@ void main(){
       float vv = dot(v, v), f = max(R2 - vv, 0.0);
       sum += f * f * f * max((dot(v, N) - bias) / (vv + 0.01), 0.0);
     }
-    ao = max(0.0, 1.0 - sum * uK.y * 5.0 / (R2 * R2 * R2 * uK.z));
+    ao = max(pers > 0.5 ? 0.42 : 0.0, 1.0 - sum * uK.y * 5.0 / (R2 * R2 * R2 * uK.z)); // в видах с перспективой щель не чернеет до пунктира (этап 23)
     if (pers > 0.5) ao = mix(ao, 1.0, smoothstep(70.0, 130.0, zc)); // вдали — дымка, затенение там только грязнит
   }
   gl_FragColor = vec4(ao, pk((zc - uCz.x) * uCz.w));

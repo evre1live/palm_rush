@@ -421,6 +421,96 @@
       "concept": "2551d2c0-48bb-4c86-a3a1-ab09a431ebc2",
       "model": "4e837444-4d70-425e-bc8b-00204de1b066",
       "rig1": "4fc92d4e-4d5e-46ad-99d9-6ed7563a3f49"
+    },
+    "oc-meter": {
+      "concepts": [
+        {
+          "task": "7554ff2c-d2a7-4295-9105-bd9945e9ca46",
+          "file": "art/tripo/raw/oc-meter-concept1.jpg"
+        }
+      ],
+      "concept": "7554ff2c-d2a7-4295-9105-bd9945e9ca46",
+      "model": "cf12e0fc-119b-4554-a44a-bc688a256b2a"
+    },
+    "oc-menu": {
+      "concepts": [
+        {
+          "task": "1b4d16d4-dd0d-45ce-b971-2d077553d3b8",
+          "file": "art/tripo/raw/oc-menu-concept1.jpg"
+        }
+      ],
+      "concept": "1b4d16d4-dd0d-45ce-b971-2d077553d3b8",
+      "model": "30ec9928-9991-462c-9ad8-a8b54ca912e9"
+    },
+    "oc-trolley": {
+      "concepts": [
+        {
+          "task": "0e3e7207-560e-4588-bbac-ba884010ec2d",
+          "file": "art/tripo/raw/oc-trolley-concept1.jpg"
+        }
+      ],
+      "concept": "0e3e7207-560e-4588-bbac-ba884010ec2d",
+      "model": "406982f9-1b9d-40ac-abc3-8cded2d1b44c"
+    },
+    "oc-cafe": {
+      "concepts": [
+        {
+          "task": "fd212591-9860-4cf1-996f-48ac7eaaef95",
+          "file": "art/tripo/raw/oc-cafe-concept1.jpg"
+        }
+      ],
+      "concept": "fd212591-9860-4cf1-996f-48ac7eaaef95",
+      "model": "64eb4ff3-95da-4469-b374-a2ff1a5ba9b4"
+    },
+    "oc-agave": {
+      "concepts": [
+        {
+          "task": "7122171a-8c18-4f88-b212-d9f97ed2c7a4",
+          "file": "art/tripo/raw/oc-agave-concept1.jpg"
+        }
+      ],
+      "concept": "7122171a-8c18-4f88-b212-d9f97ed2c7a4",
+      "model": "46549697-083f-4399-8bdf-41e7201aaf79"
+    },
+    "oc-cart": {
+      "concepts": [
+        {
+          "task": "2d2a8c63-8b89-4392-a24f-0ae3cd06d2fe",
+          "file": "art/tripo/raw/oc-cart-concept1.jpg"
+        }
+      ],
+      "concept": "2d2a8c63-8b89-4392-a24f-0ae3cd06d2fe",
+      "model": "7a188035-29cb-4766-a331-5b6a6e575e5e"
+    },
+    "oc-valet": {
+      "concepts": [
+        {
+          "task": "17e03a2c-03f7-47ad-bfc7-700f80da2e64",
+          "file": "art/tripo/raw/oc-valet-concept1.jpg"
+        }
+      ],
+      "concept": "17e03a2c-03f7-47ad-bfc7-700f80da2e64",
+      "model": "bcbee653-3126-44ea-9327-32a8a4d5378e"
+    },
+    "oc-sofa": {
+      "concepts": [
+        {
+          "task": "d50bdf3f-9a05-4341-8c30-95cc13545618",
+          "file": "art/tripo/raw/oc-sofa-concept1.jpg"
+        }
+      ],
+      "concept": "d50bdf3f-9a05-4341-8c30-95cc13545618",
+      "model": "790bf3da-4c60-4cf2-9c86-30914eb599db"
+    },
+    "oc-monstera": {
+      "concepts": [
+        {
+          "task": "a928409b-30a7-414c-aefe-e1d11b7877f1",
+          "file": "art/tripo/raw/oc-monstera-concept1.jpg"
+        }
+      ],
+      "concept": "a928409b-30a7-414c-aefe-e1d11b7877f1",
+      "model": "8cefc2b5-7223-44f3-b5bc-db0d5b08d55c"
     }
   },
   "ledger": [
@@ -1192,6 +1282,132 @@
       "label": "pr-sport модель",
       "type": "image_to_model",
       "task": "972c5956-b0fb-4150-9b30-0ca5a7ceac0f",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-22T08:32:41.399Z",
+      "label": "oc-meter образец",
+      "type": "text_to_image",
+      "task": "7554ff2c-d2a7-4295-9105-bd9945e9ca46",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-22T08:32:45.542Z",
+      "label": "oc-menu образец",
+      "type": "text_to_image",
+      "task": "1b4d16d4-dd0d-45ce-b971-2d077553d3b8",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-22T08:32:45.654Z",
+      "label": "oc-trolley образец",
+      "type": "text_to_image",
+      "task": "0e3e7207-560e-4588-bbac-ba884010ec2d",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-22T08:32:49.944Z",
+      "label": "oc-cafe образец",
+      "type": "text_to_image",
+      "task": "fd212591-9860-4cf1-996f-48ac7eaaef95",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-22T08:32:51.331Z",
+      "label": "oc-agave образец",
+      "type": "text_to_image",
+      "task": "7122171a-8c18-4f88-b212-d9f97ed2c7a4",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-22T08:32:55.326Z",
+      "label": "oc-cart образец",
+      "type": "text_to_image",
+      "task": "2d2a8c63-8b89-4392-a24f-0ae3cd06d2fe",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-22T08:32:55.808Z",
+      "label": "oc-valet образец",
+      "type": "text_to_image",
+      "task": "17e03a2c-03f7-47ad-bfc7-700f80da2e64",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-22T08:32:55.977Z",
+      "label": "oc-sofa образец",
+      "type": "text_to_image",
+      "task": "d50bdf3f-9a05-4341-8c30-95cc13545618",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-22T08:32:57.035Z",
+      "label": "oc-monstera образец",
+      "type": "text_to_image",
+      "task": "a928409b-30a7-414c-aefe-e1d11b7877f1",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-22T08:34:50.014Z",
+      "label": "oc-trolley модель",
+      "type": "image_to_model",
+      "task": "406982f9-1b9d-40ac-abc3-8cded2d1b44c",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-22T08:34:59.289Z",
+      "label": "oc-cafe модель",
+      "type": "image_to_model",
+      "task": "64eb4ff3-95da-4469-b374-a2ff1a5ba9b4",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-22T08:36:16.755Z",
+      "label": "oc-menu модель",
+      "type": "image_to_model",
+      "task": "30ec9928-9991-462c-9ad8-a8b54ca912e9",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-22T08:36:19.795Z",
+      "label": "oc-meter модель",
+      "type": "image_to_model",
+      "task": "cf12e0fc-119b-4554-a44a-bc688a256b2a",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-22T08:37:05.568Z",
+      "label": "oc-agave модель",
+      "type": "image_to_model",
+      "task": "46549697-083f-4399-8bdf-41e7201aaf79",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-22T08:38:12.377Z",
+      "label": "oc-cart модель",
+      "type": "image_to_model",
+      "task": "7a188035-29cb-4766-a331-5b6a6e575e5e",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-22T08:38:30.228Z",
+      "label": "oc-valet модель",
+      "type": "image_to_model",
+      "task": "bcbee653-3126-44ea-9327-32a8a4d5378e",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-22T08:39:29.682Z",
+      "label": "oc-sofa модель",
+      "type": "image_to_model",
+      "task": "790bf3da-4c60-4cf2-9c86-30914eb599db",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-22T08:40:29.785Z",
+      "label": "oc-monstera модель",
+      "type": "image_to_model",
+      "task": "8cefc2b5-7223-44f3-b5bc-db0d5b08d55c",
       "credits": 40
     }
   ]

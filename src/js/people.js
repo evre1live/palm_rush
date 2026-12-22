@@ -202,7 +202,7 @@ export class People {
     for (const [k, m] of Object.entries(got)) {
       const g = m.geo.clone(); g.computeBoundingBox(); let b = g.boundingBox; g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); if (WEAR[k].yaw) g.rotateY(WEAR[k].yaw);
       g.computeBoundingBox(); g.computeBoundingSphere(); b = g.boundingBox;
-      const mesh = new THREE.InstancedMesh(g, m.mat, 6); mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; mesh.renderOrder = 2; mesh.name = 'wear:' + k; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const hat = new THREE.MeshLambertMaterial({ map: m.mat.map }); hat.onBeforeCompile = (sh) => { lightPatch(sh); tpPatch(sh); }; hat.customProgramCacheKey = () => 'wear23'; /* шляпа тает вместе с прохожим у камеры (этап 23) */ const mesh = new THREE.InstancedMesh(g, hat, 6); mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; mesh.renderOrder = 2; mesh.name = 'wear:' + k; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.scene.add(mesh); this.wear[k] = { mesh, w: b.max.x - b.min.x };
     }
     return true;

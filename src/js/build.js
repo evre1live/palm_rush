@@ -18,6 +18,7 @@ import { cityPlan, makePlanArt } from './plan.js';
 import { Signals } from './signals.js';
 import { dressCity } from './dress.js';
 import { bakeAO } from './ao.js';
+import { oceanStreet } from './ocean.js';
 import { bakeLights } from './lightmap.js';
 
 export async function buildWorld(engine, step = async () => {}) {
@@ -33,7 +34,7 @@ export async function buildWorld(engine, step = async () => {}) {
   await step(0.36, 'Возводим кварталы…');
   buildCity(world, cityPlan(world));
   await step(0.6, 'Сажаем пальмы…');
-  buildStreets(world);
+  buildStreets(world); oceanStreet(world);
   world.dress = dressCity(world, beach); // вазоны, мотороллеры, фрукты, доски, столбики (этап 6)
   const signals = new Signals(); signals.build(world);
   // разрывы в ограждении берегов: мосты, выходы на пляж, причал марины, порт вдоль южного берега материка
