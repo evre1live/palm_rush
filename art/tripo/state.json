@@ -32,7 +32,14 @@
         "scared_01": "7ee7849d-4688-4d96-8160-c557dc957d7e",
         "frightened": "025b31ff-9eab-4efc-a619-2575fb67a6e5",
         "hurt": "0d47ecc3-79f8-4dd6-ac81-0915176a93a0",
-        "shoot": "2a100c50-e367-4bb2-b3f9-e462e71ebce0"
+        "shoot": "2a100c50-e367-4bb2-b3f9-e462e71ebce0",
+        "jump": "602ea741-347e-4254-b39b-dd05bc931a7e",
+        "jump_down": "8d26b0be-591a-4f4d-bf60-ab77c74c6dec",
+        "climb": "58a0ce0b-91f1-409e-b98b-a045e00ebff0",
+        "box_02": "10049395-178b-46b1-8777-4d8b72d6b88c",
+        "box_03": "4cf3c41c-41ec-4880-a648-be970b532013",
+        "front_kick_01": "ec6ac514-759b-48f6-8abd-2a4b5d0c433a",
+        "turn": "ef3b3a8a-eb3d-4dee-ace2-594425452d43"
       }
     },
     "pr-rush": {
@@ -511,6 +518,61 @@
       ],
       "concept": "a928409b-30a7-414c-aefe-e1d11b7877f1",
       "model": "8cefc2b5-7223-44f3-b5bc-db0d5b08d55c"
+    },
+    "pd-rico2": {
+      "concepts": [
+        {
+          "task": "3c1bcc53-0ad4-44bf-9975-060c88432668",
+          "file": "art/tripo/raw/pd-rico-concept3.jpg"
+        }
+      ],
+      "model": "391d4bdc-c3b6-4a35-9839-dac97c7e4d7d",
+      "rig1": "8476ce3c-9bec-4d2a-857c-207a5848a073"
+    },
+    "wp-pistol": {
+      "concepts": [
+        {
+          "task": "c0b543c3-f268-4c3f-aa0f-b9e482958e07",
+          "file": "art/tripo/raw/wp-pistol-concept1.jpg"
+        },
+        {
+          "task": "local-edit",
+          "file": "art/tripo/raw/wp-pistol-concept2.jpg"
+        }
+      ],
+      "concept": "c0b543c3-f268-4c3f-aa0f-b9e482958e07",
+      "pick": 1,
+      "model": "e92e331f-0acd-45f9-9e54-e5c57a464cfe"
+    },
+    "wp-shotgun": {
+      "concepts": [
+        {
+          "task": "0cec89a2-f4e2-44f7-aab4-0c464a1079dc",
+          "file": "art/tripo/raw/wp-shotgun-concept1.jpg"
+        }
+      ],
+      "concept": "0cec89a2-f4e2-44f7-aab4-0c464a1079dc",
+      "model": "97597ed8-21fa-470c-9e0a-6f2c3f005c57"
+    },
+    "wp-smg": {
+      "concepts": [
+        {
+          "task": "4f7fb61f-e4d1-4d80-86fb-72feade11492",
+          "file": "art/tripo/raw/wp-smg-concept1.jpg"
+        }
+      ],
+      "concept": "4f7fb61f-e4d1-4d80-86fb-72feade11492",
+      "model": "58614a71-d660-468a-8192-8d9e82da609d"
+    },
+    "wp-rifle": {
+      "concepts": [
+        {
+          "task": "e3e9209e-b19e-4997-b1a6-7c426b7cc9e9",
+          "file": "art/tripo/raw/wp-rifle-concept1.jpg"
+        }
+      ],
+      "concept": "e3e9209e-b19e-4997-b1a6-7c426b7cc9e9",
+      "model": "7fc5481f-25ee-4b7a-befb-b71babc4b12f"
     }
   },
   "ledger": [
@@ -1409,6 +1471,125 @@
       "type": "image_to_model",
       "task": "8cefc2b5-7223-44f3-b5bc-db0d5b08d55c",
       "credits": 40
+    },
+    {
+      "at": "2026-12-23T11:41:37.719Z",
+      "label": "pd-rico движение jump",
+      "type": "animate_retarget",
+      "task": "602ea741-347e-4254-b39b-dd05bc931a7e",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-23T11:41:55.904Z",
+      "label": "pd-rico движение jump_down",
+      "type": "animate_retarget",
+      "task": "8d26b0be-591a-4f4d-bf60-ab77c74c6dec",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-23T11:42:06.005Z",
+      "label": "pd-rico движение climb",
+      "type": "animate_retarget",
+      "task": "58a0ce0b-91f1-409e-b98b-a045e00ebff0",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-23T11:42:15.548Z",
+      "label": "pd-rico движение box_02",
+      "type": "animate_retarget",
+      "task": "10049395-178b-46b1-8777-4d8b72d6b88c",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-23T11:42:33.579Z",
+      "label": "pd-rico движение box_03",
+      "type": "animate_retarget",
+      "task": "4cf3c41c-41ec-4880-a648-be970b532013",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-23T11:42:51.939Z",
+      "label": "pd-rico движение front_kick_01",
+      "type": "animate_retarget",
+      "task": "ec6ac514-759b-48f6-8abd-2a4b5d0c433a",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-23T11:43:01.957Z",
+      "label": "pd-rico движение turn",
+      "type": "animate_retarget",
+      "task": "ef3b3a8a-eb3d-4dee-ace2-594425452d43",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-23T11:53:36.500Z",
+      "label": "pd-rico2 модель",
+      "type": "image_to_model",
+      "task": "391d4bdc-c3b6-4a35-9839-dac97c7e4d7d",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-23T11:53:47.365Z",
+      "label": "pd-rico2 скелет v1.0",
+      "type": "animate_rig",
+      "task": "8476ce3c-9bec-4d2a-857c-207a5848a073",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-23T12:02:55.220Z",
+      "label": "wp-pistol образец",
+      "type": "text_to_image",
+      "task": "c0b543c3-f268-4c3f-aa0f-b9e482958e07",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-23T12:02:55.261Z",
+      "label": "wp-shotgun образец",
+      "type": "text_to_image",
+      "task": "0cec89a2-f4e2-44f7-aab4-0c464a1079dc",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-23T12:02:59.576Z",
+      "label": "wp-smg образец",
+      "type": "text_to_image",
+      "task": "4f7fb61f-e4d1-4d80-86fb-72feade11492",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-23T12:03:03.647Z",
+      "label": "wp-rifle образец",
+      "type": "text_to_image",
+      "task": "e3e9209e-b19e-4997-b1a6-7c426b7cc9e9",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-23T12:04:43.632Z",
+      "label": "wp-smg модель",
+      "type": "image_to_model",
+      "task": "58614a71-d660-468a-8192-8d9e82da609d",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-23T12:04:43.878Z",
+      "label": "wp-rifle модель",
+      "type": "image_to_model",
+      "task": "7fc5481f-25ee-4b7a-befb-b71babc4b12f",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-23T12:04:44.172Z",
+      "label": "wp-shotgun модель",
+      "type": "image_to_model",
+      "task": "97597ed8-21fa-470c-9e0a-6f2c3f005c57",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-23T12:05:35.092Z",
+      "label": "wp-pistol модель",
+      "type": "image_to_model",
+      "task": "e92e331f-0acd-45f9-9e54-e5c57a464cfe",
+      "credits": 30
     }
   ]
 }

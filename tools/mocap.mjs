@@ -31,7 +31,11 @@ const TRIPO = {
   hit: { src: 'pd-rico', preset: 'hit_to_body_01' },
   // этап 14: перекат, попадания в голову, в бок, в живот, испуг (прохожий отпрыгивает от выстрела)
   dive: { src: 'pd-rico', preset: 'dive' }, hithead: { src: 'pd-rico', preset: 'hit_to_head' }, hitside: { src: 'pd-rico', preset: 'hit_to_side' },
-  hitgut: { src: 'pd-rico', preset: 'hit_to_stomach' }, fright: { src: 'pd-rico', preset: 'frightened' }
+  hitgut: { src: 'pd-rico', preset: 'hit_to_stomach' }, fright: { src: 'pd-rico', preset: 'frightened' },
+  // этап 24: прыжок, спрыгивание, перелезание, связка ударов и пинок, поворот; раненый на земле (куплен на этапе 14)
+  jump: { src: 'pd-rico', preset: 'jump' }, jumpdown: { src: 'pd-rico', preset: 'jump_down' }, climb: { src: 'pd-rico', preset: 'climb' },
+  box2: { src: 'pd-rico', preset: 'box_02' }, box3: { src: 'pd-rico', preset: 'box_03' }, kick: { src: 'pd-rico', preset: 'front_kick_01' }, turn: { src: 'pd-rico', preset: 'turn' },
+  hurt: { src: 'pd-rico', preset: 'hurt' }, shoot: { src: 'pd-rico', preset: 'shoot' }, scared: { src: 'pd-rico', preset: 'scared_01' }
   // куплены на этапе 14, но в игру пока не взяты: scared_01 (сжался от страха), hurt (раненый на земле, 13,8 с),
   // shoot (присед и стрельба, 9 с) — файлы в art/tripo/raw, задачи — в art/tripo/state.json
   // flee_01 (бегство) куплен, но цикл в нём один и стык плохой (21° на сустав) — в игру не взят

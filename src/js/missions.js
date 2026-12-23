@@ -133,7 +133,7 @@ export class Missions {
     const m = this.next, g = this.g; if (!m || this.cur || !g.hero.foot) return false;
     if (g.police.stars > 0) { g.ui.toast('Сначала оторвитесь от полиции', 2.2, 'bad'); return true; }
     const i = g.S.mission, act = actOf(i), seen = g.S.seen || (g.S.seen = {}); g.sound.prep(lineIds(m).re);
-    const talk = () => { const who = CAST[m.who] || CAST.miguel; g.sound.voice(lineIds(m).in); g.cineStart(this.giver, m.who); g.ui.story(who.name, m.intro, this.sub(i), () => { g.cineEnd(); this.start(m); }, () => g.cineEnd(), who.col); }; // сцена на движке (этап 17)
+    const talk = () => { const who = CAST[m.who] || CAST.miguel; g.sound.voice(lineIds(m).in); g.cineStart(this.giver, m.who, m.intro.length); g.ui.story(who.name, m.intro, this.sub(i), () => { g.cineEnd(); this.start(m); }, () => g.cineEnd(), who.col); }; // сцена на движке (этап 17)
     if (i === act.from && !seen[act.comic]) { seen[act.comic] = 1; g.ui.comic(COMICS[act.comic], talk); } else talk();
     return true;
   }

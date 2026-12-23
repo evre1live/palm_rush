@@ -4,13 +4,15 @@ import * as THREE from 'three';
 import { CAM, CF, CR, VIEW } from './config.js';
 import { U, addKeepA } from './gfx.js';
 import { rng } from './geom.js';
-import { surface, surfaceR, groundY, seaAt, pushOut, queryColliders, rayHit, districtAt, curbPoi, routeTo, landAt, LANDS, MAIN, STAR, EAST, HZ, VX, VT, HT, RT, BEACH, PORT, DOCK, blocks, BRIDGES, CURB } from './map.js';
+import { surface, surfaceR, groundY, wadable, seaAt, pushOut, queryColliders, rayHit, districtAt, curbPoi, routeTo, landAt, LANDS, MAIN, STAR, EAST, HZ, VX, VT, HT, RT, BEACH, PORT, DOCK, blocks, BRIDGES, CURB } from './map.js';
 import { Traffic } from './traffic.js';
 import { Peds } from './peds.js';
 import { Vehicles, Car } from './cars.js';
 import { CARS, PAINTS, RIMS } from './vehicles.js';
 import { model as loadedModel } from './models.js';
-import { Player, HERO_LOOK, HERO_BAG, COVER as HCOVER } from './player.js';
+import { Player, HERO_LOOK, HERO_BAG, COVER as HCOVER, VAULT, GUN_Y } from './player.js';
+import { headTo } from './body.js';
+import { mouthAt } from './face.js';
 import { GIVER as GIVER_ACTS } from './missions.js';
 import { Boarding } from './board.js';
 import { CarFx } from './carfx.js';
@@ -65,6 +67,8 @@ const FOOT_ZOOM = 1.5; // пешком камера ближе: герой и п
 // и откуда едут. STAR — на сколько дальше за каждую звезду (не больше STAR_MAX)
 const FOOT_CAM = { idle: 1.74, walk: 1.64, run: 1.5, armed: 0.1, star: 0.05, starMax: 0.2, down: 1.9 };
 // Остановка кадра на ударе (секунды настоящего времени) и замедление на трюке: K — во сколько раз медленнее, T — не дольше скольких секунд
+// связка кулаком (этап 24): клип, когда удар доходит, пауза до следующего, урон, толчок м/с; wait — сколько ждать следующего удара
+export const COMBO = { wait: 1.0, list: [{ clip: 'jab', hit: 0.15, rate: 0.34, dmg: 10 }, { clip: 'box', hit: 0.15, rate: 0.36, dmg: 12 }, { clip: 'hook', hit: 0.16, rate: 0.44, dmg: 15, push: 1.8 }, { clip: 'kick', hit: 0.2, rate: 0.78, dmg: 26, push: 4.2 }] };
 const STOP = { kill: 0.05, punch: 0.045, bat: 0.07, boom: 0.1, crash: 0.07, runover: 0.05, k: 0.04 };
 // Отдача: на сколько метров камеру толкает назад выстрел; BOOM — прочь от взрыва рядом
 const RECOIL = { pistol: 0.16, auto: 0.07, shotgun: 0.42, boom: 0.9 };
@@ -112,7 +116,7 @@ export class Game {
     this.traffic = new Traffic(scene, 34); this.traffic.signals = this.signals; this.traffic.addRiders(this.people);
     this.walkers0 = this.peds.walkers.length;
     this.lateQ = []; // отложенные события: удар доходит до цели, когда кулак или бита в движении до неё дошли (0.24.0)
-    this.hero = new Player(this.people); this.hero.coverFind = (x, z, R, prev) => this.coverFind(x, z, R, prev); // укрытие (этап 14.3)
+    this.hero = new Player(this.people); this.hero.coverFind = (x, z, R, prev) => this.coverFind(x, z, R, prev); this.hero.vaultFind = (x, z, dx, dz, reach) => this.vaultFind(x, z, dx, dz, reach); // укрытие (этап 14.3), перелезание (этап 24)
     this.board = new Boarding(scene, this.people); // посадка через дверь — картинка (этап 2)
     this.wallBeams = new WallBeams(scene); // свет фар на стенах (этап 12)
     this.shopGlass = new ShopGlass(scene); // стёкла витрин (этап 12)
@@ -452,7 +456,7 @@ export class Game {
     if (d < 60) this.fightK = (this.fightK || 0) + 1; // по герою стреляют — музыка перестрелки (этап 18)
     this.sound.play(smg ? 'smg' : 'shot', 0.75 * this.vol(p.x, p.z, 70), this.pan(p.x, p.z));
     const mx = p.x + Math.sin(p.a) * 0.6, mz = p.z + Math.cos(p.a) * 0.6, my = p.y + 1.25; this.fx.muzzle(mx, my, mz, Math.sin(p.a), Math.cos(p.a), 0.8, this.night);
-    let chance = clamp(0.62 - d * 0.018, 0.14, 0.6); if (h.mode === 'car' || h.mode === 'boat') chance = 0.75; else if (h.swim) chance *= 0.6; else if (h.speed > 3.5) chance *= 0.55; if (h.dodge) chance *= 0.15; // в отскоке (этап 14)
+    let chance = clamp(0.62 - d * 0.018, 0.14, 0.6); if (h.mode === 'car' || h.mode === 'boat') chance = 0.75; else if (h.swim) chance *= 0.6; else if (h.speed > 3.5) chance *= 0.55; if (h.dodge) chance *= 0.15; else if (h.rise || h.jmp) chance *= 0.5; // в отскоке (этап 14)
     const ck = this.coverK(p.x, p.z); chance *= ck; // в укрытии (этап 14.3)
     const hit = this.R() < chance, ox = hit ? 0 : (this.R() - 0.5) * 2.6, oz = hit ? 0 : (this.R() - 0.5) * 2.6;
     if (!hit && ck < 1 && h.cover && this.R() < 0.8) { // пуля — в укрытие: искры и звон по машине или стене, Рико не задело
@@ -785,7 +789,7 @@ export class Game {
       if (t >= from && t < R && (t < best || kind === 'wall') && (!slope || Math.abs(Y(t) - this.heli.y) < HELI.r + 0.8)) { best = t; kind = 'heli'; ref = this.heli; head = false; } }
     for (const c of this.traffic.cars) { if (Math.abs(c.x - ox) > R + 4 || Math.abs(c.z - oz) > R + 4) continue; const t = rayCar(ox, oz, dx, dz, c); if (t >= from && t < best && Y(t) < 1.75) { best = t; kind = 'tcar'; ref = c; head = false; } }
     for (const c of this.vehicles.list) { if (c === own || Math.abs(c.x - ox) > R + 4 || Math.abs(c.z - oz) > R + 4) continue; const t = rayCar(ox, oz, dx, dz, c); if (t >= from && t < best && Y(t) < 1.75 + (c.y || 0)) { best = t; kind = 'car'; ref = c; head = false; } }
-    { const lo = this.lowHit(ox, oz, dx, dz, best); if (lo && lo.t >= from && Y(lo.t) < 1.4) { best = lo.t; kind = 'prop'; ref = lo.o; head = false; } } // ящик или гидрант на линии огня
+    { const lo = this.lowHit(ox, oz, dx, dz, best); if (lo && lo.t >= from && (!slope || Y(lo.t) < 1.4)) { best = lo.t; kind = 'prop'; ref = lo.o; head = false; } } // ящик или гидрант на линии огня
     { const c = this.halls.cur ? this.halls.ray(ox, oz, dx, dz, best) : null; if (c && c.t >= from && Y(c.t) < 1.9) { best = c.t; kind = 'case'; ref = c.o; head = false; } } // витрина в зале
     return { t: best, kind, ref, head, x: ox + dx * best, y: Y(best), z: oz + dz * best };
   }
@@ -814,6 +818,7 @@ export class Game {
     const h = this.hero, t = this.pickTarget(h.x, h.z, dir.x, dir.z, W.range + 0.5, 1.15, true);
     if (t && t.d <= W.range + 0.25) {
       this.sound.play(W.id === 'bat' ? 'thud' : 'punch', W.id === 'bat' ? 1 : 0.8); this.fx.bonk(t.x, 1.3, t.z); this.hitStop(W.id === 'bat' ? STOP.bat : STOP.punch); this.shake = Math.max(this.shake, W.id === 'bat' ? 0.16 : 0.08);
+      if (W.push && t.ref && t.ref.p) this.shove(t.ref.p, dir.x, dir.z, W.push);
       if (t.kind === 'ped') { this.peds.hurt(t.ref, W.dmg, h.x, h.z, 'punch'); this.police.crime('punch', t.x, t.z); this.peds.scare(h.x, h.z, 9, 1); }
       else if (t.kind === 'foe') { this.foes.hurt(t.ref, W.dmg, h.x, h.z, 'punch'); this.police.crime('punch', t.x, t.z); }
       else if (t.kind === 'heli') { /* до вертолёта не дотянуться */ }
@@ -832,16 +837,20 @@ export class Game {
   // удар или выстрел героя. dir — куда (единичный вектор)
   attack(dir) {
     const h = this.hero, S = this.S, W = h.gun, p = h.p, inCar = h.mode === 'car' || h.mode === 'boat', host = h.car || h.boat;
-    if (h.cool > 0 || h.swim) return;
+    if (h.cool > 0 || h.swim || h.jmp || h.rise || h.fly) return;
     if (W.melee) {
       if (inCar) return;
-      h.cool = W.rate; p.act = 'punch'; p.actT = 0; p.side = (this.swing = (this.swing || 0) + 1) & 1; h.aimHold = 0;
+      // связка (этап 24): прямой, прямой, боковой, удар ногой; пауза дольше секунды — сначала. Последний бьёт вдвое сильнее и отталкивает
+      let C = null; if (W.id === 'fist' && this.people.folk && this.people.has('kick')) { const n = this.time - (this.comboT || -9) < COMBO.wait ? ((this.combo || 0) + 1) % COMBO.list.length : 0; this.combo = n; this.comboT = this.time; C = COMBO.list[n]; }
+      p.hitClip = C ? C.clip : null;
+      h.cool = C ? C.rate : W.rate; p.act = 'punch'; p.actT = 0; p.side = (this.swing = (this.swing || 0) + 1) & 1; h.aimHold = 0;
       const t0 = this.pickTarget(h.x, h.z, dir.x, dir.z, W.range + 0.5, 1.15, true);
       if (t0) h.a = Math.atan2(t0.x - h.x, t0.z - h.z);
       // удар доходит, когда кулак или бита дошли до цели (0.24.0): урон, звук и отлёт — тогда, а не в миг нажатия.
       // Цель — та, что перед героем в этот миг: отскочила — промах
       const dx0 = t0 ? (t0.x - h.x) / (t0.d || 1) : dir.x, dz0 = t0 ? (t0.z - h.z) / (t0.d || 1) : dir.z;
-      this.later(MELEE_HIT[W.id === 'bat' ? 'bat' : 'fist'], () => { if (h.mode === 'foot' && !h.down && !h.swim && h.gun === W) this.meleeLand(W, { x: dx0, z: dz0 }); });
+      const W1 = C ? { ...W, dmg: C.dmg, push: C.push } : W.id === 'bat' ? { ...W, push: 2.4 } : W;
+      this.later(C ? C.hit : MELEE_HIT[W.id === 'bat' ? 'bat' : 'fist'], () => { if (h.mode === 'foot' && !h.down && !h.swim && h.gun === W) this.meleeLand(W1, { x: dx0, z: dz0 }); });
       return;
     }
     if (inCar && W.gun !== 1) return;
@@ -850,7 +859,7 @@ export class Game {
     let ox, oy, oz;
     if (inCar) { ox = host.x + dir.x * 0.4; oz = host.z + dir.z * 0.4; oy = h.boat ? h.boat.y + 1.3 : 1.15; }
     else { h.a = Math.atan2(dir.x, dir.z); h.sync(); h.muzzle(_mz); ox = _mz.x; oy = _mz.y; oz = _mz.z; }
-    this.fx.muzzle(ox + dir.x * 0.25, oy, oz + dir.z * 0.25, dir.x, dir.z, W.pellets ? 1.5 : 1, this.night); this.fx.casing(ox, oy, oz, dir.x, dir.z, !!W.pellets);
+    { const mb = inCar ? 0.25 : h.barrel, my = oy + (inCar ? 0 : (dir.y || 0) * mb); this.fx.muzzle(ox + dir.x * mb, my, oz + dir.z * mb, dir.x, dir.z, W.pellets ? 1.5 : 1, this.night); } this.fx.casing(ox, oy, oz, dir.x, dir.z, !!W.pellets);
     this.sound.play(W.snd, 1, 0); this.shake = Math.max(this.shake, W.pellets ? 0.34 : W.auto ? 0.1 : 0.14);
     { const rk = W.pellets ? RECOIL.shotgun : W.auto ? RECOIL.auto : RECOIL.pistol; this.camK.x -= dir.x * rk; this.camK.z -= dir.z * rk; }
     const n = W.pellets || 1, a0 = Math.atan2(dir.x, dir.z);
@@ -868,21 +877,25 @@ export class Game {
   // ---------- сцена перед делом (этап 17) ----------
   // Рико взял дело у круга: заказчик (giver — человек у круга) и Рико стоят друг к другу, камера снимает их по очереди «через
   // плечо», полосы кино. Нет заказчика (дело начинается звонком) — Рико говорит по телефону, камера крупно спереди.
-  cineStart(giver, who) {
+  cineStart(giver, who, len = 90) {
     const h = this.hero; if (h.mode !== 'foot' || h.swim || h.down) return false;
     h.leaveCover(); h.vx = h.vz = 0; h.speed = 0; h.aimHold = 0; const p = h.p; p.moving = false; p.act = null; p.gun = 0; p.twist = 0;
     if (giver) { h.a = Math.atan2(giver.x - h.x, giver.z - h.z); p.a = h.a; giver.a = Math.atan2(h.x - giver.x, h.z - giver.z); giver.acts = ['talk']; giver.wave = 0; giver.dirty = true; }
-    else { p.act = 'phone'; p.actT = 0; }
-    this.cine = { giver: giver || null, who, t: 0 }; this.ui.root.classList.add('cine'); return true;
+    else { p.act = 'phone'; p.actT = 0; p.wpn = 'cell'; }
+    this.cine = { giver: giver || null, who, t: 0, len: 0.6 + len / 15 }; /* len — сколько секунд говорит, если голоса нет */ this.ui.root.classList.add('cine'); return true;
   }
   cineEnd() {
     const C = this.cine; if (!C) return; this.cine = null; this.ui.root.classList.remove('cine');
-    const h = this.hero; if (h.p.act === 'phone') h.p.act = null;
+    const h = this.hero; if (h.p.act === 'phone') { h.p.act = null; h.p.wpn = null; }
+    if (C.giver) C.giver.say = null; h.p.say = null;
     if (C.giver && C.giver.who && this.missions.giver === C.giver) { C.giver.acts = GIVER_ACTS[C.giver.who] || ['relax']; }
     if (this.camv) this.camv.snap = true;
   }
   // время сцены: люди двигаются (заказчик говорит), всё остальное стоит — игра в это время на паузе
-  cineTick(dt) { const C = this.cine; if (!C) return; C.t += dt; this.people.update(dt); this.hero.p.a = this.hero.a; }
+  cineTick(dt) { const C = this.cine; if (!C) return; C.t += dt;
+    // губы (этап 24): по громкости записанной реплики; голоса нет — слоги, пока идёт текст. Рико кивает взглядом на заказчика
+    { const lv = this.sound.voiceLevel ? this.sound.voiceLevel() : -1; if (lv >= 0) C.heard = true; if (C.giver) { C.giver.say = lv >= 0 ? lv * 0.85 : !C.heard && C.t < C.len ? mouthAt(C.t, 2) * 0.66 : 0; headTo(C.giver, Math.atan2(this.hero.x - C.giver.x, this.hero.z - C.giver.z), dt); } headTo(this.hero.p, C.giver ? Math.atan2(C.giver.x - this.hero.x, C.giver.z - this.hero.z) : null, dt); }
+    this.people.update(dt); this.hero.p.a = this.hero.a; }
   // камера сцены: две точки съёмки по 4,5 с с медленным наездом. → { eye, target, fov } (векторы out.eye, out.target)
   cineCam(out) {
     const C = this.cine, h = this.hero, gv = C.giver, t = C.t, hy = h.p.y || 0;
@@ -927,6 +940,30 @@ export class Game {
     for (const c of this.vehicles.list) if (c !== this.hero.car && !c.gone) car(c, Math.abs(c.vf || 0) < 1.2);
     return best;
   }
+  // Препятствие по пояс на пути (dx, dz), этап 24: где начинается и кончается, какой высоты и куда приземлиться; null — нечего или не перелезть.
+  // Идём лучом по пять сантиметров: перила, ящики, скамьи, столики, прилавки в залах и машины
+  vaultFind(x, z, dx, dz, reach) {
+    const L = this._vq || (this._vq = []); queryColliders(x + dx * 1.8, z + dz * 1.8, 4.2, L);
+    const cars = []; for (const c of this.traffic.cars) if ((c.v || 0) < 1.5 && Math.abs(c.x - x) < 7 && Math.abs(c.z - z) < 7) cars.push(c); for (const c of this.vehicles.list) if (!c.gone && Math.abs(c.vf || 0) < 1.5 && Math.abs(c.x - x) < 7 && Math.abs(c.z - z) < 7) cars.push(c);
+    const inside = (o, px, pz, pad) => { if (o.t === 0) return px > o.x0 - pad && px < o.x1 + pad && pz > o.z0 - pad && pz < o.z1 + pad; if (o.t === 1) return Math.hypot(px - o.x, pz - o.z) < o.r + pad; const ux = o.x1 - o.x0, uz = o.z1 - o.z0, k = clamp(((px - o.x0) * ux + (pz - o.z0) * uz) / (ux * ux + uz * uz || 1), 0, 1); return Math.hypot(px - o.x0 - ux * k, pz - o.z0 - uz * k) < o.r + pad; };
+    const at = (px, pz, pad) => { let h = 0; for (const o of L) { if (o.dead || (o.tag === 'planter' ? false : o.y1 !== undefined && o.y1 < 0.3) || !inside(o, px, pz, pad)) continue; const q = o.y1 !== undefined ? Math.min(o.y1, VAULT.H[o.tag] || 9) : o.h && o.h < 1.4 ? o.h : VAULT.H[o.tag]; if (!q) return 99; h = Math.max(h, q); }
+      for (const c of cars) { const sx = Math.sin(c.a), cz = Math.cos(c.a), rx = px - c.x, rz = pz - c.z, f = rx * sx + rz * cz, l = rx * cz - rz * sx; if (Math.abs(f) < (c.len || 4.4) / 2 + pad && Math.abs(l) < (c.wid || 1.8) / 2 + pad) h = Math.max(h, Math.abs(f) > (c.len || 4.4) * 0.22 ? VAULT.H.car : 1.45); } return h; };
+    let s0 = -1, s1 = 0, H = 0; for (let s = 0.1; s < reach + VAULT.max; s += 0.05) { const h = at(x + dx * s, z + dz * s, 0.1); if (h > 50) return null; if (h > 0) { if (s0 < 0) { if (s > reach) return null; s0 = s; } s1 = s; H = Math.max(H, h); } else if (s0 >= 0 && s - s1 > 0.35) break; else if (s0 < 0 && s > reach) return null; }
+    if (s0 < 0 || s1 - s0 > VAULT.max || H < 0.35) return null;
+    for (const add of [0.5, 0.75, 1.05]) { const ex = x + dx * (s1 + add), ez = z + dz * (s1 + add); if (at(ex, ez, 0.28) > 0) continue; const water = !wadable(ex, ez) && seaAt(ex, ez); if (!water && !wadable(ex, ez)) continue; return { s0, s1, H, L: s1 + add, water }; }
+    return null;
+  }
+  // клавиша «Прыжок» (этап 24): куда жмёт игрок, а если стоит — вперёд
+  jumpKey() {
+    const h = this.hero, I = this.input; if (h.down || h.mode !== 'foot' || h.swim || this.cine || (this.places.rob && !this.places.rob.hall)) return false;
+    const r = h.jump(I.mag > 0.1 ? I.mx : 0, I.mag > 0.1 ? I.mz : 0); if (r) { this.sound.play('swing', r === 'vault' ? 0.5 : 0.35); this.S.stats[r === 'vault' ? 'vaults' : 'hops'] = (this.S.stats[r === 'vault' ? 'vaults' : 'hops'] || 0) + 1; } return r;
+  }
+  // кто на кого смотрит (этап 24): Рико — туда, куда смотрит камера; прохожие рядом — на Рико: каждый третий и все, если он с оружием
+  glances(dt) {
+    { const v = this.sound.vsrc, lv = v && /re$/.test(v.id || '') && this.sound.voiceLevel ? this.sound.voiceLevel() : -1; this.hero.p.say = lv > 0 ? lv * 0.85 : null; } // Рико отвечает — губы двигаются
+    const h = this.hero, p = h.p, chase = VIEW.mode === 'chase' && !this.engine.camera.isOrthographicCamera; headTo(p, chase && h.foot && !(h.aimHold > 0) && !this.cine ? Math.atan2(VIEW.f.x, VIEW.f.z) : null, dt);
+    for (const w of this.peds.walkers) { const q = w.p; if (!q.mo || !q.near) continue; const dx = h.x - q.x, dz = h.z - q.z, d2 = dx * dx + dz * dz, see = w.st !== 'down' && h.foot && !h.down && d2 < 42 && d2 > 0.2 && ((w.id || q.idx) % 3 === 0 || h.armed); if (see || Math.abs(q.mo.look) > 0.01) headTo(q, see ? Math.atan2(dx, dz) : null, dt); }
+  }
   // клавиша «Укрытие»: рядом есть — прижаться (низкое — присесть), уже в укрытии — выйти
   toggleCover() {
     const h = this.hero; if (h.mode !== 'foot' || h.swim || h.down || h.fly || h.dodge) return false;
@@ -940,6 +977,9 @@ export class Game {
     h.rollOk = !!this.people.folk && this.people.has('dive'); // перекат клипом — когда люди-модели и клипы пришли
     if (!h.startDodge(dx, dz)) return false; if (h.dodge.roll) this.people.once(h.p, 'dive'); this.sound.play('swing', 0.7); return true;
   }
+  // толчок от сильного удара (этап 24): человек пятится на полметра-метр, оставаясь на ногах
+  shove(p, dx, dz, v) { (this.shoves || (this.shoves = [])).push({ p, dx, dz, v }); }
+  shoveStep(dt) { const L = this.shoves; if (!L || !L.length) return; for (let i = L.length - 1; i >= 0; i--) { const f = L[i], p = f.p, q = { x: p.x + f.dx * f.v * dt, z: p.z + f.dz * f.v * dt }; pushOut(q, 0.3); p.x = q.x; p.z = q.z; p.dirty = true; f.v -= 9 * dt; if (f.v <= 0) L.splice(i, 1); } }
   // отлёт людей от взрыва (этап 14): упавшие летят по дуге от него и падают дальше; p — человек, (dx, dz) — куда, v — скорость
   launch(p, dx, dz, v) { if (!p) return; (this.flyers || (this.flyers = [])).push({ p, vx: dx * v, vz: dz * v, vy: 2.2 + v * 0.3, h: 0, y0: p.y || 0 }); }
   flyStep(dt) {
@@ -1076,13 +1116,15 @@ export class Game {
         else if (e.t === 'stroke') { snd.play('stroke', 0.45); if (this.R() < 0.5) this.fx.drip(h.x + Math.sin(h.a) * 0.6, h.z + Math.cos(h.a) * 0.6); }
         else if (e.t === 'climb') { snd.play('step', 0.8); this.fx.drip(e.x, e.z); }
         else if (e.t === 'knock') { snd.play('thud', 1); this.shake = Math.max(this.shake, 0.3); } // отлетел (этап 14)
-        else if (e.t === 'land') { snd.play('step', 1); this.fx.dust(h.x, h.z, 0.8); }
+        else if (e.t === 'land') { snd.play('step', 1); this.fx.dust(h.x, h.z, e.v ? 0.45 + e.v * 0.4 : 0.8); }
+        else if (e.t === 'skid') { snd.play('step', 0.9); this.fx.dust(h.x, h.z, 0.4); } // затормозил с бега (этап 24)
       }
       h.events.length = 0;
-      if (!h.swim) { this.heroVsCars(); this.lastLand.x = h.x; this.lastLand.z = h.z; } else h.sync();
+      this.glances(dt);
+      if (!h.swim) { if (!h.jmp) this.heroVsCars(); this.lastLand.x = h.x; this.lastLand.z = h.z; } else h.sync();
     }
     if (h.health <= 0 && !h.down) this.wasted();
-    this.flyStep(dt); // отлетевшие от взрыва (этап 14)
+    this.flyStep(dt); this.shoveStep(dt); // отлетевшие от взрыва (этап 14), отброшенные ударом (этап 24)
     // --- поток: помехи на дороге — герой и брошенные машины
     { const ob = T.obst; ob.length = 0; if (h.mode === 'car') ob.push(h.car); else if (!h.down) ob.push(h);
       for (const c of V.list) { if (c === h.car) continue; if ((c.roadT = (c.roadT || 0) - dt) <= 0) { c.roadT = 1; c.onRoad = surfaceR(c.x, c.z) === 'road'; } if (c.onRoad) ob.push(c); } }
@@ -1165,7 +1207,7 @@ export class Game {
   // куда целится герой: мышь — точка под курсором (с подводкой к цели рядом с линией); иначе — ближайшая цель перед ним
   aimDir(active) {
     const h = this.hero, W = h.gun, range = W.melee ? 2.6 : W.range, d = this.aim; this.aimT = null; this.aimPick = null; d.y = 0;
-    const ch = VIEW.mode === 'chase' && !this.engine.camera.isOrthographicCamera && h.mode !== 'boat', gy = (h.p.y || 0) + 1.3; // высота ствола
+    const ch = VIEW.mode === 'chase' && !this.engine.camera.isOrthographicCamera && h.mode !== 'boat', gy = (h.p.y || 0) + GUN_Y; // высота ствола
     // от третьего лица (этап 14): что под прицелом — в 3D, лучом из камеры; на человека навёл сам — туда и стреляет (в голову — так в голову)
     const person = (pk) => pk && (pk.kind === 'ped' || pk.kind === 'cop' || pk.kind === 'foe');
     const slopeTo = (x, y, z) => clamp((y - gy) / Math.max(1, Math.hypot(x - h.x, z - h.z) - (h.foot ? 0.55 : 0)), -1.2, 1.2);

@@ -1,18 +1,18 @@
 {
  "models": {
-  "pd-rico": {
-   "id": "pd-rico",
+  "pd-rico2": {
+   "id": "pd-rico2",
    "group": "person",
    "kind": "folk",
-   "tris": 6980,
-   "verts": 4839,
+   "tris": 22896,
+   "verts": 13884,
    "bones": 23,
-   "tex": 512,
+   "tex": 1024,
    "h": 1.82,
    "native": {
-    "top": "48c9a4",
-    "bottom": "ef7980",
-    "skin": "378d93"
+    "top": "47c69e",
+    "bottom": "ed747a",
+    "skin": "2c7a8a"
    },
    "name": "Рико"
   },
@@ -1217,6 +1217,122 @@
    "cRoof": "659937",
    "door": 0.0,
    "name": "Ящик с зеленью"
+  },
+  "wp-pistol": {
+   "id": "wp-pistol",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 3272,
+   "verts": 2577,
+   "bin": 53176,
+   "tex": 512,
+   "webp": 31636,
+   "webpS": 13790,
+   "box": [
+    -0.04,
+    -0.15,
+    0.04,
+    0.15
+   ],
+   "wall": [
+    -0.03,
+    -0.15,
+    0.03,
+    0.15
+   ],
+   "H": 0.3,
+   "roofY": 0.29,
+   "cWall": "dc9682",
+   "cRoof": "5d6575",
+   "door": 0.0,
+   "name": "Пистолет"
+  },
+  "wp-smg": {
+   "id": "wp-smg",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 3308,
+   "verts": 2615,
+   "bin": 53884,
+   "tex": 512,
+   "webp": 33462,
+   "webpS": 14880,
+   "box": [
+    -0.04,
+    -0.24,
+    0.04,
+    0.24
+   ],
+   "wall": [
+    -0.04,
+    -0.24,
+    0.04,
+    0.24
+   ],
+   "H": 0.35,
+   "roofY": 0.3,
+   "cWall": "dc9682",
+   "cRoof": "485055",
+   "door": 0.0,
+   "name": "Узи"
+  },
+  "wp-shotgun": {
+   "id": "wp-shotgun",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 3286,
+   "verts": 2790,
+   "bin": 56028,
+   "tex": 512,
+   "webp": 33280,
+   "webpS": 13908,
+   "box": [
+    -0.05,
+    -0.56,
+    0.05,
+    0.56
+   ],
+   "wall": [
+    -0.05,
+    -0.56,
+    0.05,
+    0.56
+   ],
+   "H": 0.33,
+   "roofY": 0.29,
+   "cWall": "dc9682",
+   "cRoof": "745d55",
+   "door": 0.0,
+   "name": "Дробовик"
+  },
+  "wp-rifle": {
+   "id": "wp-rifle",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 3414,
+   "verts": 3011,
+   "bin": 59668,
+   "tex": 512,
+   "webp": 33434,
+   "webpS": 14306,
+   "box": [
+    -0.06,
+    -0.53,
+    0.06,
+    0.52
+   ],
+   "wall": [
+    -0.05,
+    -0.52,
+    0.05,
+    0.52
+   ],
+   "H": 0.47,
+   "roofY": 0.43,
+   "cWall": "dc9682",
+   "cRoof": "5b493d",
+   "door": 0.0,
+   "name": "Винтовка"
   },
   "taxi-palma": {
    "id": "taxi-palma",

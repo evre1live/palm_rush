@@ -30,6 +30,11 @@
    "lead": "A single object, 3D game asset concept, isometric three-quarter view from above, the whole object in frame with margin, standing free on its own.",
    "style": "Stylized 3D render of a colourful mobile game, sunny 1980s Miami mood, hand-painted textures, rich but clean detail, clean readable shapes, saturated tropical colors, no outlines",
    "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, no people, no text, no letters, no logos, no signs"
+  },
+  "gun": {
+   "lead": "A single stylized video game weapon prop, exact flat side view, pointing to the right, perfectly horizontal, the whole object in frame with margin.",
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood, chunky simplified proportions, clean readable shapes, soft bevelled edges, matte dark metal with subtle worn highlights, no outlines",
+   "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, no people, no hands, no text, no letters, no logos"
   }
  },
  "groupDefaults": {
@@ -100,7 +105,7 @@
  "models": [
   {
    "id": "pd-rico",
-   "group": "person",
+   "group": "old",
    "lead": "rico",
    "name": "Рико",
    "h": 1.82,
@@ -148,7 +153,63 @@
     "hair": []
    },
    "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
-   "tintNote": "этап 19, магазин одежды: top — бирюзовая ткань рубашки, bottom — розовые цветы на ней, skin — стёкла очков; цвета даёт игра (people.js)"
+   "tintNote": "этап 19, магазин одежды: top — бирюзовая ткань рубашки, bottom — розовые цветы на ней, skin — стёкла очков; цвета даёт игра (people.js)",
+   "note": "до этапа 24; теперь pd-rico2. Скелет этой модели остаётся: на нём покупаются движения (tools/mocap.mjs)"
+  },
+  {
+   "id": "pd-rico2",
+   "group": "person",
+   "lead": "rico",
+   "name": "Рико",
+   "h": 1.82,
+   "from": "art/ref/rico-07.png",
+   "prompt": "a tall athletic man, six heads tall, long legs, with thick dark brown hair combed back in a pompadour, a full short dark beard and tanned skin, wearing teal mirrored aviator sunglasses, an open bright teal Hawaiian short-sleeve shirt covered with large hot pink hibiscus flowers, a white tank top under it, a thin gold chain, dark navy trousers rolled at the ankle and white sneakers",
+   "textureQuality": "detailed",
+   "faces": 24000,
+   "tint": {
+    "top": {
+     "hue": [
+      150,
+      205
+     ],
+     "sat": 0.3,
+     "val": 0.25,
+     "y": [
+      0.45,
+      0.86
+     ]
+    },
+    "bottom": {
+     "hue": [
+      290,
+      8
+     ],
+     "sat": 0.3,
+     "val": 0.3,
+     "y": [
+      0.45,
+      0.86
+     ]
+    },
+    "skin": {
+     "hue": [
+      150,
+      215
+     ],
+     "sat": 0.2,
+     "val": 0.12,
+     "y": [
+      0.875,
+      0.965
+     ]
+    },
+    "hair": []
+   },
+   "style": "Stylized 3D render of a colourful mobile game, 1980s Miami mood. Adult proportions with a slightly large head, big simple hands, smooth clean surfaces, soft shading, no outlines",
+   "tintNote": "этап 19, магазин одежды: top — бирюзовая ткань рубашки, bottom — розовые цветы на ней, skin — стёкла очков; цвета даёт игра (people.js)",
+   "geometry": "detailed",
+   "tex": 1024,
+   "note": "этап 24: тот же образ (pd-rico, образец 3), втрое-вчетверо подробнее — отдельные пальцы, лицо, очки"
   },
   {
    "id": "pr-rush",
@@ -838,6 +899,62 @@
    "h": 1.15,
    "faces": 7000,
    "tex": 1024
+  },
+  {
+   "id": "wp-pistol",
+   "group": "prop",
+   "lead": "gun",
+   "name": "Пистолет",
+   "prompt": "a fictional compact semi-automatic pistol, short square slide, blued dark steel, warm walnut grip panels, small rounded trigger guard",
+   "l": 0.3,
+   "faces": 3500,
+   "textureQuality": "standard",
+   "tex": 512,
+   "slab": false,
+   "whole": true,
+   "note": "этап 24: оружие в руках вместо брусков из кода"
+  },
+  {
+   "id": "wp-smg",
+   "group": "prop",
+   "lead": "gun",
+   "name": "Узи",
+   "prompt": "a fictional compact box-shaped submachine gun, boxy dark receiver, a straight magazine coming out of the bottom of the pistol grip, short barrel, folded stock, dark gunmetal with a teal accent band",
+   "l": 0.48,
+   "faces": 3500,
+   "textureQuality": "standard",
+   "tex": 512,
+   "slab": false,
+   "whole": true,
+   "note": "этап 24: оружие в руках вместо брусков из кода"
+  },
+  {
+   "id": "wp-shotgun",
+   "group": "prop",
+   "lead": "gun",
+   "name": "Дробовик",
+   "prompt": "a fictional pump-action shotgun, long single barrel with a tube magazine underneath, ribbed warm walnut pump fore-end, walnut stock, dark blued receiver",
+   "l": 1.12,
+   "faces": 3500,
+   "textureQuality": "standard",
+   "tex": 512,
+   "slab": false,
+   "whole": true,
+   "note": "этап 24: оружие в руках вместо брусков из кода"
+  },
+  {
+   "id": "wp-rifle",
+   "group": "prop",
+   "lead": "gun",
+   "name": "Винтовка",
+   "prompt": "a fictional assault rifle, dark metal receiver, curved box magazine, warm wooden handguard and wooden stock, short barrel with a front sight",
+   "l": 1.05,
+   "faces": 3500,
+   "textureQuality": "standard",
+   "tex": 512,
+   "slab": false,
+   "whole": true,
+   "note": "этап 24: оружие в руках вместо брусков из кода"
   }
  ]
 }

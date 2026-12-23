@@ -209,6 +209,8 @@ canvas{display:block}
 .incar #tb-dodge{display:none}
 #tb-cover{right:25vmin;bottom:44vmin}
 .incar #tb-cover{display:none}
+#tb-jump{right:47vmin;bottom:8vmin}
+.incar #tb-jump{display:none}
 .wheel{position:absolute;left:50%;top:50%;width:min(64vmin,440px);height:min(64vmin,440px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(28,11,40,.35) 0 27%,rgba(28,11,40,.72) 28% 100%);box-shadow:0 0 0 2px rgba(255,255,255,.25) inset;display:none;z-index:40;pointer-events:none}
 .wheel.on{display:block;animation:whin .12s ease-out}
 @keyframes whin{from{opacity:0;transform:translate(-50%,-50%) scale(.85)}}

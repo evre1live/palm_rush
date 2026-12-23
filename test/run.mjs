@@ -45,7 +45,7 @@ await run('пешком', `
   fresh(); const p = place('home'); eq(h.mode === 'foot' && Math.hypot(h.x - p.x, h.z - p.z) < 4, 'новая игра: герой у отеля');
   eq(S.money === 60 && S.mission === 0 && h.weapon === 'fist', 'денег $60, заданий 0, в руках кулаки');
   tp(M.BEACH.x0 + 12, 40); const x0 = h.x, z0 = h.z; walk(0, 1, true); d.sim(2); const d1 = Math.hypot(h.x - x0, h.z - z0);
-  eq(d1 > 9 && d1 < 11.5, 'бегом за 2 с — ' + d1.toFixed(1) + ' м'); walk(0, -1, false); d.sim(2); eq(Math.abs(Math.hypot(h.x - x0, h.z - z0) - d1 + 5) < 0.8, 'шагом — 2,5 м/с');
+  eq(d1 > 9 && d1 < 11.5, 'бегом за 2 с — ' + d1.toFixed(1) + ' м'); walk(0, -1, false); d.sim(2); eq(Math.abs(Math.hypot(h.x - x0, h.z - z0) - d1 + 4.6) < 0.9, 'обратно шагом — 2,5 м/с (сперва гасит бег)');
   tp(M.BEACH.x0 + 14, 0); walk(1, 0, true); d.sim(4); eq(!h.swim && h.x > M.BEACH.x0 + 24 && h.x < M.BEACH.x1, 'с пляжа в море — сначала бредёт по мелководью: x=' + (h.x - M.BEACH.x0).toFixed(1) + ' м от края песка, ' + M.surface(h.x, h.z));
   d.sim(5); eq(h.swim && h.x > M.BEACH.x1, 'где мелководье кончается — прыгает и плывёт: ' + (h.x - M.BEACH.x1).toFixed(1) + ' м за песком'); walk(-1, 0, true); d.sim(7); eq(!h.swim && M.wadable(h.x, h.z), 'назад к берегу — встал на ноги на мелком');
   const r = M.colliders.rects.find(q => q.tag === 'b' && q.x1 - q.x0 > 10 && q.z1 - q.z0 > 10 && M.surface(q.x0 - 3, (q.z0 + q.z1) / 2) !== 'water' && M.rayHit(q.x0 - 3, (q.z0 + q.z1) / 2, q.x0 - 0.5, (q.z0 + q.z1) / 2, false) >= 1);
@@ -240,13 +240,13 @@ await run('камера', `
 await run('рико и оружие', `
   await d.G.all; fresh(); g.police.off = true; g.god = true; tp(M.BEACH.x0 + 12, 40); walk(0, 0); d.sim(1);
   const P = d.people, p = h.p;
-  eq(P.folk && P.typeOf(p).id === 'pd-rico', 'герой — модель Рико из Tripo (' + P.typeOf(p).id + ')');
+  eq(P.folk && P.typeOf(p).id === 'pd-rico2', 'герой — модель Рико из Tripo (' + P.typeOf(p).id + ')');
   S.guns.pistol = 1; S.ammo.pistol = 20; h.cycle(S, 1, 'pistol'); d.sim(0.3); P.draw(h.x, h.z, 30);
   eq(p.wpn === 'pistol' && P.wpn.pistol.count >= 1, 'пистолет виден в руке героя: ' + p.wpn + ', моделей пистолета в кадре ' + P.wpn.pistol.count);
   h.cycle(S, 1, 'fist'); d.sim(0.3); eq(!p.wpn, 'с кулаками в руке пусто');
   walk(0, 0, false, true); d.sim(0.1); walk(0, 0); const o1 = p.once && p.once.name; d.sim(0.8); const o1end = p.once;
   S.guns.bat = 1; h.cycle(S, 1, 'bat'); d.sim(0.3); walk(0, 0, false, true); d.sim(0.1); walk(0, 0); const o2 = p.once && p.once.name; d.sim(0.9);
-  eq(o1 === 'box' && !o1end && o2 === 'bat' && !p.once, 'удар кулаком — клип «box», взмах битой — «bat», оба кончаются сами: ' + o1 + ', ' + o2);
+  eq(o1 === 'jab' && !o1end && o2 === 'bat' && !p.once, 'первый удар кулаком — прямой («jab», связка этапа 24), взмах битой — «bat», оба кончаются сами: ' + o1 + ', ' + o2);
   g.god = false; h.health = 100; g.hurtHero(6, h.x + 2, h.z); const o3 = p.once && p.once.name; h.health = 100; g.god = true; d.sim(1.2);
   eq(['hit', 'hitside', 'hitgut'].includes(o3) && !p.once, 'попали в героя — он вздрагивает (клип «' + o3 + '», с этапа 14 — один из трёх) и приходит в себя');
   // падение: убитый — клипом «fall» до конца; сбитый машиной — падает и встаёт тем же клипом назад
@@ -1027,7 +1027,7 @@ await run('клавиши и фото', `
   const free = () => { if (h.car) { const o = h.car; g.leaveCar(true); V.remove(o); } P.clear(true); d.sim(0.1); };
   // ---------- свои клавиши ----------
   { d.H.kreset(); d.H.kback(); d.H.back(); eq(I.map.use === 'KeyE' && I.map.enter === 'KeyF' && g.keyName('use') === 'E', 'клавиши по умолчанию: «Дело» — E, «Сесть» — F');
-    d.H.pause(); d.H.settings(); eq(!!d.ui.el('set-body').querySelector('[data-a=keys]'), 'в настройках — кнопка «Клавиши»'); d.H.keys(); eq(d.G.state === 'keys' && d.ui.el('keys-body').querySelectorAll('.kr').length === 21, 'экран «Клавиши»: 21 действие (с этапа 13 — вид камеры, с этапа 14 — перекат и укрытие)');
+    d.H.pause(); d.H.settings(); eq(!!d.ui.el('set-body').querySelector('[data-a=keys]'), 'в настройках — кнопка «Клавиши»'); d.H.keys(); eq(d.G.state === 'keys' && d.ui.el('keys-body').querySelectorAll('.kr').length === 22, 'экран «Клавиши»: 22 действия (с этапа 13 — вид камеры, с этапа 14 — перекат и укрытие, с этапа 24 — прыжок)');
     d.H.kset({ k: 'use' }); eq(!!I.capture && !!d.ui.el('keys-body').querySelector('.kr.wait'), 'щелчок по клавише — ждём новую');
     key('KeyF'); eq(I.map.use === 'KeyF' && I.map.enter === 'KeyE' && S.set.keys.use === 'KeyF' && S.set.keys.enter === 'KeyE', 'F для «Дела» — «Сесть» получило E (обмен): ' + d.ui.el('k-msg').textContent);
     d.H.kset({ k: 'map' }); key('Digit1'); eq(I.map.map === 'KeyM' && d.ui.el('k-msg').className.includes('bad'), '1–6 не назначить: ' + d.ui.el('k-msg').textContent);
@@ -1565,7 +1565,7 @@ await run('тюнинг и стиль', `
     g.leaveCar(true); d.sim(0.1); g.vehicles.remove(car);
     d.save(); const keep = JSON.parse(localStorage.getItem('palmrush.v1')).style; eq(keep && keep.hat === 'fedora' && keep.lens === 'gold' && keep.shirt === 'stock', 'одежда сохраняется вместе с игрой');
     S.style = { shirt: 'stock', hat: 'none', lens: 'stock' }; g.applyStyle(); }
-  eq(['pw-cap', 'pw-fedora', 'pt-wing'].every(id => MD[id]) && MD['pd-rico'].native && MD['pd-rico'].native.top === '48c9a4', 'модели Tripo: кепка, шляпа, антикрыло; у Рико маски рубашки, цветов и стёкол (родная рубашка ' + (MD['pd-rico'].native || {}).top + ')');
+  eq(['pw-cap', 'pw-fedora', 'pt-wing'].every(id => MD[id]) && MD['pd-rico2'].native && MD['pd-rico2'].native.top === '47c69e', 'модели Tripo: кепка, шляпа, антикрыло; у Рико маски рубашки, цветов и стёкол (родная рубашка ' + (MD['pd-rico2'].native || {}).top + ')');
 `);
 
 // этап 19 (недоделанное этапа 16 «больше разных прохожих»): пенсионер, бегунья, сёрфер и деловая дама — модели Tripo,
@@ -1666,6 +1666,43 @@ await run('анимации и физика', `
   // декоративные лодки: у моторных и парусника есть рулевой
   for (let i = 0; i < 450 && !g.boats.list.some(b => b.model); i++) await new Promise(r => setTimeout(r, 100)); /* модели лодок грузятся после людей */
   { const L = g.boats.list, need = L.filter(b => b.model === 'bt-motor' || b.model === 'bt-sail'); eq(need.length === 3 && need.every(b => b.crew), 'у моторных лодок и парусника есть рулевой: ' + need.filter(b => b.crew).length + ' из ' + need.length); }
+`);
+
+// ---------- этап 24: движения ----------
+await run('движения тела', `
+  for (let i = 0; i < 900 && !(d.people.folk && d.people.wpn.rifle.userData.model); i++) await new Promise(r => setTimeout(r, 100)); // люди и оружие приходят после старта
+  fresh(); g.god = true; g.police.off = true; S.set.cam = 'iso'; g.camv.snap = true; const P = d.people, CL = d.CLIPS, W = d.WEAP;
+  const still = { mx: 0, mz: 0, mag: 0, run: false };
+  eq(P.folk && ['jump', 'jumpdown', 'climb', 'box2', 'box3', 'kick', 'turn', 'hurt', 'shoot'].every(k => CL[k]), 'пришли новые клипы: ' + Object.keys(CL).length + ' всего');
+  eq(P.typeOf(h.p).id === 'pd-rico2' && P.typeOf(h.p).geo.index.count / 3 > 18000, 'Рико подробный: ' + Math.round(P.typeOf(h.p).geo.index.count / 3) + ' треугольников');
+  { const bad = P.types.filter(t => { const A = t.geo.attributes.aHand.array; let f = 0, th = 0; for (let i = 0; i < A.length; i += 4) { if (A[i] > 0) f++; if (A[i + 2] > 0) th++; } return !(f > 20 && th > 4 && t.palmL > 0.01 && t.palmL < 0.12); }); eq(bad.length <= 1 && P.types.every(t => t.palmL > 0.01 && t.palmL < 0.12), 'пальцы сгибаются у всех видов людей (у доньи Розы большой палец прижат): ' + P.types.length + (bad.length ? ', нет у ' + bad.map(t => { const A = t.geo.attributes.aHand.array; let f = 0, th = 0; for (let i = 0; i < A.length; i += 4) { if (A[i] > 0) f++; if (A[i + 2] > 0) th++; } return t.id + ' ' + f + '/' + th + ' ' + t.palmL; }) : '')); }
+  // разгон, торможение, разворот
+  const bx = M.BEACH.x0 + 13; tp(bx, 30); d.sim(0.5); walk(0, 1, true); let t = 0; while (h.speed < 5 && t < 2) { d.sim(1 / 30); t += 1 / 30; } const lean = h.p.mo.tilt; eq(t > 0.18 && t < 0.42, 'разгон до бега за ' + t.toFixed(2) + ' с'); eq(lean > 0.05, 'при разгоне тело наклонено вперёд: ' + lean.toFixed(2) + ' рад');
+  d.sim(0.8); const zb = h.z; walk(0, 0); t = 0; let back = 0; while (h.speed > 0.2 && t < 2) { d.sim(1 / 30); t += 1 / 30; back = Math.min(back, h.p.mo.tilt); } eq(t > 0.12 && t < 0.4 && h.z - zb < 1.2, 'с бега останавливается за ' + t.toFixed(2) + ' с и ' + (h.z - zb).toFixed(2) + ' м'); eq(back < -0.04 && h.p.once && h.p.once.name === 'stop', 'тормозя, откидывается назад (' + back.toFixed(2) + ') и упирается ногами');
+  // стопы на бордюре: одна на тротуаре, другая на дороге
+  { let sp = null; for (let x = -200; x < 300 && !sp; x += 2.5) for (let z = -160; z < 160; z += 0.05) if (M.surfaceR(x, z) === 'road' && M.surfaceR(x, z + 0.06) === 'walk' && M.surfaceR(x + 0.6, z) === 'road' && M.surfaceR(x - 0.6, z + 0.06) === 'walk' && !M.queryColliders(x, z, 1, []).length) { sp = [x, z + 0.03]; break; }
+    let best = 0; for (let k = -5; k <= 5; k++) { tp(sp[0], sp[1] + k * 0.04, Math.PI / 2); for (let i = 0; i < 14; i++) { d.sim(1 / 30); P.draw(h.x, h.z, 30); } best = Math.max(best, Math.abs(h.p.mo.fl - h.p.mo.fr)); }
+    eq(Math.abs(best - 0.14) < 0.03, 'на бордюре одна стопа выше другой на ' + best.toFixed(3) + ' м'); }
+  // прыжок
+  tp(bx, 30); d.sim(0.3); eq(g.jumpKey() === 'jump' && !!h.jmp, 'клавиша прыжка: оторвался от земли'); let top = 0; t = 0; while (h.jmp && t < 2) { d.sim(1 / 30); t += 1 / 30; top = Math.max(top, h.p.air ? h.p.air.lift : 0); } eq(top > 0.55 && top < 0.95 && t > 0.5 && t < 0.85, 'прыжок: ' + top.toFixed(2) + ' м вверх, ' + t.toFixed(2) + ' с'); d.sim(0.05); eq(h.p.mo.dip > 0.005 || h.p.mo.dv > 0, 'приземлился с приседом');
+  walk(0, 1, true); d.sim(0.8); const zj = h.z; g.input.mz = 1; g.input.mag = 1; g.jumpKey(); g.input.mz = 0; g.input.mag = 0; t = 0; while (h.jmp && t < 2) { d.sim(1 / 30); t += 1 / 30; } eq(h.z - zj > 2.6, 'с бега прыгает на ' + (h.z - zj).toFixed(1) + ' м'); walk(0, 0);
+  // перелезает через перила набережной и через капот
+  { let r = null, zm = 0; for (const q of M.colliders.rects) { if (q.tag !== 'rail' || q.x1 - q.x0 > 0.5 || !M.wadable(q.x0 - 1.4, (q.z0 + q.z1) / 2) || !M.wadable(q.x1 + 1.4, (q.z0 + q.z1) / 2)) continue; for (let z = q.z0 + 2; z < q.z1 - 2 && !r; z += 1.7) if (g.vaultFind(q.x0 - 0.5, z, 1, 0, 1.1)) { r = q; zm = z; } if (r) break; }
+    tp(r.x0 - 0.5, zm, Math.PI / 2); d.sim(0.1); const k = g.jumpKey(), H = h.jmp && h.jmp.H; t = 0; while (h.jmp && t < 2) { d.sim(1 / 30); t += 1 / 30; } eq(k === 'vault' && h.x > r.x1 + 0.2, 'перелез через перила (' + H + ' м) за ' + t.toFixed(2) + ' с'); }
+  { const p = place('home'); tp(p.x, p.z); d.sim(0.4); const c = g.vehicles.list.find(q => !q.gone && q.kind !== 'moto' && !g.traffic.cars.includes(q)); const sx = Math.sin(c.a), cz = Math.cos(c.a), f = (c.len || 4.4) * 0.36, w = (c.wid || 1.8) / 2; let ok = 0, any = 0;
+    for (const sg of [1, -1]) { const x = c.x + sx * f + cz * sg * (w + 0.5), z = c.z + cz * f - sx * sg * (w + 0.5), v = g.vaultFind(x, z, -cz * sg, sx * sg, 1.1); if (v) { any = v; ok++; } } eq(ok > 0 && Math.abs(any.H - 1) < 0.01 && any.L > 1.8 && any.L < 3.6, 'через капот стоящей машины — тоже: ' + (any ? any.L.toFixed(1) + ' м' : 'нет')); }
+  { const r = M.colliders.rects.find(q => q.tag === 'b' && q.x1 - q.x0 > 10 && q.z1 - q.z0 > 10 && M.surface(q.x0 - 3, (q.z0 + q.z1) / 2) !== 'water'); eq(!g.vaultFind(r.x0 - 0.6, (r.z0 + r.z1) / 2, 1, 0, 1.2), 'через дом не перелезть'); }
+  // связка ударов
+  tp(bx, 30); d.sim(0.3); g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); g.cycle(1, 'fist'); g.comboT = -9; h.cool = 0; const seq = []; for (let i = 0; i < 5; i++) { while (h.cool > 0) d.sim(1 / 30); g.attack({ x: 0, z: 1 }); d.sim(1 / 30); seq.push(h.p.once && h.p.once.name); } eq(seq.join() === 'jab,box,hook,kick,jab', 'связка: ' + seq.join(' → '));
+  // сбит — лежит и встаёт
+  d.sim(1); h.knock(0, 1, 5); eq(!!h.fly, 'отлетел'); t = 0; let lay = 0; while ((h.fly || h.rise) && t < 4) { d.sim(1 / 30); t += 1 / 30; if (h.rise && h.p.fall === 1) lay += 1 / 30; } eq(lay > 0.25 && t > 1.2 && t < 2.6 && !h.p.fall && h.foot, 'упал, полежал ' + lay.toFixed(2) + ' с и встал: всего ' + t.toFixed(2) + ' с');
+  // оружие двумя руками: кисти — на рукояти и на цевье
+  for (const id of ['pistol', 'smg', 'shotgun', 'rifle']) { S.guns[id] = 1; S.ammo[id] = 50; g.cycle(1, id); h.p.act = 'aim'; h.p.gun = 1; h.aimHold = 3; for (let i = 0; i < 30; i++) { h.aimHold = 3; d.sim(1 / 30); } P.draw(h.x, h.z, 30);
+    const T = P.typeOf(h.p), sc = T.h * h.p.look.h, K = d.FOLKP.KEYS, at = (k) => { const o = T.kb[K.indexOf(k)] * 3; return [T.wp[o] * sc, T.wp[o + 1] * sc, T.wp[o + 2] * sc]; }; P.poseFolk(h.p); const R = at('hR'), L = at('hL'), dd = Math.hypot(R[0] - L[0], R[1] - L[1], R[2] - L[2]);
+    eq(R[1] > 0.95 && L[1] > 0.85 && R[2] > 0.1 && L[2] > 0.15 && dd < 0.62 && P.wpn[id].count >= 1 && P.wpn[id].userData.model, id + ': обе руки на оружии (кисти в ' + dd.toFixed(2) + ' м друг от друга), модель Tripo'); }
+  // моргание и речь
+  { const F = d.FACE, any = P.types.filter(t => t.blinks).length, talk = P.types.filter(t => t.talks).length; eq(any >= 20 && talk === P.types.length, 'моргают ' + any + ' видов людей (остальные в тёмных очках), говорят все ' + talk); let shut = 0; for (let i = 0; i < 600; i++) if (F.blinkAt(i / 60, 7) > 0.5) shut++; eq(shut > 6 && shut < 60, 'за 10 с глаза закрыты ' + (shut / 60).toFixed(2) + ' с'); let mx = 0, mn = 1; for (let i = 0; i < 300; i++) { const v = F.mouthAt(i / 60, 3); mx = Math.max(mx, v); mn = Math.min(mn, v); } eq(mx > 0.7 && mx <= 1 && mn === 0, 'рот открывается по слогам: 0…' + mx.toFixed(2)); }
+  g.cycle(1, 'fist'); h.p.act = null; g.god = false; g.police.off = false;
 `);
 
 await run('брызги на воде', `

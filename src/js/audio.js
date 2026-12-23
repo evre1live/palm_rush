@@ -110,6 +110,11 @@ export class Sound {
   // реплика по номеру (art/audio/voice.json): пассажир, патруль, заправщик, механик; false — голосов нет, останется только текст на экране.
   // delay — через сколько секунд начать (механик говорит, когда гайковёрт умолк).
   // Новая реплика обрывает прежнюю: двое разом не говорят.
+  // насколько громко звучит реплика сейчас (этап 24): 0…1; −1 — реплики нет. Для запущенной, но ещё не начавшейся — 0
+  voiceLevel() {
+    const v = this.vsrc; if (!v || !v.an || !this.ctx) return -1; if (this.ctx.currentTime < v.t) return 0;
+    const b = this._vb || (this._vb = new Float32Array(512)); v.an.getFloatTimeDomainData(b); let e = 0; for (let i = 0; i < 512; i++) e += b[i] * b[i]; return Math.min(1, Math.sqrt(e / 512) * 5.5);
+  }
   voice(id, vol = 1, delay = 0) {
     const VM = this.vbank && this.vman(), v = VM && VM.lines[id]; if (!v || !this.ctx) return false;
     const c = this.ctx, tok = ++this.vtok, at = c.currentTime + Math.max(0, delay), lv = v[2] == null ? 0.7 : v[2];
@@ -118,8 +123,9 @@ export class Sound {
     this.clip(id).then(k => {
       if (tok !== this.vtok) return; // пока реплика раскодировалась, заговорил другой
       const s = c.createBufferSource(), g = c.createGain(); s.buffer = k.ab; g.gain.value = lv * vol; s.connect(g); g.connect(this.sfx);
+      const an = c.createAnalyser(); an.fftSize = 512; s.connect(an); s.onended = () => { if (this.vsrc && this.vsrc.s === s) this.vsrc = null; }; // громкость речи — для губ (этап 24)
       const t = Math.max(c.currentTime, at); if (k.dur) s.start(t, k.off, k.dur); else s.start(t, k.off);
-      this.vsrc = { s, g }; this.vplayed = (this.vplayed || 0) + 1; this.vlast = { id, off: k.off, len: k.ab.duration, late: +(c.currentTime - at).toFixed(3) };
+      this.vsrc = { s, g, an, t, id }; this.vplayed = (this.vplayed || 0) + 1; this.vlast = { id, off: k.off, len: k.ab.duration, late: +(c.currentTime - at).toFixed(3) };
     }).catch(e => console.warn('Голос ' + id + ' не сыгран.', e && e.message));
     return true;
   }

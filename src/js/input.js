@@ -118,7 +118,7 @@ export class Input {
       padWheel = !!((gp.buttons[4] && gp.buttons[4].pressed) || (gp.buttons[5] && gp.buttons[5].pressed));
       this.pad = gp.id || 'pad';
       if (gp.buttons[1] && gp.buttons[1].pressed) hand = true;
-      if (gp.buttons[2] && gp.buttons[2].pressed) fire = true;
+      if (this.inCar) { if (gp.buttons[2] && gp.buttons[2].pressed) fire = true; } else press(2, 'jump'); // этап 24: X пешком — прыжок и перелезание (огонь и удар — RT)
       if (rt > 0.5 && !this.inCar) fire = true;
       if (gp.buttons[10] && gp.buttons[10].pressed) run = true;
     }

@@ -8,10 +8,16 @@ import * as THREE from 'three';
 import { MODELS, parseMesh, lodSetup } from './models.js';
 import { lightPatch, tpPatch } from './gfx.js';
 import { litPatch } from './lit.js';
+import { FACE } from './face.js';
 
 export const KEYS = ['hips', 'spine', 'spine1', 'spine2', 'neck', 'head', 'shL', 'aL', 'eL', 'hL', 'shR', 'aR', 'eR', 'hR', 'lL', 'kL', 'fL', 'lR', 'kR', 'fR'];
 const NK = KEYS.length, TW = 64, COL0 = 48; // ширина таблицы костей; с какой точки строки лежат цвета
 export const FOLK_IDS = Object.values(MODELS).filter(m => m.kind === 'folk').map(m => m.id);
+
+export const HERO_ID = 'pd-rico2'; // этап 24: Рико по тому же образу, подробнее втрое
+export const CURL = { relax: 0.3, run: 0.62, fist: 1, grip: 0.86, fore: 0.72, wheel: 0.8, open: 0.08 }; // насколько согнуты пальцы (1 — кулак)
+
+const HAND_BACK = { 'pd-miguel': 1, 'pd-burke': 1 };
 
 // ---------- клипы ----------
 export const clips = { ready: false, failed: false, list: {} };
@@ -68,39 +74,77 @@ const VS_PARS = `
 attribute vec4 aBone; attribute vec4 aWeight;
 uniform highp sampler2D uBones;
 varying vec3 vT0; varying vec3 vT1; varying vec3 vT2; varying vec3 vT3;
-vec3 fqrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }`;
+vec3 fqrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+attribute vec4 aHand; uniform vec3 uHv[10]; uniform vec4 uMouth; uniform vec2 uFz; varying vec3 vBP; varying vec2 vEx;
+// Пальцы и подбородок (этап 24): пальцы сгибаются в кулак одной дугой — от костяшек к кончикам, большой палец ложится поверх;
+// ex: x — левая кисть, y — правая (0 — ладонь раскрыта, 1 — кулак), z — веки, w — рот
+void fDeform(inout vec3 P, inout vec3 Nn, vec4 ex) {
+  if (aHand.w != 0.0) {
+    int o = aHand.w > 0.0 ? 0 : 5; float C = aHand.w > 0.0 ? ex.x : ex.y; vec3 F = uHv[o], N = uHv[o + 1], Z = uHv[o + 2]; float Lf = uHv[o + 4].x;
+    if (aHand.x > 0.0 && C > 0.004) {
+      float kp = 3.6 * C / Lf, th = kp * min(aHand.x, Lf * 1.04), n = min(aHand.y, 0.86 / kp), s = sin(th), c = cos(th);
+      P += F * (s / kp) + N * ((1.0 - c) / kp) - F * aHand.x + (N * c - F * s) * n - N * aHand.y;
+      float a = dot(Nn, F), b = dot(Nn, N); Nn += F * (a * (c - 1.0) - b * s) + N * (a * s + b * (c - 1.0));
+    }
+    if (aHand.z > 0.0) {
+      vec3 T = uHv[o + 3], G = normalize(N * 0.8 + F * 0.42), d = P - T; float th = 1.05 * C * aHand.z, s = sin(th), c = cos(th);
+      float a = dot(d, Z), b = dot(d, G); P += Z * (a * (c - 1.0) - b * s) + G * (a * s + b * (c - 1.0));
+      a = dot(Nn, Z); b = dot(Nn, G); Nn += Z * (a * (c - 1.0) - b * s) + G * (a * s + b * (c - 1.0));
+    }
+  }
+  if (ex.w > 0.01 && P.z > uFz.x) { float k = smoothstep(uMouth.y + uMouth.z * 0.25, uMouth.y - uMouth.z * 0.9, P.y) * (1.0 - smoothstep(0.7, 1.5, (uMouth.y - P.y) / uFz.y)) * (1.0 - smoothstep(0.45, 1.0, abs(P.x - uMouth.x) / uFz.y)); P.y -= k * ex.w * uMouth.z * 0.42; }
+}`;
 const VS_FETCH = `
   int fRow = gl_InstanceID; ivec4 fb = ivec4(aBone) * 2;
-  vec4 fq0 = texelFetch(uBones, ivec2(fb.x, fRow), 0), fq1 = texelFetch(uBones, ivec2(fb.y, fRow), 0), fq2 = texelFetch(uBones, ivec2(fb.z, fRow), 0), fq3 = texelFetch(uBones, ivec2(fb.w, fRow), 0);`;
+  vec4 fq0 = texelFetch(uBones, ivec2(fb.x, fRow), 0), fq1 = texelFetch(uBones, ivec2(fb.y, fRow), 0), fq2 = texelFetch(uBones, ivec2(fb.z, fRow), 0), fq3 = texelFetch(uBones, ivec2(fb.w, fRow), 0);
+  vec4 fEx = texelFetch(uBones, ivec2(${COL0 + 4}, fRow), 0); vec3 fP = position, fN = vec3(0.0, 1.0, 0.0);`;
 const VS_NORMAL = VS_FETCH + `
+  vBP = position; vEx = fEx.zw; fDeform(fP, objectNormal, fEx);
   objectNormal = normalize(fqrot(fq0, objectNormal) * aWeight.x + fqrot(fq1, objectNormal) * aWeight.y + fqrot(fq2, objectNormal) * aWeight.z + fqrot(fq3, objectNormal) * aWeight.w);
   vT0 = texelFetch(uBones, ivec2(${COL0}, fRow), 0).rgb; vT1 = texelFetch(uBones, ivec2(${COL0 + 1}, fRow), 0).rgb; vT2 = texelFetch(uBones, ivec2(${COL0 + 2}, fRow), 0).rgb; vT3 = texelFetch(uBones, ivec2(${COL0 + 3}, fRow), 0).rgb;`;
 const VS_POS = `
-  transformed = (fqrot(fq0, position) + texelFetch(uBones, ivec2(fb.x + 1, fRow), 0).xyz) * aWeight.x + (fqrot(fq1, position) + texelFetch(uBones, ivec2(fb.y + 1, fRow), 0).xyz) * aWeight.y
-    + (fqrot(fq2, position) + texelFetch(uBones, ivec2(fb.z + 1, fRow), 0).xyz) * aWeight.z + (fqrot(fq3, position) + texelFetch(uBones, ivec2(fb.w + 1, fRow), 0).xyz) * aWeight.w;`;
+  transformed = (fqrot(fq0, fP) + texelFetch(uBones, ivec2(fb.x + 1, fRow), 0).xyz) * aWeight.x + (fqrot(fq1, fP) + texelFetch(uBones, ivec2(fb.y + 1, fRow), 0).xyz) * aWeight.y
+    + (fqrot(fq2, fP) + texelFetch(uBones, ivec2(fb.z + 1, fRow), 0).xyz) * aWeight.z + (fqrot(fq3, fP) + texelFetch(uBones, ivec2(fb.w + 1, fRow), 0).xyz) * aWeight.w;`;
 const FS_TINT = `
   { vec3 fm = texture2D(uMask, vMapUv).rgb; float fh = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0);
-    diffuseColor.rgb *= vec3(1.0) + fm.r * (vT0 - 1.0) + fm.g * (vT1 - 1.0) + fm.b * (vT2 - 1.0) + fh * (vT3 - 1.0); diffuseColor.a = 1.0; }`;
-function folkMat(map, mask, bones, hero = false) {
+    diffuseColor.rgb *= vec3(1.0) + fm.r * (vT0 - 1.0) + fm.g * (vT1 - 1.0) + fm.b * (vT2 - 1.0) + fh * (vT3 - 1.0); diffuseColor.a = 1.0;
+    if (vBP.z > uFz.x && vBP.y > uMouth.y - uFz.y) {
+      // веко: опускается сверху; у края — ресницы
+      if (vEx.x > 0.02 && uEyeR.x > 0.0) for (int i = 0; i < 2; i++) {
+        vec2 e = (vBP.xy - (i == 0 ? uEye.xy : uEye.zw)) / (uEyeR * vec2(1.32, 1.28)); float r = dot(e, e), top = 1.0 - 2.0 * vEx.x; if (r > 1.0 || e.y < top) continue;
+        vec3 lid = uLid.rgb * mix(vec3(1.0), vT2, uLid.a) * (0.94 - 0.1 * r); float lash = smoothstep(top + 0.3, top + 0.12, e.y) * step(0.2, vEx.x);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(lid, vec3(0.05, 0.035, 0.03), lash * 0.85), smoothstep(1.0, 0.86, r)); }
+      // рот: овал растёт вниз от линии губ; сверху — зубы, внизу — язык
+      if (vEx.y > 0.02) {
+        float hw = uMouth.z * (0.86 - 0.16 * vEx.y), hh = uMouth.z * (0.1 + 0.62 * vEx.y); vec2 e = vec2((vBP.x - uMouth.x) / hw, (vBP.y - uMouth.y + hh * 0.62) / hh); float r = dot(e, e);
+        if (r < 1.0) { vec3 mc = mix(vec3(0.12, 0.018, 0.022), vec3(0.42, 0.09, 0.09), smoothstep(-0.35, -0.75, e.y)); mc = mix(mc, vec3(0.8, 0.78, 0.74), smoothstep(0.42, 0.56, e.y) * step(0.25, vEx.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mc, smoothstep(1.0, 0.82, r)); }
+      }
+    } }`;
+// места глаз и рта, оси кистей — в осях исходной стойки модели (FolkType.setup)
+const uniFolk = (sh, U) => { for (const k in U) sh.uniforms[k] = U[k]; };
+function folkMat(map, mask, bones, U, hero = false) {
   const m = new THREE.MeshLambertMaterial({ map });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uBones = { value: bones }; sh.uniforms.uMask = { value: mask };
+    sh.uniforms.uBones = { value: bones }; sh.uniforms.uMask = { value: mask }; uniFolk(sh, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + VS_PARS)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + VS_NORMAL).replace('#include <begin_vertex>', '#include <begin_vertex>' + VS_POS);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask; varying vec3 vT0; varying vec3 vT1; varying vec3 vT2; varying vec3 vT3;')
-      .replace('#include <map_fragment>', '#include <map_fragment>' + FS_TINT);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask; varying vec3 vT0; varying vec3 vT1; varying vec3 vT2; varying vec3 vT3; varying vec3 vBP; varying vec2 vEx; uniform vec4 uMouth, uEye, uLid; uniform vec2 uFz, uEyeR;')
+      .replace('#include <map_fragment>', '#include <map_fragment>' + FS_TINT)
+      // на сгибах пальцев сглаженная нормаль смотрит от камеры — край вспыхивал белым: доворачиваем её к зрителю (этап 24)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n { vec3 fvd = normalize(vViewPosition); float fnv = dot(normal, fvd); if (fnv < 0.16) normal = normalize(normal + fvd * (0.16 - fnv)); }');
     lightPatch(sh); litPatch(sh, { rough: 0.58, spec: 0.8, sky: 0.8, rim: 0.55 }); if (!hero) tpPatch(sh); // сам Рико перед камерой не тает
   };
-  m.customProgramCacheKey = () => 'folk22' + (hero ? 'h' : '');
+  m.customProgramCacheKey = () => 'folk24' + (hero ? 'h' : '');
   return m;
 }
-function folkDepth(bones) {
+function folkDepth(bones, U) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uBones = { value: bones };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + VS_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>' + VS_FETCH + VS_POS);
+    sh.uniforms.uBones = { value: bones }; uniFolk(sh, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + VS_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>' + VS_FETCH + ' fDeform(fP, fN, fEx);' + VS_POS);
   };
-  m.customProgramCacheKey = () => 'folkDepth';
+  m.customProgramCacheKey = () => 'folkDepth24';
   return m;
 }
 const srgb = (c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
@@ -139,10 +183,11 @@ export class FolkType {
     const sk = atob(j.skin), su = new Uint8Array(sk.length); for (let i = 0; i < sk.length; i++) su[i] = sk.charCodeAt(i);
     geo.setAttribute('aBone', new THREE.BufferAttribute(su.subarray(0, nv * 4), 4, false)); geo.setAttribute('aWeight', new THREE.BufferAttribute(su.subarray(nv * 4, nv * 8), 4, true));
     this.palms(geo, su, nv);
+    this.uni = this.faceSetup(id); this.fingers(geo, su, nv); this.curl = [CURL.relax, CURL.relax]; this.face = [0, 0]; // пальцы, веки и рот следующего человека (этап 24): put() кладёт их в таблицу
     lodSetup(this, j.lod ? { b64: j.lod, err: j.lodErr } : null); // облегчённая сетка (этап 12.1): кости и веса — те же
-    this.mat = folkMat(tex, mask, bt, id === 'pd-rico');
+    this.mat = folkMat(tex, mask, bt, this.uni, id === HERO_ID);
     const mesh = this.mesh = new THREE.InstancedMesh(geo, this.mat, max);
-    mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false; mesh.renderOrder = 2; mesh.customDepthMaterial = folkDepth(bt); mesh.name = 'folk:' + id;
+    mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false; mesh.renderOrder = 2; mesh.customDepthMaterial = folkDepth(bt, this.uni); mesh.name = 'folk:' + id;
     this.count = 0;
     const N = meta.native || {}; this.native = ['top', 'bottom', 'skin', 'hair'].map(k => (N[k] ? parseInt(N[k], 16) : 0xffffff));
   }
@@ -163,9 +208,45 @@ export class FolkType {
       const th = 0.5 * Math.atan2(2 * xz, xx - zz), ax = Math.cos(th), az = Math.sin(th); // ось наибольшей ширины кисти
       let a = Math.atan2(ax, az), want = sg * 1.4; for (const c of [a + Math.PI, a - Math.PI]) if (Math.abs(c - want) < Math.abs(a - want)) a = c; // большой палец — с наружной стороны
       let tw = -(a - sg * -0.12); // куда довернуть: пальцем вперёд и чуть внутрь
+      if (HAND_BACK[this.id]) tw -= Math.sign(tw) * Math.PI; // в исходной стойке ладони назад (этап 24): иначе кисть вывернута наизнанку
       if (Math.abs(tw) > 2.4) tw = Math.sign(tw) * 2.4; this.palmTw[side] = tw;
       for (const [J, share] of [[A, 0.25], [E, 0.75], [H, 1]]) { const o = KEYS.indexOf(J) * 4, h = tw * share / 2; t[1] = Math.sin(h); t[3] = Math.cos(h); qmul(w, 0, t, 0, canon, o); canon.set(w, o); }
     });
+  }
+  // лицо: место глаз и рта модели (face.js) — в шейдер
+  faceSetup(id) {
+    const F = FACE[id] || {}, H = this.head || { c: [0, 0.88, 0], r: 0.1, eye: 0.88 }, m = F.mouth || [H.c[0], H.eye - H.r * 0.5, 0.0001], L = new THREE.Color(F.lid || 0), e = F.eye || [0, 0, 0, 0, 0, 0];
+    this.talks = !!F.mouth; this.blinks = !!F.eye;
+    return { uHv: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) }, uMouth: { value: new THREE.Vector4(m[0], m[1], m[2], 0) }, uFz: { value: new THREE.Vector2(H.c[2] + H.r * 0.05, H.r) },
+      uEye: { value: new THREE.Vector4(e[0], e[1], e[2], e[3]) }, uEyeR: { value: new THREE.Vector2(e[4], e[5]) }, uLid: { value: new THREE.Vector4(L.r, L.g, L.b, F.skin ? 1 : 0) } };
+  }
+  // Пальцы (этап 24): после palms() большой палец смотрит вперёд (+Z куклы), пальцы — вниз, ладонь — к бедру. Для каждой вершины кисти:
+  // сколько от костяшек до неё вдоль пальца, насколько она в стороне от середины пальца к ладони, и доля большого пальца
+  fingers(geo, su, nv) {
+    const pos = geo.attributes.position, { iq, rp, rq, canon } = this, A = new Float32Array(nv * 4), U = this.uni.uHv.value, v = new Float32Array(3), ci = new Float32Array(4), t = new Float32Array(3);
+    [['hL', 1], ['hR', -1]].forEach(([H, sg], side) => {
+      const kh = KEYS.indexOf(H), b = this.kb[kh], V = [];
+      for (let i = 0; i < nv; i++) {
+        let k = 0; for (let q = 0; q < 4; q++) if (su[i * 4 + q] === b) k += su[nv * 4 + i * 4 + q]; if (k < 100) continue;
+        qrot(v, 0, iq, b * 4, pos.getX(i) - rp[b * 3], pos.getY(i) - rp[b * 3 + 1], pos.getZ(i) - rp[b * 3 + 2]); qrot(v, 0, canon, kh * 4, v[0], v[1], v[2]); V.push([i, -v[1], -sg * v[0], v[2]]); // вниз, к ладони, вперёд
+      }
+      if (V.length < 20) return; const pc = (L, p) => { const S = [...L].sort((a, b) => a - b); return S[Math.min(S.length - 1, Math.max(0, Math.round((S.length - 1) * p)))]; };
+      const L = pc(V.map(q => q[1]), 0.985), K = L * 0.54, F = V.filter(q => q[1] > L * 0.72), z0 = pc(F.map(q => q[3]), 0.03), z1 = pc(F.map(q => q[3]), 0.97), w = Math.max(0.004, z1 - z0), zT = z1 + w * 0.12;
+      const isT = (q) => q[3] > zT && q[1] > L * 0.12 && q[1] < L * 0.8, Tb = V.filter(isT);
+      // середина толщины пальцев: линия по двум отрезкам — у костяшек и у кончиков
+      const mid = (a, c) => { const S = V.filter(q => q[1] > a && q[1] <= c && !isT(q)).map(q => q[2]); return S.length ? (pc(S, 0.06) + pc(S, 0.94)) / 2 : 0; }, m0 = mid(L * 0.45, L * 0.65), m1 = mid(L * 0.78, L * 1.05);
+      const base = Tb.length ? [pc(Tb.map(q => q[1]), 0.2), pc(Tb.map(q => q[2]), 0.5), zT - w * 0.1] : [L * 0.3, 0, zT], zE = Tb.length ? pc(Tb.map(q => q[3]), 0.97) : zT + 0.01;
+      for (const q of V) {
+        const [i, y, n, z] = q, o = i * 4; A[o + 3] = sg;
+        if (isT(q)) A[o + 2] = Math.min(1, Math.max(0, (z - zT) / Math.max(1e-4, (zE - zT) * 0.45)));
+        else if (y > K) { A[o] = y - K; A[o + 1] = n - (m0 + (m1 - m0) * Math.min(1, (y - K) / (L - K))); }
+      }
+      // оси кисти куклы → в исходную стойку модели
+      ci[0] = -canon[kh * 4]; ci[1] = -canon[kh * 4 + 1]; ci[2] = -canon[kh * 4 + 2]; ci[3] = canon[kh * 4 + 3];
+      const back = (x, y, z, out, at = false) => { qrot(t, 0, ci, 0, x, y, z); qrot(t, 0, rq, b * 4, t[0], t[1], t[2]); out.set(t[0], t[1], t[2]); if (at) { out.x += rp[b * 3]; out.y += rp[b * 3 + 1]; out.z += rp[b * 3 + 2]; } };
+      const o = side * 5; back(0, -1, 0, U[o]); back(-sg, 0, 0, U[o + 1]); back(0, 0, 1, U[o + 2]); back(-sg * base[1], -base[0], base[2], U[o + 3], true); U[o + 4].set(L - K, 0, 0); this.palmL = side ? (this.palmL + K * 0.82) / 2 : K * 0.82; // от запястья до середины ладони
+    });
+    geo.setAttribute('aHand', new THREE.BufferAttribute(A, 4));
   }
   begin() { this.count = 0; }
   // поза → повороты и места всех костей в осях человека (wq, wp), без записи в таблицу: по ним руки и ноги ставятся в цель
@@ -194,6 +275,7 @@ export class FolkType {
       data[o + 4] = wp[b3] + tmp[0]; data[o + 5] = wp[b3 + 1] + tmp[1]; data[o + 6] = wp[b3 + 2] + tmp[2];
     }
     for (let i = 0; i < 4; i++) { const c = tint[i], o = base + (COL0 + i) * 4; data[o] = srgb(c >> 16 & 255); data[o + 1] = srgb(c >> 8 & 255); data[o + 2] = srgb(c & 255); }
+    { const o = base + (COL0 + 4) * 4; data[o] = this.curl[0]; data[o + 1] = this.curl[1]; data[o + 2] = this.face[0]; data[o + 3] = this.face[1]; }
     this.mesh.setMatrixAt(row, mat);
     return row;
   }
