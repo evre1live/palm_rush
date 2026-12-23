@@ -2,7 +2,7 @@
 // и трава лежат ровно на рельефе. Дальше — обрывы и набережная, два моста, путепровод, туннель, разметка, фонари и пальмы,
 // дома по улицам под любым углом, лес и скалы, буквы на холме и обсерватория.
 import * as THREE from 'three';
-import { NORTH, NBR, RT, nodes, edges, armOffsets, edgePoint, CURB, WATER_Y, SW, BW, addSeg, addCircle, addRect, XF, groundY, surface, terrainY, levelY, tunnelAt, overAt } from './map.js';
+import { NORTH, NBR, RT, nodes, edges, armOffsets, edgePoint, CURB, WATER_Y, SW, BW, addSeg, addCircle, addRect, XF, groundY, surface, terrainY, levelY, tunnelAt, overAt, projectOnEdge } from './map.js';
 import { GRID, FLAT, gridY, natural, OVER, TUNNEL, norm, cumOf, atS, inPoly, area } from './north.js';
 import { C } from './config.js';
 import { Batch, rng, shade, mixc, WXF } from './geom.js';
@@ -34,13 +34,22 @@ function clipTri(P, T) {
     for (let i = 0; i < A.length; i++) { const p = A[i], q = A[(i + 1) % A.length], fp = f(p), fq = f(q); if (fp >= 0) O.push(p); if ((fp >= 0) !== (fq >= 0)) { const t = fp / (fp - fq); O.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } A = O; }
   return A;
 }
+// у туннеля земля режется ровно по наружным стенам: внутри полосы остаётся только то, что выше его плиты (иначе углы треугольников торчали в стенах)
+const TW = TUNNEL.half + 1.06, TUNTOP = TUNNEL.h + 0.88;
+function cutTun(tri) {
+  const T = NORTH.tun, c = cen(tri); if (!T || c[0] < TUNNEL.x0 - 16 || c[0] > TUNNEL.x1 + 16 || c[1] < -586 || c[1] > -534) return [tri];
+  const q = projectOnEdge(T.e, c[0], c[1]), sc = q.t * T.e.len, v = (p) => (p[0] - q.px) * q.tz - (p[1] - q.pz) * q.tx, s = (p) => sc + (p[0] - c[0]) * q.tx + (p[1] - c[1]) * q.tz, a0 = T.s0 - 6, a1 = T.s1 + 6, out = [];
+  const add = (P) => { for (let i = 1; i + 1 < P.length; i++) { const t = [P[0], P[i], P[i + 1]]; if (Math.abs(area(t)) > 1e-3) out.push(t); } };
+  add(clip(tri, p => v(p) - TW)); add(clip(tri, p => -TW - v(p))); const mid = clip(clip(tri, p => TW - v(p)), p => v(p) + TW); if (mid.length < 3) return out;
+  add(clip(mid, p => a0 - s(p))); add(clip(mid, p => s(p) - a1)); const top = levelY(q.px, q.pz) + TUNTOP; add(clip(clip(clip(mid, p => s(p) - a0), p => a1 - s(p)), p => gridY(H, p[0], p[1]) - top)); return out;
+}
 const V2 = (p) => new THREE.Vector2(p[0], p[1]);
 // Уложить многоугольник на рельеф: layer(cx, cz, круто) → [слой, шаг узора, цвет] или null (не рисовать)
 export function drape(world, P, off, layer, keep = null) {
   const xs = P.map(p => p[0]), zs = P.map(p => p[1]), i0 = Math.max(0, Math.floor((Math.min(...xs) - GX) / ST)), i1 = Math.min(NX - 2, Math.floor((Math.max(...xs) - GX) / ST)), j0 = Math.max(0, Math.floor((Math.min(...zs) - GZ) / ST)), j1 = Math.min(NZG - 2, Math.floor((Math.max(...zs) - GZ) / ST)), W = i1 - i0 + 1;
   const edge = new Set(); for (let k = 0; k < P.length; k++) { const a = P[k], b = P[(k + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.8)); for (let t = 0; t <= n; t++) { const x = a[0] + (b[0] - a[0]) * t / n, z = a[1] + (b[1] - a[1]) * t / n; for (const ex of [-0.02, 0.02]) for (const ez of [-0.02, 0.02]) edge.add((Math.floor((z + ez - GZ) / ST) - j0) * 4096 + Math.floor((x + ex - GX) / ST) - i0); } }
   void W;
-  const put = (tri) => { const c = cen(tri), L = layer(c[0], c[1], steep(c[0], c[1])); if (!L) return; let [a, b, d] = tri; if ((b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) < 0) [b, d] = [d, b];
+  const put = (tri0) => { for (const tri of cutTun(tri0)) put1(tri); }, put1 = (tri) => { const c = cen(tri), L = layer(c[0], c[1], steep(c[0], c[1])); if (!L) return; let [a, b, d] = tri; if ((b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) < 0) [b, d] = [d, b];
     const B = world.at(c[0], c[1])[L[0]], sc = L[1], fn = typeof L[2] === 'function'; for (const p of [a, b, d]) { const n = nrm(p[0], p[1]), y = gridY(H, p[0], p[1]) + off; B.v(p[0], y, p[1], n[0], n[1], n[2], p[0] * sc, p[1] * sc + (fn ? y * sc * 0.6 : 0), fn ? L[2](p[0], p[1], Math.hypot(n[0], n[2]) / Math.max(0.05, n[1])) : L[2]); } NSTAT.tris++; };
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const x = GX + i * ST, z = GZ + j * ST, on = edge.has((j - j0) * 4096 + i - i0); if (!on && !inPoly(P, x + ST / 2, z + ST / 2)) continue; if (keep && !keep(x + ST / 2, z + ST / 2)) continue;
@@ -93,10 +102,13 @@ export function buildNorth(world) {
   for (const b of NORTH.blocks) {
     const k = blockKind(b), wild = k === 'wild' || k === 'green';
     const lid = (x, z) => inTun(x, z, 6); // склон над порталом: над проездом его держит плита туннеля
-    drape(world, b.curb, CURB, (x, z, s) => { const t = lid(x, z); if (t && gridY(H, x, z) < t.y + TUNNEL.h + 1.4) return null; return s > 0.42 || (wild && s > 0.3) ? [s > 0.66 ? 'grain' : 'grass', s > 0.66 ? PS : GS, wildCol(b.c[0] > -168 && b.c[1] > -548)] : ['tile', TS, C.walk]; });
-    if (b.lot) drape(world, b.lot, CURB + 0.03, (x, z, s) => { const t = lid(x, z); if (t && gridY(H, x, z) < t.y + TUNNEL.h + 1.4) return null; if (wild || s > 0.45) return [s > 0.66 ? 'grain' : 'grass', s > 0.66 ? PS : GS, wildCol(b.c[0] > -168 && b.c[1] > -548)]; if (k === 'town') return ['pave', PS, C.plaza]; if (k === 'hill' && s < 0.12) return ['pave', PS, 0xf2cdb0]; const q = Math.sin(x * 0.041) + Math.cos(z * 0.037 + x * 0.013); return ['grass', GS, q > 0 ? C.grass : C.grass2]; });
+    drape(world, b.curb, CURB, (x, z, s) => { const t = lid(x, z); if (t && gridY(H, x, z) < t.y + TUNTOP) return null; return s > 0.42 || (wild && s > 0.3) ? [s > 0.66 ? 'grain' : 'grass', s > 0.66 ? PS : GS, wildCol(b.c[0] > -168 && b.c[1] > -548)] : ['tile', TS, C.walk]; });
+    if (b.lot) drape(world, b.lot, CURB + 0.03, (x, z, s) => { const t = lid(x, z); if (t && gridY(H, x, z) < t.y + TUNTOP) return null; if (wild || s > 0.45) return [s > 0.66 ? 'grain' : 'grass', s > 0.66 ? PS : GS, wildCol(b.c[0] > -168 && b.c[1] > -548)]; if (k === 'town') return ['pave', PS, C.plaza]; if (k === 'hill' && s < 0.12) return ['pave', PS, 0xf2cdb0]; const q = Math.sin(x * 0.041) + Math.cos(z * 0.037 + x * 0.013); return ['grass', GS, q > 0 ? C.grass : C.grass2]; });
     curbLine(world, b.curb, rightN(b.curb, true), true, tun);
   }
+  { // склон над самой проезжей частью туннеля: кварталы кончаются у её краёв, без этой полосы над порталом зиял провал
+    const T = NORTH.tun, pp = {}, L = [], Q = [], a0 = T.s0 - 6, a1 = T.s1 + 6, n = 14; for (let i = 0; i <= n; i++) { const p = edgePoint(T.e, T.e.a, a0 + (a1 - a0) * i / n, pp), w = T.e.hw + 0.02; L.push([p.x - p.dz * w, p.z + p.dx * w]); Q.push([p.x + p.dz * w, p.z - p.dx * w]); }
+    drape(world, L.concat(Q.reverse()), CURB + 0.03, (x, z, s) => { const t = tunnelAt(x, z); if (!t || gridY(H, x, z) < t.y + TUNTOP) return null; return [s > 0.66 ? 'grain' : 'grass', s > 0.66 ? PS : GS, wildCol(true)]; }); }
   ph.push(cnt()); promenade(world, land, rc, ring, nr); ph.push(cnt());
   cityBridges(world); overpass(world); tunnel(world); ph.push(cnt());
   for (const e of edges) if (e.gen) marks(world, e);
