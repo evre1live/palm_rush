@@ -1,7 +1,7 @@
 // Стоянки: площадки с машинами внутри кварталов (с юга открыты к тротуару) и отдельные места — у автосалонов, в порту, у гаража.
 // Здесь только разметка и список мест; сами машины ставит и убирает Vehicles (cars.js), когда герой рядом.
 import { C } from './config.js';
-import { CURB, queryColliders, surface } from './map.js';
+import { CURB, queryColliders, surface, boxAt } from './map.js';
 import { flat } from './ground.js';
 import { lampAt } from './street.js';
 
@@ -48,7 +48,7 @@ export function spotFree(x, z, a, len = 4.7, wid = 2.0) {
   queryColliders(x, z, len, _q);
   for (let i = -1; i <= 1; i++) {
     const cx = x + fx * k * i, cz = z + fz * k * i;
-    if (surface(cx, cz) === 'water') return false;
+    if (surface(cx, cz) === 'water' || boxAt(cx, cz)) return false;
     for (const c of _q) {
       if (c.y1 !== undefined) continue;
       if (c.t === 0) { const px = Math.max(c.x0, Math.min(c.x1, cx)), pz = Math.max(c.z0, Math.min(c.z1, cz)); if ((cx - px) ** 2 + (cz - pz) ** 2 < r * r) return false; }

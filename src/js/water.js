@@ -1,6 +1,6 @@
 // Вода: бирюзовая, с сеткой бликов, пеной у берега и искрами заката.
 import * as THREE from 'three';
-import { ISLANDS, BOUNDS, WATER_Y, LANDS } from './map.js';
+import { ISLANDS, BOUNDS, WATER_Y, LANDS, NORTH } from './map.js';
 import { U } from './gfx.js';
 import { C, CAM } from './config.js';
 
@@ -46,6 +46,7 @@ function landMask() {
   b.fillStyle = '#000'; b.fillRect(0, 0, W, H); b.fillStyle = '#fff';
   const rect = (r) => b.fillRect((r.x0 - BOUNDS.x0) * sx, (r.z0 - BOUNDS.z0) * sz, (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sz);
   for (const I of ISLANDS) rect(I);
+  b.beginPath(); NORTH.land.forEach((p, i) => { const x = (p[0] - BOUNDS.x0) * sx, z = (p[1] - BOUNDS.z0) * sz; if (i) b.lineTo(x, z); else b.moveTo(x, z); }); b.closePath(); b.fill(); // Северный берег (этап 27)
   // пристройки: песок — до кромки воды, бетон порта — целиком; настилы на сваях сушей не считаются (под ними вода)
   for (const L of LANDS) { if (L.surf === 'sand') rect({ x0: L.x0 - 1, x1: L.x0 + L.dry + 6, z0: L.z0, z1: L.z1 }); else if (L.surf === 'yard') rect(L); }
   // размытие через уменьшение и обратное растяжение (работает во всех браузерах)

@@ -9,6 +9,8 @@ export const ROUTES = {
   downtown: { start: [-150, -196], pts: [[-75, -152], [-75, 0], [-225, 0], [-225, -152]], rk: 0.95, fin: 'финиш на улице Манго' },
   docks: { start: [-300, 24], pts: [[-300, 152], [-150, 228], [-75, 152], [-150, 76]], rk: 1, fin: 'финиш на проспекте Пальм' },
   ocean: { start: [370, -196], pts: [[370, 0], [370, 152], [220, 152], [295, 0]], rk: 1.05, fin: 'финиш на Фламинго-авеню' },
+  serp: { start: [-160, -404], pts: [[-200, -556], [-292, -616], [-244, -658], [-108, -664], [-240, -694]], rk: 0.95, fin: 'финиш у обсерватории' }, // этап 27
+  lagoon: { start: [195, -350], pts: [[376, -470], [384, -632], [262, -768], [-30, -782], [-272, -786], [-384, -676], [-378, -520], [-262, -352]], rk: 1.15, fin: 'финиш в Пальмере' },
   bay: { start: [-75, 186], pts: [[-75, 228], [72, 228], [220, 228], [295, 152], [370, 76]], rk: 1.05, fin: 'финиш на Оушен-драйв' },
 };
 
@@ -18,6 +20,8 @@ export const STREET = [
   { id: 'docks', title: 'Старый рынок — Доки', prize: 2000, rivals: [{ kind: 'sport', paint: 0xff8a3c, name: 'Кобра' }, { kind: 'noche', paint: null, name: 'Хвост' }] },
   { id: 'ocean', title: 'Оушен-драйв', prize: 2500, rivals: [{ kind: 'conv', paint: 0xff4f9a, name: 'Мисс Неон' }, { kind: 'sport', paint: 0x9a5ad8, name: 'Тони Шустрый' }] },
   { id: 'bay', title: 'Через залив', prize: 3000, rivals: [{ kind: 'noche', paint: 0x7a2a3a, name: 'Кузен Тони' }, { kind: 'sport', paint: 0x322c38, name: 'Акула' }] },
+  { id: 'serp', title: 'Серпантин Кондора', prize: 3500, rivals: [{ kind: 'sport', paint: 0xff8a3c, name: 'Кобра' }, { kind: 'conv', paint: 0xff4f9a, name: 'Мисс Неон' }] }, // Северный берег (этап 27)
+  { id: 'lagoon', title: 'Круг по Лагуна-роуд', prize: 4500, rivals: [{ kind: 'noche', paint: 0x7a2a3a, name: 'Кузен Тони' }, { kind: 'sport', paint: 0x322c38, name: 'Акула' }] },
 ];
 export const STREET_AGAIN = 0.25; // повторная победа — эта доля приза
 

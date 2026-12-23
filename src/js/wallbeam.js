@@ -73,7 +73,7 @@ void main() { float f = abs(dot(normalize(vN), normalize(vV))), a = vK * f * f *
     if (lvl > 0.05 && U.uBill.value > 0.5) {
       const L = cars.filter(c => c.on && Math.hypot(c.x - cx, c.z - cz) < BEAMCONE.near).sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)).slice(0, BEAMCONE.n);
       for (const c of L) {
-        const fx = Math.sin(c.a), fz = Math.cos(c.a), sc = c.beam.scale.z, y = (c.o.groundY ? c.o.groundY() : 0) + 0.62, fade = 1 - Math.hypot(c.x - cx, c.z - cz) / BEAMCONE.near;
+        const fx = Math.sin(c.a), fz = Math.cos(c.a), sc = c.beam.scale.z, y = ((c.o.groundY ? c.o.groundY() : 0) + (c.o.el || c.o.y || 0)) + 0.62, fade = 1 - Math.hypot(c.x - cx, c.z - cz) / BEAMCONE.near;
         for (const s of [-1, 1]) {
           this.o.position.set(c.x + fx * (c.front - 0.12) + fz * s * BEAMCONE.side, y, c.z + fz * (c.front - 0.12) - fx * s * BEAMCONE.side); this.o.rotation.set(0.05, c.a, 0, 'YXZ'); this.o.scale.set(1, 0.72, BEAMCONE.len * Math.max(0.12, sc)); this.o.updateMatrix();
           M.setMatrixAt(k, this.o.matrix); this.k.setX(k++, lvl * BEAMCONE.k * (1 + BEAMCONE.wet * rain) * Math.min(1, fade * 2.5) * (U.uHdr.value > 1.01 ? 1.7 : 1));
@@ -115,7 +115,7 @@ export class WallBeams {
     this.slots.forEach((s, i) => {
       const L = U.uHl.value[i], D = U.uHd.value[i], c = s.o && by.get(s.o); if (!c) { L.w = 0; return; }
       const fx = Math.sin(c.a), fz = Math.cos(c.a), t = c.o._wb && c.wt != null ? c.wt + 2.5 : HEADLIGHT.len; c.beam.layers.mask = 0;
-      L.set(c.x + fx * (c.front - 0.2), (c.o.groundY ? c.o.groundY() : 0) + HEADLIGHT.y, c.z + fz * (c.front - 0.2), c.on ? lvl * HEADLIGHT.I * s.k : 0); D.set(fx, fz, Math.min(HEADLIGHT.len, Math.max(4, t * 1.6)), 0.55);
+      L.set(c.x + fx * (c.front - 0.2), ((c.o.groundY ? c.o.groundY() : 0) + (c.o.el || c.o.y || 0)) + HEADLIGHT.y, c.z + fz * (c.front - 0.2), c.on ? lvl * HEADLIGHT.I * s.k : 0); D.set(fx, fz, Math.min(HEADLIGHT.len, Math.max(4, t * 1.6)), 0.55);
     });
   }
   // cars: [{ o — сама машина (для запоминания стены), x, z, a — где и куда смотрит, front — бампер от центра, beam, off, len0, on }];

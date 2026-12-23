@@ -1,6 +1,7 @@
 // Радар в углу экрана и карта города на паузе. Город рисуется один раз на свой холст (2 точки на метр),
 // радар — его поворот под камеру (верх экрана — туда же, куда смотрит камера) и метки поверх.
-import { ISLANDS, BRIDGES, LANDS, BOUNDS, blocks, edges, nodes, colliders, VX, HZ, RT, VT, HT, MAIN, BEACH, PORT } from './map.js';
+import { ISLANDS, BRIDGES, LANDS, BOUNDS, blocks, edges, nodes, colliders, VX, HZ, RT, VT, HT, MAIN, BEACH, PORT, NORTH, NBR, NZ, NAREAS } from './map.js';
+import { TUNNEL } from './north.js';
 import { VIEW } from './config.js';
 import { tr } from './lang.js';
 
@@ -22,14 +23,21 @@ export class Minimap {
     for (const L of LANDS) { g.fillStyle = COL[L.surf] || COL.land; rect(L.x0, L.z0, L.surf === 'sand' ? L.x0 + L.dry + 4 : L.x1, L.z1); }
     g.fillStyle = COL.land; for (const I of ISLANDS) rect(I.x0, I.z0, I.x1, I.z1);
     g.fillStyle = COL.bridge; for (const B of BRIDGES) rect(B.x0 - 1, B.z - B.half, B.x1 + 1, B.z + B.half);
+    const poly = (P) => { g.beginPath(); P.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1]))); g.closePath(); g.fill(); };
+    for (const B of NBR) rect(B.x - B.half, B.zr, B.x + B.half, B.z1 + 1); g.fillStyle = COL.land; poly(NORTH.land); // Северный берег (этап 27)
+    for (const b of NORTH.blocks) if (b.lot) { g.fillStyle = b.kind === 'wild' || b.kind === 'green' ? '#a9c07a' : b.kind === 'villa' ? '#c6cf8e' : COL.block; poly(b.lot); }
+    g.fillStyle = COL.house; for (const Q of NORTH.foot || []) poly(Q);
     g.fillStyle = COL.block; for (const b of blocks) rect(b.x0, b.z0, b.x1, b.z1);
     g.fillStyle = COL.house; for (const r of colliders.rects) if (r.tag === 'b' && r.x1 - r.x0 > 3 && r.z1 - r.z0 > 3) rect(r.x0, r.z0, r.x1, r.z1);
     g.fillStyle = '#b06a80'; for (const r of colliders.rects) if (r.tag === 'cont' || r.tag === 'ship') rect(r.x0, r.z0, r.x1, r.z1);
     g.fillStyle = COL.road;
-    for (const e of edges) { const a = nodes[e.a], b = nodes[e.b]; if (e.kind === 'h') rect(Math.min(a.x, b.x) - a.bx, a.z - e.hw, Math.max(a.x, b.x) + b.bx, a.z + e.hw); else rect(a.x - e.hw, Math.min(a.z, b.z) - a.bz, a.x + e.hw, Math.max(a.z, b.z) + b.bz); }
+    { const way = (e, w, col) => { g.strokeStyle = col; g.lineWidth = w * BS; g.lineJoin = g.lineCap = 'round'; g.beginPath(); e.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1]))); g.stroke(); }, N = edges.filter(e => e.isl === 'N'), U = NORTH.under.e, O = NORTH.over.e;
+      for (const e of [...N.filter(e => e !== O && e !== U), U]) if (e.type !== 'fwy') way(e, e.hw * 2, COL.road); for (const e of N) if (e.type === 'fwy') { way(e, e.hw * 2 + 2, '#ffd9a0'); way(e, e.hw * 2, '#6b3f63'); }
+      { const T = NORTH.tun; g.globalAlpha = 0.72; g.strokeStyle = '#a9c07a'; g.lineWidth = 24 * BS; g.lineCap = 'butt'; g.beginPath(); let on = false; T.e.pts.forEach((p, i) => { if (T.e.cum[i] < T.s0 || T.e.cum[i] > T.s1) return; if (on) g.lineTo(X(p[0]), Z(p[1])); else g.moveTo(X(p[0]), Z(p[1])); on = true; }); g.stroke(); g.globalAlpha = 1; void TUNNEL; } }
+    for (const e of edges) { if (e.isl === 'N') continue; const a = nodes[e.a], b = nodes[e.b]; if (e.kind === 'h') rect(Math.min(a.x, b.x) - a.bx, a.z - e.hw, Math.max(a.x, b.x) + b.bx, a.z + e.hw); else rect(a.x - e.hw, Math.min(a.z, b.z) - a.bz, a.x + e.hw, Math.max(a.z, b.z) + b.bz); }
     for (const I of ISLANDS) for (const d of I.drives || []) rect(d.x0, d.z0, d.x1, d.z1);
     g.strokeStyle = COL.line; g.lineWidth = 1; g.setLineDash([6, 6]);
-    for (const e of edges) { const a = nodes[e.a], b = nodes[e.b]; g.beginPath(); g.moveTo(X(a.x), Z(a.z)); g.lineTo(X(b.x), Z(b.z)); g.stroke(); }
+    for (const e of edges) { if (e.type === 'lane') continue; g.beginPath(); e.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1]))); g.stroke(); }
     g.setLineDash([]);
     void VX; void HZ; void RT; void VT; void HT;
     return c;
@@ -66,12 +74,15 @@ export class Minimap {
     g.fillStyle = '#fff'; g.strokeStyle = '#2a1026'; g.lineWidth = 2 * px; g.fill(); g.stroke(); g.restore();
   }
   // точка холста карты паузы (в пикселях холста) → место в городе (этап 11: метка)
+  // нажали вкладку карты: переключить часть города
+  tab(px, py) { const i = (this.tabs || []).findIndex(t => px >= t[0] && px <= t[0] + t[2] && py >= t[1] && py <= t[1] + t[3]); if (i < 0) return false; this.fullAt = i; return true; }
   unproject(px, py) { const F = this.full; return F ? { x: F.cx0 + (px - F.ox) / F.k, z: F.cz0 + (py - F.oz) / F.k } : null; }
   // карта на паузе: весь город, север вверху
   drawFull(cv, hero, blips, t) {
     if (!this.base) this.bake();
-    // в кадре — сам город с полями: от западной набережной до пляжа, от северной дамбы до причалов порта
-    const cx0 = MAIN.x0 - 34, cx1 = BEACH.x1 + 34, cz0 = MAIN.z0 - 60, cz1 = PORT.z1 + 44;
+    // в кадре — старый город, Северный берег (этап 27) или всё сразу: вкладки в углу; сама открывается та часть, где герой
+    if (this.fullAt === undefined || this.fullAuto !== (hero.z < NZ - 60)) { this.fullAuto = hero.z < NZ - 60; this.fullAt = this.fullAuto ? 1 : 0; }
+    const R = [[MAIN.x0 - 34, BEACH.x1 + 34, MAIN.z0 - 60, PORT.z1 + 44], [-436, 436, -846, MAIN.z0 + 40], [-440, 440, -846, PORT.z1 + 30]][this.fullAt], [cx0, cx1, cz0, cz1] = R;
     const g = cv.getContext('2d'), W = cv.width, H = cv.height, bw = cx1 - cx0, bh = cz1 - cz0, k = Math.min(W / bw, H / bh), ox = (W - bw * k) / 2, oz = (H - bh * k) / 2;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = COL.water; g.fillRect(0, 0, W, H);
     g.drawImage(this.base, ox + (BOUNDS.x0 - cx0) * k, oz + (BOUNDS.z0 - cz0) * k, (BOUNDS.x1 - BOUNDS.x0) * k, (BOUNDS.z1 - BOUNDS.z0) * k);
@@ -82,6 +93,8 @@ export class Minimap {
       g.fillStyle = b.col || BLIP[b.kind] || '#fff'; g.strokeStyle = 'rgba(20,6,26,0.9)'; g.lineWidth = 2 * px; g.beginPath(); g.arc(X(b.x), Z(b.z), r, 0, 7); g.fill(); g.stroke();
       const L = tr(b.letter !== undefined ? b.letter : LETTER[b.kind]); // буквы — на языке игры (этап 11.3) if (L) { g.fillStyle = DARK.has(b.kind) ? '#2a1026' : '#fff'; g.font = `800 ${Math.round(r * 1.3)}px "Fira Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L, X(b.x), Z(b.z) + r * 0.08); }
     }
+    if (this.fullAt === 1) { g.font = `700 ${Math.round(11 * px)}px "Fira Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [name, x, z] of NAREAS) { if (!x) continue; const t2 = tr(name), w = g.measureText(t2).width + 12 * px; g.fillStyle = 'rgba(42,16,38,0.72)'; g.fillRect(X(x) - w / 2, Z(z) - 9 * px, w, 18 * px); g.fillStyle = '#ffe9d0'; g.fillText(t2, X(x), Z(z)); } }
+    this.tabs = []; { let x = 8 * px; g.font = `700 ${Math.round(12 * px)}px "Fira Sans", sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; ['Город', 'Северный берег', 'Всё'].forEach((n, i) => { const t2 = tr(n), w = g.measureText(t2).width + 18 * px; g.fillStyle = i === this.fullAt ? '#ff4f9a' : 'rgba(42,16,38,0.78)'; g.fillRect(x, 8 * px, w, 24 * px); g.fillStyle = '#fff'; g.fillText(t2, x + 9 * px, 20.5 * px); this.tabs.push([x, 8 * px, w, 24 * px]); x += w + 6 * px; }); }
     g.save(); g.translate(X(hero.x), Z(hero.z)); g.rotate(Math.PI - hero.a); const s = 9 * px;
     g.beginPath(); g.moveTo(0, -s * 1.25); g.lineTo(s * 0.85, s); g.lineTo(0, s * 0.45); g.lineTo(-s * 0.85, s); g.closePath(); g.fillStyle = '#fff'; g.strokeStyle = '#2a1026'; g.lineWidth = 2.5 * px; g.fill(); g.stroke(); g.restore();
     return { X, Z, k };

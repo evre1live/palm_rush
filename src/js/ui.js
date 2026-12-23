@@ -13,7 +13,7 @@ const STAR = '<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 
 const LOGO = '<span class="lg-palm">Palm</span><span class="lg-rush">RUSH</span>';
 // советы на экране загрузки (этап 1)
 export const LOAD_TIPS = ['Вид камеры меняется клавишей C или кнопкой с камерой у паузы', 'Без свидетелей нет розыска: стреляйте, когда никто не смотрит',
-  'Покраска снимает розыск — и стоит всего $120', 'За каждого розового фламинго — $200, за всех пятьдесят — ещё $10 000',
+  'Покраска снимает розыск — и стоит всего $120', 'За каждого розового фламинго — $200, за всех шестьдесят — ещё $10 000',
   'Под мостом на катере полиция теряет вас из виду', 'Свои заведения копят выручку, пока вы гуляете по городу',
   'Трамплины: за трюк — $500, а «Повтор прыжка» покажет его ещё раз в замедлении', 'Сорвалось дело — сразу после провала можно «Повторить дело»',
   'Сменить машину без свидетелей — верный способ уйти от погони', 'В отеле «Солана» игра сохраняется, а здоровье восстанавливается'];
@@ -63,7 +63,7 @@ export class UI {
         <div class="ph-prev hide" id="ph-prev"><img id="ph-img" alt="Снимок"><div class="ph-act"><a class="btn pri" id="ph-save" download="palm-rush.png">Сохранить</a><button class="btn hide" data-a="photoShare" id="ph-share">Поделиться</button><button class="btn" data-a="photoBack">Ещё снимок</button></div></div></div>`),
       $(`<div id="s-keys" class="scr dim"><div class="panel wide"><h2>Клавиши</h2><div class="keys" id="keys-body"></div><div class="k-msg" id="k-msg"></div><div class="k-btns"><button class="btn" data-a="kreset">Как было</button><button class="btn pri" data-a="kback">Готово</button></div></div></div>`),
       $(`<div id="s-help" class="scr dim"><div class="panel"><h2>Управление</h2><div class="help" id="help-body"></div><button class="btn pri" data-a="helpok">Понятно</button></div></div>`),
-      $(`<div id="s-shop" class="scr dim"><div class="panel"><h2>Оружейная «Калибр»</h2><div class="shop-money" id="shop-money"></div><div class="shop" id="shop-body"></div><button class="btn pri" data-a="shopclose">Уйти</button></div></div>`),
+      $(`<div id="s-shop" class="scr dim"><div class="panel"><h2>Оружейная</h2><div class="shop-money" id="shop-money"></div><div class="shop" id="shop-body"></div><button class="btn pri" data-a="shopclose">Уйти</button></div></div>`),
       $(`<div id="s-garage" class="scr"><div class="gpanel" id="garage-body"></div></div>`),
       $(`<div id="s-style" class="scr"><div class="gpanel" id="style-body"></div></div>`), // бутик (этап 19)
       $(`<div id="s-story" class="scr"><div class="story"><div class="st-sub" id="st-sub"></div><div class="st-who" id="st-who"></div><div class="st-text" id="st-text"></div><div class="st-btns"><button class="btn" data-a="storyno">Позже</button><button class="btn pri" data-a="storyok">За дело</button></div></div></div>`),
@@ -280,7 +280,7 @@ export class UI {
     const hats = o.hats.map(q => `<button class="gtx${o.cur.hat === q.id ? ' on' : ''}" data-a="sbuy" data-k="hat" data-id="${q.id}"${dis(q, o.cur.hat)}>${q.name}${q.price ? ' · ' + fmt$(q.price) : ''}</button>`).join('');
     const lenses = o.lenses.map(q => `<button class="gsw${o.cur.lens === q.id ? ' on' : ''}" data-a="sbuy" data-k="lens" data-id="${q.id}" title="${q.name}${cost(q)}" style="background:linear-gradient(135deg,${hex(q.c == null ? q.sw : q.c)} 40%,#ffffff 52%,${hex(q.c == null ? q.sw : q.c)} 64%)"${dis(q, o.cur.lens)}></button>`).join('');
     const sh = o.shirts.find(q => q.id === o.cur.shirt), ln = o.lenses.find(q => q.id === o.cur.lens);
-    this.el('style-body').innerHTML = `<h2>Бутик «Мода»</h2><div class="gcar">Одежда Рико</div><div class="shop-money">Наличные: ${fmt$(money)}</div>
+    this.el('style-body').innerHTML = `<h2>Бутик</h2><div class="gcar">Одежда Рико</div><div class="shop-money">Наличные: ${fmt$(money)}</div>
       <div class="gsec">Рубашка · ${fmt$(150)}</div><div class="gsws">${shirts}</div><div class="gnote">${sh ? sh.name : ''}</div>
       <div class="gsec">Шляпа</div><div class="gtxs">${hats}</div>
       <div class="gsec">Стёкла очков · ${fmt$(90)}</div><div class="gsws">${lenses}</div><div class="gnote">${ln ? ln.name : ''}</div>

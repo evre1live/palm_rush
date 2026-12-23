@@ -6,7 +6,8 @@
 // чтобы он был над героем, он держится ближе к камере (FAR — на сколько), а пули ищут его там, где он виден (seenAt).
 import * as THREE from 'three';
 import { CF, CAM, VIEW } from './config.js';
-import { groundY, surface } from './map.js';
+import { groundY, surface, NZ, NORTH } from './map.js';
+import { gridY } from './north.js';
 import { Batch } from './geom.js';
 import { makeMain, addKeepA } from './gfx.js';
 
@@ -77,6 +78,11 @@ export class Heli {
     this.seenT = 99; this.sx = hx + Math.sin(a) * 30; this.sz = hz + Math.cos(a) * 30; this.group.visible = true; this.beam.visible = this.spotM.visible = true; this.stats.came++;
   }
   hurt(d) { if (!this.alive) return false; this.hp -= d; if (this.hp <= 0) { this.st = 'crash'; this.vy = 0; this.events.push({ t: 'crash' }); return true; } return false; }
+  // над чем держать высоту (этап 27): холм под вертолётом, холм по курсу через 1,5 и 3 с и земля под героем
+  ground(hero) {
+    let y = 0; for (const t of [0, 1.5, 3]) { const x = this.x + this.vx * t, z = this.z + this.vz * t; if (z < NZ) y = Math.max(y, gridY(NORTH.H, x, z)); }
+    return hero.z < NZ ? Math.max(y, gridY(NORTH.H, hero.x, hero.z) - 8) : y;
+  }
   off() { this.on = false; this.st = 'off'; this.group.visible = false; this.beam.visible = this.spotM.visible = false; this.sees = false; }
   // hero — герой; want — нужен ли вертолёт (звёзд хватает); cover — герой в укрытии от воздуха; last — где его видели в последний раз;
   // night — 0…1. Возвращает, видит ли он героя
@@ -102,7 +108,7 @@ export class Heli {
       const come = this.st === 'come', hv = Math.hypot(hero.vx || 0, hero.vz || 0), seen = this.sees || this.seenT < 2.5, fol = seen || come, cx = fol ? hero.x + (hero.vx || 0) * 0.9 : last.x, cz = fol ? hero.z + (hero.vz || 0) * 0.9 : last.z;
       const r = seen ? HELI.ring : 16, FAR = farK(); tx = cx + Math.sin(this.ring) * r - CF.x * FAR; tz = cz + Math.cos(this.ring) * r - CF.z * FAR;
       sp = Math.max(HELI.v, hv * 1.2); if (this.st === 'come' && Math.hypot(tx - this.x, tz - this.z) < 40) this.st = 'track';
-      this.y += (HELI.alt - this.y) * Math.min(1, dt * 0.8);
+      this.y += (HELI.alt + this.ground(hero) - this.y) * Math.min(1, dt * 0.8);
       // прожектор: на героя, если тот на виду; иначе шарит вокруг места, где видели
       const ox = come ? hero.x : last.x, oz = come ? hero.z : last.z, ax = seen ? hero.x : ox + Math.sin(this.t * 0.9) * 11, az = seen ? hero.z : oz + Math.sin(this.t * 0.63 + 1) * 11;
       const dx = ax - this.sx, dz = az - this.sz, d = Math.hypot(dx, dz), m = HELI.lag * dt * (seen ? 1 : 0.7);

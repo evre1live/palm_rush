@@ -5,7 +5,7 @@ import { C } from './config.js';
 import { CARS, buildCar, specOf } from './vehicles.js';
 import { model, carMat, innerMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, GLASS_TINT, carSeats, paintUniforms, setPaint, rangeGeo } from './models.js';
 import { buildTune } from './tune.js';
-import { queryColliders, surfaceR, nodes, CURB, deckProj, deckFind, hardSurf, landAt, sandY } from './map.js';
+import { queryColliders, surfaceR, nodes, CURB, hardSurf, landAt, sandY, NZ, levelY, overAt } from './map.js';
 import { makeMain, TEX, addKeepA } from './gfx.js';
 const DMG = { speed: 0.1 }; // битая машина едет медленнее
 import { rampAt } from './ramps.js';
@@ -221,27 +221,31 @@ export class PlayerCar {
     this.P = { vmax: s.vmax * (1 + 0.06 * u.engine) * (1 - DMG.speed * (this.damage || 0)) * (1 - 0.11 * fl), acc: s.acc * (1 + 0.13 * u.engine) * (1 - 0.08 * fl), brake: s.brake * (1 + 0.2 * u.brakes), grip: s.grip * (1 + 0.16 * u.tires) * (1 - 0.12 * fl), wb: this.S.ax1 - this.S.ax0, rollK: 1 - 0.2 * u.susp, mass: s.mass || 1.4, drive: s.drive || 'r', wf: s.wf || 0.53, iz: s.iz || 1 };
     { const P = this.P; P.k2 = Math.max(0.8, P.wb * P.wb * P.wf * (1 - P.wf) * P.iz); } // квадрат радиуса инерции: насколько легко раскрутить ударом (этап 26)
   }
-  place(x, z, a, y) { this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.yr = 0; this.vl = 0; this.axS = 0; this.slideK = 0; this.speed = 0; this.deck = null; this.el = 0; this.air = 0; this.fly = false; this.vy = 0; this.ramp = null; this.airPitch = 0; if (y) this.trackDeck(y); this.groundWheels(0, true); this.sync(0); }
-  // Эстакада (этап 10.4): deck — полотно или узел, на котором машина ({ e, s, y } или { n, y }), el — высота.
-  // На земле — ищем полотно у самой земли (въезд с моря или с моста); на полотне — держимся его, на узле — узла;
-  // сошли с одного — ищем соседнее на той же высоте; у самой земли — снова на земле.
-  trackDeck(want) {
-    const x = this.x, z = this.z, D = this.deck;
-    if (!D) { const f = deckFind(x, z, want || 0, want ? 1.5 : 0.7, !want); if (f) { this.deck = f; this.el = f.y; } return; }
-    if (D.n) { const n = D.n; if (Math.abs(x - n.x) < n.bx + 1.2 && Math.abs(z - n.z) < n.bz + 1.2) { this.el = n.y; return; } }
-    else { const p = deckProj(D.e, x, z, (sv, y, d) => Math.abs(sv - D.s) + d * 2); if (p && p.d <= D.e.hw + 1.2) { const end = p.s < 0.5 || p.s > D.e.len - 0.5; D.s = p.s; this.el = p.y; if (end && p.y < 0.7) { this.deck = null; this.el = 0; return; } if (!end && (p.y > 0.7 || p.d <= D.e.hw)) return; } } // у конца ребра: внизу — снова земля, наверху — узел или соседнее ребро
-    const f = deckFind(x, z, this.el, 1.5);
-    if (f) { this.deck = f; this.el = f.y; return; }
-    if (this.el < 0.8) { this.deck = null; this.el = 0; return; }
-    this.deck = null; this.el = 0; // сорвались с высоты (отбойник не удержал) — внизу вода: спасут
+  place(x, z, a, y) { this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.yr = 0; this.vl = 0; this.axS = 0; this.slideK = 0; this.speed = 0; this.deck = null; this.el = 0; this.air = 0; this.fly = false; this.vy = 0; this.ramp = null; this.airPitch = 0; this.hv = this.gvy = 0; this.onDeck = false; this.trackDeck(y || 0); this.slope(); this.groundWheels(0, true); this.sync(0); }
+  // Рельеф (этап 27): el — высота земли под машиной (на путепроводе — полотна, onDeck), slp — подъём земли по миру (на метр по x и z).
+  // Земля уходит вниз быстрее, чем машина падает, — машина отрывается: air растёт, а дальше летит (airStep).
+  trackDeck(want, h = 0) {
+    if (this.z >= NZ) { if (this.el || this.onDeck) { this.el = 0; this.onDeck = false; this.gvy = this.hv = 0; } return; }
+    const old = this.el || 0, at = want !== undefined ? want : old + (this.air || 0), y = levelY(this.x, this.z, at + 0.3); this.onDeck = at > 3 && !!overAt(this.x, this.z); this.el = y;
+    if (!(h > 0) || Math.abs(y - old) > 3.4) { this.gvy = this.hv = 0; if (want !== undefined || Math.abs(y - old) > 3.4) this.air = this.fly ? this.air : 0; return; }
+    const g = (y - old) / h; this.gvy = (this.gvy || 0) + (g - (this.gvy || 0)) * Math.min(1, h * 16);
+    if (this.ramp) return; if (this.fly) { this.air -= y - old; return; }
+    this.hv = (this.hv || 0) - 12 * h; let a = (this.air || 0) + this.hv * h - (y - old);
+    if (a <= 0.015) { a = 0; this.hv = this.gvy; } else if (a > 0.2 && this.vx * this.vx + this.vz * this.vz > 64) { this.fly = true; this.hill = true; this.vy = this.hv; this.flyT = 0; this.flyX = this.x; this.flyZ = this.z; this.flyTop = a; this.events.push({ t: 'takeoff', v: Math.hypot(this.vx, this.vz), ramp: '', hill: true }); }
+    this.air = a;
   }
-  // что под колесом: на эстакаде — всегда полотно
-  surfAt(x, z) { return this.deck ? 'road' : surfaceR(x, z); }
+  // подъём земли под машиной: по ходу и поперёк (для тяги вниз, тени и пятна фар)
+  slope() {
+    if (this.z >= NZ) { this.slF = this.slS = 0; return; } const fx = Math.sin(this.a), fz = Math.cos(this.a), y = (this.el || 0) + 0.3, d = 1.4, L = (x, z) => levelY(x, z, y);
+    this.slF = clamp((L(this.x + fx * d, this.z + fz * d) - L(this.x - fx * d, this.z - fz * d)) / (2 * d), -1.6, 1.6); this.slS = clamp((L(this.x + fz * d, this.z - fx * d) - L(this.x - fz * d, this.z + fx * d)) / (2 * d), -1.6, 1.6);
+  }
+  // что под колесом: на путепроводе — всегда полотно
+  surfAt(x, z) { return this.onDeck && overAt(x, z, 1.2) ? 'road' : surfaceR(x, z); }
   // колёса стоят на земле: на дороге — на асфальте, на тротуаре — на высоте бордюра; каждое колесо само по себе
   // (въехал одним колесом — кузов наклонится). snap — сразу, без плавного подъёма
   groundWheels(dt, snap) {
     const sa = Math.sin(this.a), ca = Math.cos(this.a), k = snap ? 1 : 1 - Math.exp(-dt * 30);
-    for (const w of this.wheels) { const u = w.userData, wx = this.x + ca * u.x + sa * u.z, wz = this.z - sa * u.x + ca * u.z, t = this.surfAt(wx, wz); let y = 0; if (t === 'walk' || t === 'block' || t === 'wood') y = CURB; else if (t === 'sand') { const L = landAt(wx, wz); y = L ? sandY(L, wx) : 0; } u.h += (y - u.h) * k; }
+    for (const w of this.wheels) { const u = w.userData, wx = this.x + ca * u.x + sa * u.z, wz = this.z - sa * u.x + ca * u.z, t = this.surfAt(wx, wz); let y = 0; if (t === 'walk' || t === 'block' || t === 'wood') y = CURB; else if (t === 'sand') { const L = landAt(wx, wz); y = L ? sandY(L, wx) : 0; } if (wz < NZ) y = this.air > 0.05 ? 0 : clamp(y + levelY(wx, wz, (this.el || 0) + 0.4) - (this.el || 0), -0.9, 0.9); u.h += (y - u.h) * k; }
   }
   groundY() { const W = this.wheels; return W.length ? W.reduce((a, w) => a + w.userData.h, 0) / W.length : (this.onWalk ? CURB : 0); }
   // in: { thr:-1..1, steer:-1..1 (вправо +), hand:bool, abs:{x,z,mag}|null }
@@ -265,7 +269,7 @@ export class PlayerCar {
     // бак пуст: мотор молчит — можно только катиться и тормозить
     if (this.noFuel) { const v0 = this.vx * fx + this.vz * fz; thr = (thr < 0 && v0 > 0.5) || (thr > 0 && v0 < -0.5) ? thr : 0; }
     const sub = Math.max(1, Math.ceil(dt / 0.009)), h = dt / sub;
-    this.impact = 0; this.hit = null; this.inThr = thr; this.inHand = !!inp.hand && !this.locked;
+    this.slope(); this.impact = 0; this.hit = null; this.inThr = thr; this.inHand = !!inp.hand && !this.locked;
     for (let k = 0; k < sub; k++) {
       fx = Math.sin(this.a); fz = Math.cos(this.a);
       const lx = fz, lz = -fx; // влево
@@ -279,6 +283,7 @@ export class PlayerCar {
       a -= vf * 0.006 * Math.abs(vf) * (17 / P.vmax) + Math.sign(vf) * Math.min(Math.abs(vf) * 3, thr === 0 ? 1.5 : 0.35);
       if (inp.hand && !this.locked) a -= Math.sign(vf) * Math.min(Math.abs(vf) / h, Math.abs(vf) < 5 ? 9 : 7);
       if (this.locked) a = -Math.sign(vf) * Math.min(Math.abs(vf) / h, 14);
+      if (this.slF && !this.locked && (Math.abs(vf) > 0.4 || thr !== 0 || Math.abs(this.slF) > 0.3)) { const sl = this.slF; a -= 6.5 * sl + (Math.abs(sl) > 0.34 ? 14 * (sl - 0.34 * Math.sign(sl)) : 0); } // в гору — тяжелее, под гору — быстрее; на откос не въехать
       if (this.fly) a = -vf * 0.02; // в полёте колёса в воздухе: ни газа, ни тормоза
       vf += a * h;
       // занос после ручника (этап 11.3): дёрнул ручник на скорости — задние колёса держат хуже ещё секунду-полторы,
@@ -294,7 +299,8 @@ export class PlayerCar {
       // обратно в мировые координаты (с новым курсом скорость «заносит»)
       this.vx = fx * vf + lx * vl; this.vz = fz * vf + lz * vl;
       this.x += this.vx * h; this.z += this.vz * h;
-      this.trackDeck();
+      if (this.slS && !this.fly && Math.abs(this.slS) > 0.3) { const k = 9 * (this.slS - 0.3 * Math.sign(this.slS)) * h; this.vx -= lx * k; this.vz -= lz * k; } // боком на крутом склоне — сползает
+      this.trackDeck(undefined, h);
       this.airStep(h);
       this.collide(dyn);
       // бордюр
@@ -329,19 +335,18 @@ export class PlayerCar {
       const brake = (thr < -0.1 && vf > 0.4) || (thr > 0.1 && vf < -0.4) || this.inHand || (Math.abs(vf) < 0.35 && Math.abs(thr) < 0.05) ? 1 : 0;
       const s = this.sigU.uSig.value; s.x += (brake - s.x) * Math.min(1, dt * 18); s.y = this.blinkL; s.z = this.blinkR;
     }
-    this.blob.position.y = this.groundY() + 0.035 - (this.air || 0);
+    this.blob.position.y = this.groundY() + 0.035 - (this.air || 0); { const tx = -Math.atan(this.slF || 0), tz = Math.atan(this.slS || 0); this.blob.rotation.x = tx; this.blob.rotation.z = tz; if (this.beam) this.beam.rotation.x = (this.beam.userData.rx0 || (this.beam.userData.rx0 = this.beam.rotation.x || 1e-9)) + tx; }
     this.sync(dt);
   }
   // Трамплин и полёт. На подъёме машина едет по наклону (air — высота над землёй); слетела с верхнего края вперёд — летит:
   // вертикальная скорость — от скорости вдоль подъёма и его крутизны; приземлилась — толчок и событие land (время в воздухе, дальность)
   airStep(h) {
-    if (this.deck) { this.air = 0; this.fly = false; this.ramp = null; return; }
     if (this.fly) {
       this.vy -= 11 * h; this.air += this.vy * h; this.flyT += h;
       const R = rampAt(this.x, this.z), g = R ? R.y - R.r.y : 0, va = Math.hypot(this.vx, this.vz);
       this.airPitch = -Math.atan2(this.vy, Math.max(4, va)) * 0.55;
       if (this.air <= g) {
-        const v = -this.vy; this.fly = false; this.air = g; this.vy = 0; this.airPitch = 0; this.bumpV += 1.2 + v * 0.35;
+        const v = Math.max(0, (this.gvy || 0) - this.vy); this.fly = false; this.hill = false; this.hv = this.gvy || 0; this.air = g; this.vy = 0; this.airPitch = 0; this.bumpV += 1.2 + v * 0.35;
         this.events.push({ t: 'land', v, air: this.flyT, dist: Math.hypot(this.x - this.flyX, this.z - this.flyZ), top: this.flyTop });
       } else this.flyTop = Math.max(this.flyTop, this.air);
       return;
@@ -355,7 +360,7 @@ export class PlayerCar {
         this.fly = true; this.vy = along * (r.h / r.l) * 1.15 + 1.0; this.air = r.h; this.flyT = 0; this.flyX = this.x; this.flyZ = this.z; this.flyTop = r.h;
         this.events.push({ t: 'takeoff', v: along, ramp: r.id || '' });
       } else this.air = 0;
-    }
+    } else if (this.z >= NZ) this.air = 0;
   }
   collide(dyn) {
     const R = this.wid * 0.5, L = this.len;
@@ -384,7 +389,7 @@ export class PlayerCar {
       const el = (this.el || 0) + (this.air || 0), hop = (this.air || 0) > 0.9; // над трамплином и в полёте — выше скамеек и столбиков
       for (const c of cols) {
         if (c.dead) continue; // только что сбитое
-        if (c.y1 !== undefined ? (el + 1.4 < c.y0 || el - 0.3 > c.y1) : el > 3) continue; // отбойник эстакады — только наверху, дома и фонари — только внизу
+        if (c.y1 !== undefined ? (el + 1.4 < c.y0 || el - 0.3 > c.y1) : this.onDeck) continue; // отбойник эстакады — только наверху, дома и фонари — только внизу
         if (hop && c.tag !== 'b' && c.tag !== 'palm' && c.tag !== 'tree' && c.tag !== 'tower') continue;
         if (c.t === 0) {
           const px = clamp(cx, c.x0, c.x1), pz = clamp(cz, c.z0, c.z1);
@@ -409,7 +414,7 @@ export class PlayerCar {
         }
       }
       if (dyn) for (const c of dyn) {
-        if (Math.abs((c.y || 0) - el) > 2.5 || (this.air || 0) > 1.4) continue; // машина на другом уровне (над нами на эстакаде или под ней) или под нами в прыжке
+        if (Math.abs((c.el !== undefined ? c.el : c.y || 0) - el) > 2.5 || (this.air || 0) > 1.4) continue; // машина на другом уровне (над нами на эстакаде или под ней) или под нами в прыжке
         const dx = cx - c.x, dz = cz - c.z, rr = R + c.r, d2 = dx * dx + dz * dz;
         if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, ow = c.owner && c.owner !== this ? c.owner : null, v = hit(nx, nz, rr - d, c.tag || 'car', ow);
           if (ow) { ow.bumped = 1.2; ow.hitBy = 1; if (v > (ow.hitV || 0)) { ow.hitV = v; ow.hitFrom = { x: cx, z: cz }; ow.hitCar = this; } } }

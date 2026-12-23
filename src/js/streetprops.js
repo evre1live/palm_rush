@@ -18,7 +18,7 @@ export const STREET = {
   hydrant: { model: 'st-hydrant', protos: () => [PROTO.hydrant] },
   booth: { model: 'st-booth', protos: () => [PROTO.booth] },
   news: { model: 'st-newsbox', protos: () => PROTO.news, paint: [null, 0x4f8fd0, 0xf2c230] },
-  lamp: { model: 'st-lamp', protos: () => [PROTO.lamp.b], turn: Math.PI / 2 }, // у образца рука фонаря — к +X, у модели — к +Z
+  lamp: { model: 'st-lamp', protos: () => [PROTO.lamp.b], turn: Math.PI / 2, dy: -0.13 }, // у образца рука фонаря — к +X, у модели — к +Z
   lounger: { model: 'bc-lounger', protos: () => PROTO.lounger, paint: [0xfff3dc, 0xffb0b8, null] },
   umbrella: { model: 'bc-umbrella', beach: true, paint: [0xff8fa8, 0x8fd9bb, 0xffc94a, null, 0x6fb8e0] }, // цвета зонтов пляжа по порядку
 };
@@ -71,7 +71,7 @@ export class StreetProps {
         const col = T.paint ? T.paint[v] : null, tex = col != null && base ? repaint(m.tex, base, col) : m.tex;
         const mat = tex === m.tex ? m.mat : (() => { const mm = m.mat.clone(); mm.map = tex; mm.onBeforeCompile = m.mat.onBeforeCompile; mm.customProgramCacheKey = m.mat.customProgramCacheKey; return mm; })();
         const mats = new Float32Array(list.length * 16), xs = new Float32Array(list.length), zs = new Float32Array(list.length), k3 = T.k || [1, 1, 1];
-        list.forEach((o, i) => { e.set(0, o.ry + (T.turn || 0), 0); q.setFromEuler(e); M4.compose(p.set(o.x, o.y - y0, o.z), q, s.set(k3[0] * o.sc, k3[1] * o.sc, k3[2] * o.sc)); M4.toArray(mats, i * 16); xs[i] = o.x; zs[i] = o.z; });
+        list.forEach((o, i) => { e.set(0, o.ry + (T.turn || 0), 0); q.setFromEuler(e); M4.compose(p.set(o.x, o.y - y0 + (T.dy || 0), o.z), q, s.set(k3[0] * o.sc, k3[1] * o.sc, k3[2] * o.sc)); M4.toArray(mats, i * 16); xs[i] = o.x; zs[i] = o.z; });
         const n = Math.min(SPR.max, list.length), mesh = new THREE.InstancedMesh(m.geo, mat, n);
         mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; mesh.name = 'sprop:' + k;
         this.group.add(mesh); this.sets.push({ k, v, col, mesh, mats, xs, zs, n: list.length }); // v, col — номер и цвет перекраски (этап 12: цветы разбитого вазона)

@@ -199,7 +199,7 @@ export function buildPort(world) {
   if (OFM) { const cx = P.x1 - 12 + OFM.wall[0], S = placeModel(world, 'pt-office', 0, cx, P.z0 + 3 + (OFM.wall[3] - OFM.wall[1])); PORT_SPOTS.office = { x: cx, z: S.rect[3] + 3 }; }
   // штабеля контейнеров: ряды вдоль x между складом и причалом, с проездами (напротив въездов и поперёк)
   const rows = []; for (let k = 0; k < 4; k++) rows.push(P.z0 + 34 + k * 2.74); for (let k = 0; k < 4; k++) rows.push(P.z0 + 34 + 4 * 2.74 + 7 + k * 2.74);
-  const drives = (MAIN.drives || []).map(d => (d.x0 + d.x1) / 2);
+  const drives = (MAIN.drives || []).filter(d => !d.north).map(d => (d.x0 + d.x1) / 2);
   for (let x = P.x0 + 9; x + 12.2 < P.x1 - 10; x += 13.4) {
     if (drives.some(dx => Math.abs(x + 6.1 - dx) < 10.5)) continue; // проезд от въезда к причалу
     for (const z of rows) { if (R() < 0.14) continue; stackAt(x + 6.1, z + 1.22, R.int(1, 4), R); }

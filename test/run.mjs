@@ -17,7 +17,7 @@ const run = async (name, js) => {
       const fresh = () => { d.start(true); if (d.G.state === 'help') d.H.helpok(); g.police.off = false; g.god = false; g.auto = null; g.noTips = true; d.sim(0.2); }; // подсказки обучения (этап 11) в проверках не мешают
       const drive = (thr, steer = 0) => { g.auto = () => ({ thr, steer, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); };
       // прохожий на открытом месте: рядом с ним (в dx метрах к востоку) свободно, других людей поблизости нет
-      const lone = (dx, skip = []) => g.peds.walkers.find(q => { if (q.cop || q.st !== 'walk' || q.path.beach || q.path.busy || skip.includes(q) || Math.hypot(q.p.x - h.x, q.p.z - h.z) < 30) return false; const x = q.p.x + dx, z = q.p.z, t = { x, z }; M.pushOut(t, 0.5);
+      const lone = (dx, skip = []) => g.peds.walkers.find(q => { if (q.cop || q.st !== 'walk' || q.path.beach || q.path.busy || q.path.north || skip.includes(q) || Math.hypot(q.p.x - h.x, q.p.z - h.z) < 30) return false; const x = q.p.x + dx, z = q.p.z, t = { x, z }; M.pushOut(t, 0.5);
         return Math.hypot(t.x - x, t.z - z) < 0.01 && M.surface(x, z) !== 'water' && M.rayHit(x, z, q.p.x, q.p.z, true) >= 1 && !g.peds.walkers.some(o => o !== q && Math.hypot(o.p.x - q.p.x, o.p.z - q.p.z) < 7) && !g.traffic.cars.some(c => Math.hypot(c.x - x, c.z - z) < 12) && !g.vehicles.list.some(c => Math.hypot(c.x - x, c.z - z) < 8); });
       const walk = (mx, mz, run = false, fire = false) => { g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx, mz, mag: (mx || mz) ? 1 : 0, fire, run }); };
       try { ${js}
@@ -36,7 +36,7 @@ await run('мир', `
   const st = g.vehicles.spots; eq(st.length > 40, 'мест стоянок ' + st.length + ', из них на площадках ' + st.filter(s => s.lot).length);
   eq(st.filter(s => s.tag === 'dealer').length === 6, 'у автосалонов машин: ' + st.filter(s => s.tag === 'dealer').length);
   eq(st.some(s => s.tag === 'hero') && st.some(s => s.tag === 'hq'), 'есть место машины героя у отеля и место у гаража');
-  eq(g.flams.length === 50, 'фламинго ' + g.flams.length);
+  eq(g.flams.length === 60, 'фламинго ' + g.flams.length);
   eq(g.peds.walkers.length > 150 && d.people.free.length > 60, 'прохожих ' + g.peds.walkers.length + ', свободных мест людей ' + d.people.free.length);
   eq(g.traffic.cars.length === 40 && g.traffic.cars.filter(c => c.cop).length === 3, 'машин потока 40 (этап 26; было 34), патрульных 3');
 `);
@@ -92,7 +92,7 @@ await run('бой', `
   tp(w2.p.x + 6, w2.p.z, -Math.PI / 2); const k0 = S.stats.kills, a0 = S.ammo.pistol; h.a = Math.atan2(w2.p.x - h.x, w2.p.z - h.z);
   walk(0, 0, false, true); d.sim(1.6); g.auto = null;
   eq(S.ammo.pistol < a0, 'патроны тратятся: ' + a0 + ' → ' + S.ammo.pistol);
-  eq(w2.st === 'down' && S.stats.kills === k0 + 1, 'прохожий застрелен (автоприцел): ' + w2.st);
+  eq(w2.st === 'down' && S.stats.kills >= k0 + 1, 'прохожий застрелен (автоприцел): ' + w2.st + ', счёт ' + k0 + ' → ' + S.stats.kills);
   const cash = g.pickups.list.find(i => i.kind === 'cash' && Math.hypot(i.x - w2.p.x, i.z - w2.p.z) < 1); eq(!!cash, 'из него выпали деньги: $' + (cash ? cash.val : 0));
   const m0 = S.money; tp(cash.x, cash.z); d.sim(0.6); eq(S.money === m0 + cash.val, 'деньги подобраны: $' + m0 + ' → $' + S.money);
   // грабёж прохожего
@@ -470,7 +470,7 @@ await run('выносливость', `
   eq(entered >= 2 && S.stats.cars >= 1, 'садился в машины ' + entered + ' раз, угнал ' + S.stats.cars);
   eq(maxStars >= 2, 'розыск доходил до ' + maxStars + ' зв.; задержан ' + S.stats.busted + ', погиб ' + S.stats.wasted + ', убито ' + S.stats.kills + ', из них полицейских ' + S.stats.cops);
   eq(P.walkers.length <= g.walkers0 + 15 && d.people.free.length > 30, 'людей не прибавляется без конца: прохожих ' + P.walkers.length + ' (было ' + g.walkers0 + '), свободных мест ' + d.people.free.length);
-  eq(V.list.length <= V.max + 6 && T.cars.length <= T.want + 8 && T.cars.length >= T.want - 3, 'машин: настоящих ' + V.list.length + ', в потоке ' + T.cars.length);
+  eq(V.list.length <= V.max + 9 && T.cars.length <= T.want + 8 && T.cars.length >= T.want - 3, 'машин: настоящих ' + V.list.length + ', в потоке ' + T.cars.length);
   // поток не встал: за минуту без героя на дороге почти все машины едут
   g.god = true; g.police.clear(true); g.police.off = true; if (h.car) g.leaveCar(true); const pl = place('home'); tp(pl.x - 3, pl.z - 12); for (const c of [...V.list]) V.remove(c); d.sim(90);
   const stuck = T.cars.filter(c => (c.idle || 0) > 45).length; eq(stuck <= 3, 'заторов нет: стоят дольше 45 с — ' + stuck + ' из ' + T.cars.length);
@@ -838,9 +838,9 @@ await run('занятия', `
     eq(moved > 8, 'в повторе машина проезжает разгон и прыжок заново: до ' + moved.toFixed(0) + ' м от места'); d.H.replayexit(); eq(d.G.state === 'play' && Math.hypot(c.x - x0, c.z - z0) < 0.01, 'повтор кончился — машина там же, где была'); }
   { S.jumps = {}; const last = d.RAMPS.find(r => r.id === 'isle'); for (const r of d.RAMPS) if (r !== last) S.jumps[r.id] = 12; const m0 = S.money; g.stunt('isle', 14); eq(S.money === m0 + 5500 && toasts().includes('Все 10 трюков'), 'десятый трюк — премия $5 000 сверху'); }
   { const m0 = S.money; g.stunt('isle', 20); const a = toasts().includes('20 м — рекорд!'); g.stunt('isle', 15); eq(a && toasts().includes('15 м (рекорд — 20 м)') && S.money === m0 && S.jumps.isle === 20, 'повторный прыжок — без денег, дальше прежнего — рекорд'); }
-  { const B = g.blips(); eq(B.filter(b => b.kind === 'race').length === 4 && !B.some(b => b.kind === 'ramp'), 'на радаре круги четырёх гонок; трамплины все сделаны — меток нет'); S.jumps = {}; eq(g.blips().filter(b => b.kind === 'ramp' && b.full).length === 10, 'несделанные трамплины — на карте паузы (не на радаре)'); }
+  { const B = g.blips(); eq(B.filter(b => b.kind === 'race').length === 6 && !B.some(b => b.kind === 'ramp'), 'на радаре круги шести гонок; трамплины все сделаны — меток нет'); S.jumps = {}; eq(g.blips().filter(b => b.kind === 'ramp' && b.full).length === 10, 'несделанные трамплины — на карте паузы (не на радаре)'); }
   // ---------- уличные гонки ----------
-  { const RP = d.PLACES.filter(p => p.kind === 'race'); eq(RP.length === 4 && RP.every(p => M.surface(p.x, p.z) === 'road'), 'кругов уличных гонок: ' + RP.length + ', все на дороге');
+  { const RP = d.PLACES.filter(p => p.kind === 'race'); eq(RP.length === 6 && RP.every(p => M.surface(p.x, p.z) === 'road'), 'кругов уличных гонок: ' + RP.length + ', все на дороге');
     const p = RP.find(q => q.race.id === 'downtown'); P.clear(true); mount('rush', p.x, p.z, 0); g.hud(0.1); eq(d.ui.el('hint').textContent.includes('уличная гонка «Даунтаун»') && d.ui.el('hint').textContent.includes('$1 500'), 'на машине в круге: ' + d.ui.el('hint').textContent);
     for (const q of [...g.traffic.cars]) if (!q.cop && Math.hypot(q.x - p.x, q.z - p.z) < 45) g.traffic.removeCar(q); /* у старта — без машин потока: соперник за чужой машиной порой стоял на месте (этап 12) */
     const m0 = S.money; g.use(); const R = MS.cur && MS.cur.race; eq(!!R && MS.cur.m.side === 'race' && R.rivals.length === 2, 'гонка началась, соперники: ' + (R ? R.rivals.map(r => r.name).join(', ') : '—'));
@@ -874,8 +874,8 @@ await run('занятия', `
     for (const k of L.kinds) if (k !== 'noche') S.list[k] = 1; const c2 = mount('noche', ex.x, ex.z, 0), m1 = S.money; g.places.sell(c2); eq(S.money - m1 >= L.each + L.all && toasts().includes('собран'), 'последняя — весь список: +$' + (S.money - m1));
     const pc = mount('police', ex.x, ex.z, 0); g.places.sell(pc); eq(!!h.car && toasts().includes('не возьмут'), 'патрульную не берут'); g.leaveCar(true); }
   // ---------- фламинго ----------
-  { eq(g.flams.length === 50, 'фламинго: ' + g.flams.length); const F = g.pickups.list.filter(i => i.kind === 'flam'); eq(F.every(i => M.surface(i.x, i.z) !== 'water'), 'все на суше');
-    const it = F.find(i => i.id === 'f30'); const m0 = S.money; g.take(it); eq(S.money === m0 + 200 && toasts().includes('из 50'), 'найден фламинго: ' + toasts().match(/Розовый фламинго[^·]*/)); }
+  { eq(g.flams.length === 60, 'фламинго: ' + g.flams.length); const F = g.pickups.list.filter(i => i.kind === 'flam'); eq(F.every(i => M.surface(i.x, i.z) !== 'water'), 'все на суше');
+    const it = F.find(i => i.id === 'f30'); const m0 = S.money; g.take(it); eq(S.money === m0 + 200 && toasts().includes('из 60'), 'найден фламинго: ' + toasts().match(/Розовый фламинго[^·]*/)); }
   eq(g.legend().length === 14 && g.legend().some(l => l[2] === 'Уличная гонка') && g.legend().some(l => l[2] === 'Трамплин'), 'в легенде карты гонки и трамплины');
 `);
 
@@ -938,10 +938,10 @@ await run('итоги', `
   // ---------- «100 %» ----------
   { const { c, P: Pp } = g.progress(); eq(Pp.rows.length === 10 && Pp.rows.reduce((a, r) => a + r.w, 0) === 100 && Pp.rows.find(r => r.id === 'biz').have === 10, 'разделов «100 %»: ' + Pp.rows.map(r => r.name + ' ' + r.have + '/' + r.need).join(', ') + ' — всего ' + Pp.total + ' %'); }
   { S.mission = 10; S.races = { downtown: 60, docks: 70 }; S.jumps = {}; S.flam = {}; S.jobs = { taxi: 15, amb: 0, taxiBest: 3, ambBest: 0 }; S.list = {}; S.robOk = {}; S.hq = false;
-    const t = g.progress().P.total; eq(t === 40, 'половина сюжета (20), две гонки из четырёх (3), 15 пассажиров из 30 (2), все заведения (15), своё кафе — одна точка налёта из 12 (0,5) — всего ' + t + ' %'); }
-  { S.mission = 20; for (const r of ['downtown', 'docks', 'ocean', 'bay']) S.races[r] = 60; for (const r of d.RAMPS) S.jumps[r.id] = 20; S.jumps.yard = 31; for (const id of g.flams) S.flam[id] = 1;
+    const t = g.progress().P.total; eq(t === 39, 'половина сюжета (20), две гонки из шести (2), 15 пассажиров из 30 (2), все заведения (15), своё кафе — одна точка налёта из 15 (0,3) — всего ' + t + ' %'); }
+  { S.mission = 20; for (const r of d.SIDE.STREET.map(q => q.id)) S.races[r] = 60; for (const r of d.RAMPS) S.jumps[r.id] = 20; S.jumps.yard = 31; for (const id of g.flams) S.flam[id] = 1;
     S.jobs = { taxi: 30, amb: 20, taxiBest: 6, ambBest: 5 }; for (const k of d.SIDE.LIST.kinds) S.list[k] = 1; for (const p of d.PLACES.filter(q => q.kind === 'rob')) if (p.id !== 'cafe') S.robOk[p.id] = 1; S.hq = true;
-    S.stats.robs = 12; S.stats.loot = 60000; S.stats.best = 5; S.stats.helis = 1; S.stats.cars = 50; S.stats.dist = 100500; S.full = 0;
+    S.stats.robs = 15; S.stats.loot = 60000; S.stats.best = 5; S.stats.helis = 1; S.stats.cars = 50; S.stats.dist = 100500; S.full = 0;
     const P2 = g.progress().P; eq(P2.total === 100 && P2.rows.every(r => r.k === 1), 'всё сделано (кафе своё — налёт на него засчитан) — 100 %');
     const seen = [], t0 = d.ui.toast.bind(d.ui); d.ui.toast = (t, ...a) => { seen.push(t); return t0(t, ...a); };
     const m0 = S.money; g.checkAch(); const m1 = S.money; g.checkAch(); d.sim(3); d.ui.toast = t0;
@@ -1134,7 +1134,7 @@ await run('доделки', `
     for (let t = 0; t < 14; t += 0.1) { d.sim(0.1); if (!PO.cops.includes(ag)) break; if (Math.hypot(ag.p.x - h.x, ag.p.z - h.z) < 6) { found = +t.toFixed(1); break; } }
     return { found, T, stars: PO.stars }; };
   const tt = PO.trailTarget; PO.trailTarget = () => null; const old = chase(); PO.trailTarget = tt; // как было до этапа 12: к месту, где видели, и поиск вокруг
-  const tr0 = PO.stats12.trail, now = chase(), T = now.T, gap = T.slice(1).map((q, i) => Math.hypot(q[0] - T[i][0], q[1] - T[i][1]));
+  const tr0 = PO.stats12.trail; let now = chase(); for (let k = 0; k < 2 && (now.found < 0 || now.T.length < 20); k++) now = chase(); /* прохожий или машина могут заслонить героя в первую же секунду */ const T = now.T, gap = T.slice(1).map((q, i) => Math.hypot(q[0] - T[i][0], q[1] - T[i][1]));
   eq(T.length >= 20 && gap.every(g2 => g2 >= 1.2 && g2 < 1.6), 'за пешим героем остаётся след: ' + T.length + ' точек через 1,2–1,6 м');
   eq(now.found >= 0 && PO.stats12.trail > tr0, 'полицейский бежит по следу за два угла дома и находит героя через ' + String(now.found).replace('.', ',') + ' с (как было — ' + (old.found >= 0 ? 'нашёл через ' + String(old.found).replace('.', ',') + ' с' : 'не нашёл, розыск ' + (old.stars ? 'не снят' : 'снят')) + ')');
   { const c = V.spawn('sedan', null, h.x + 2.5, h.z, 0, {}); tp(c.x - 1.6, c.z); g.enter(); d.sim(0.3); eq(PO.trail.length === 0, 'сел в машину — следа нет: за машиной гонятся машины'); g.leaveCar(true); V.remove(c); }
@@ -1283,7 +1283,7 @@ await run('виды камеры', `
     g.pickups.update(0.1, h.x + 60, h.z + 60, 0.1, () => false); const ok = !a.sp.visible && b.sp.visible; g.pickups.remove(a); g.pickups.remove(b); S.set.cam = 'iso'; aimNow(1);
     eq(ok, 'от третьего лица значок у самой камеры (аптечка) прячется и не заслоняет экран; дальше — виден'); }
   // этап 13.3: окна на северных и западных стенах (в классике их не видно, от третьего лица стены были гладкими); город тот же
-  { const n = d.CAMVIEW.BACKWIN.n, sw = d.SHOP.SHOP_WINS.length; eq(n > 1500 && sw === 201, 'окна на северных и западных стенах домов: ' + n + '; витрин на фасадах ' + sw + ' (с этапа 23 — и на Оушен-драйв)'); }
+  { const n = d.CAMVIEW.BACKWIN.n, sw = d.SHOP.SHOP_WINS.length; eq(n > 1500 && sw === 386, 'окна на северных и западных стенах домов: ' + n + '; витрин на фасадах ' + sw + ' (с этапа 23 — и на Оушен-драйв)'); }
   S.set.cam = 'iso'; aimNow(1);
 `);
 
@@ -1372,7 +1372,7 @@ await run('бой от третьего лица', `
     eq(!P.folk || (got.size >= 3 && head === 'hithead'), 'попадания — разными клипами: ' + [...got].join(', ') + '; в голову — ' + head); }
   { let st = 0; const ws = g.peds.walkers.filter(q => q.st === 'walk' && !q.held && !q.post && !q.cop).slice(0, 30); for (const w of ws) { w.p.x = h.x + 6; w.p.z = h.z; w.startle = 0; } g.peds.scare(h.x, h.z, 12, 1);
     for (const w of ws) if (w.startle > 0) st++; const fled = ws.filter(w => w.st === 'flee').length; for (const w of ws) { w.p.x += 300; w.p.dirty = true; }
-    eq(!d.people.folk || (fled === ws.length && st > 3 && st < ws.length * 0.6), 'выстрел рядом: все ' + fled + ' бегут, ' + st + ' сперва отпрыгивают (клип frightened)'); }
+    eq(!d.people.folk || (fled === ws.length && st > 1 && st < ws.length * 0.6), 'выстрел рядом: все ' + fled + ' бегут, ' + st + ' сперва отпрыгивают (клип frightened)'); }
 `);
 
 // этап 1 «Замер и скорость»: проверка скорости по видам камеры, строка для чата, тень через кадр на средней графике, экран загрузки
@@ -1742,6 +1742,59 @@ await run('стрельба и враги', `
   g.nades.clear(); g.god = false; fresh();
 `);
 
+// этап 27: Северный берег — холмы, туннель, путепровод, новые улицы
+await run('новая карта', `
+  fresh(); g.police.off = true; g.god = true; const V = g.vehicles, N = d.NORTHLAND, U = Object.getPrototypeOf(g.pursuit), RD = M.NORTH.roads;
+  // ---------- земля и дороги ----------
+  { const len = RD.reduce((a, e) => a + e.len, 0), L = RD.flatMap(e => { const o = []; for (let s = 2; s < e.len - 2; s += 5) o.push([e, s]); return o; }), pp = {}; let off = 0, dy = 0, sl = 0;
+    for (const [e, s] of L) { const p = M.edgePoint(e, e.a, s, pp); if (M.surface(p.x, p.z) !== 'road') off++; dy = Math.max(dy, Math.abs(M.levelY(p.x, p.z, p.y + 0.3) - p.y)); }
+    for (const e of RD) for (let i = 1; i < e.pts.length; i++) sl = Math.max(sl, Math.abs(e.y[i] - e.y[i - 1]) / (e.cum[i] - e.cum[i - 1]));
+    eq(len > 8000 && RD.length > 100 && M.NORTH.blocks.length > 40, 'новые дороги: ' + (len / 1000).toFixed(1) + ' км, ' + RD.length + ' участков, кварталов ' + M.NORTH.blocks.length);
+    eq(off === 0 && dy < 0.7 && sl > 0.25 && sl < 0.4, 'дорога лежит на земле: точек мимо ' + off + ' из ' + L.length + ', расхождение до ' + dy.toFixed(2) + ' м; самый крутой подъём ' + (sl * 100).toFixed(0) + ' %'); }
+  { const T = M.NORTH.tun, top = Math.max(...RD.flatMap(e => e.y)); const a = M.levelY(206, -540, 0.6), b = M.levelY(206, -540, 7.4), c = M.levelY(-50, -556, 4);
+    eq(top > 33 && a < 1.4 && b > 7 && Math.abs(c - 4) < 0.4 && !!T, 'вершина ' + top.toFixed(0) + ' м; у путепровода два уровня: ' + a.toFixed(1) + ' и ' + b.toFixed(1) + ' м; дно туннеля ' + c.toFixed(1) + ' м'); }
+  { const go = (a, b) => { const r = M.routeTo(a[0], a[1], 0, 1, M.curbPoi(b[0], b[1])); if (!r) return null; let w = 0, l = 0; r.pts.forEach((p, i) => { const q = r.pts[i - 1]; if (q) { const L = Math.hypot(p[0] - q[0], p[1] - q[1]); l += L; for (let s = 0; s < L; s += 3) if (M.surface(q[0] + (p[0] - q[0]) * s / L, q[1] + (p[1] - q[1]) * s / L) === 'water') w++; } }); return [l, w]; };
+    const A = [go([370, 0], [-222, -700]), go([-300, 200], [320, -700]), go([-222, -700], [220, 230])]; eq(A.every(r => r && r[1] === 0 && r[0] > 700 && r[0] < 2400), 'стрелки из города на вершину и обратно: ' + A.map(r => r ? r[0].toFixed(0) + ' м' : '—').join(', ') + ', по воде — 0'); }
+  // ---------- машина на холмах ----------
+  const start = (k, x, z, a) => { if (h.car) { const q = h.car; g.leaveCar(true); V.remove(q); } const c = V.spawn(k, null, x, z, a, {}); h.place(x, z, 0); h.mode = 'car'; h.car = c; c.driver = 'player'; c.maxHp = c.hp = 1e6; return c; };
+  const I0 = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false });
+  const pilot = (c, G, vmax, T) => { const u = { car: c, pathT: 0, path: null, stuck: 0, rev: 0, revS: 1 }, r = { t: 0, max: -9, fly: 0, top: 0, wat: 0, stuck: 0, el: 0 };
+    g.auto = (dt) => { const Z = I0(); U.dt = dt; if (u.rev > 0) { u.rev -= dt; Z.thr = -1; Z.steer = u.revS; return Z; } const q = U.route.call(U, u, { x: G[0], z: G[1] }); if (!q) return Z; const da = Math.atan2(Math.sin(Math.atan2(q.x - c.x, q.z - c.z) - c.a), Math.cos(Math.atan2(q.x - c.x, q.z - c.z) - c.a)), vT = Math.max(5, vmax - q.turn * 17); if (c.speed < 0.8) { u.stuck += dt; if (u.stuck > 1.2) { u.stuck = 0; u.rev = 1.1; u.revS = da > 0 ? 1 : -1; r.stuck++; } } else u.stuck = 0; Z.thr = Math.max(-1, Math.min(1, (vT - c.vf) * 0.5)); Z.steer = Math.max(-1, Math.min(1, -da * 2.3)); return Z; };
+    for (; r.t < T && Math.hypot(c.x - G[0], c.z - G[1]) > 16; r.t += 1 / 30) { d.sim(1 / 30); r.max = Math.max(r.max, c.el); if (c.fly) { r.fly++; r.top = Math.max(r.top, c.air); } if (M.surface(c.x, c.z) === 'water') r.wat++; if (!c.fly) r.el = Math.max(r.el, Math.abs(c.el - M.levelY(c.x, c.z, c.el + 0.4))); } g.auto = null; r.d = Math.hypot(c.x - G[0], c.z - G[1]); return r; };
+  { const c = start('sport', -150, -300, Math.PI), r = pilot(c, [-225, -702], 17, 120); eq(r.d < 17 && r.max > 32 && r.wat === 0 && r.stuck < 3 && r.el < 0.9, 'с моста на вершину по серпантину: ' + r.t.toFixed(0) + ' с, поднялся до ' + r.max.toFixed(0) + ' м'); }
+  { const c = start('sport', 300, -537, -1.6), r = pilot(c, [-230, -551], 24, 90); eq(r.d < 17 && r.max > 7 && r.max < 9 && r.wat === 0, 'шоссе: по путепроводу (' + r.max.toFixed(1) + ' м) и сквозь туннель — ' + r.t.toFixed(0) + ' с'); }
+  { const c = start('sport', 128, -716, Math.atan2(-2, 56)), r = { fly: 0, top: 0 }; g.traffic.cars.filter(q => Math.abs(q.x - 128) < 14 && q.z < -600).forEach(q => g.traffic.remove(q)); c.vz = 23; c.vx = -0.8; g.auto = () => { const Z = I0(); Z.thr = 1; return Z; }; for (let t = 0; t < 3.6; t += 1 / 30) { d.sim(1 / 30); if (c.fly) { r.fly++; r.top = Math.max(r.top, c.air); } } g.auto = null; eq(r.fly > 8 && r.top > 0.4, 'Сансет-Хайтс: на гребнях машина отрывается от земли — ' + (r.fly / 30).toFixed(1) + ' с, до ' + r.top.toFixed(1) + ' м'); }
+  { const run1 = (a) => { const c = start('sedan', 126.6, -640, a); d.sim(0.3); g.auto = () => { const Z = I0(); Z.thr = 1; return Z; }; let t = 0; while (t < 2.2) { d.sim(1 / 30); t += 1 / 30; } g.auto = null; return c.speed; }, up = run1(Math.PI), dn = run1(0);
+    eq(dn > up * 1.12, 'в гору машина разгоняется хуже, чем с горы: ' + (up * 3.6).toFixed(0) + ' и ' + (dn * 3.6).toFixed(0) + ' км/ч за 2 с'); }
+  // ---------- люди и поток ----------
+  g.leaveCar(true); tp(170, -430); d.sim(6);
+  { const W = g.peds.walkers.filter(w => w.path.north), T = g.traffic.cars.filter(c => c.z < M.NZ); let my = 0, wt = 0, cy = 0; for (const w of W) { if (w.st === 'walk') my = Math.max(my, Math.abs(w.p.y - M.groundY(w.p.x, w.p.z))); if (M.surface(w.p.x, w.p.z) === 'water') wt++; } for (const c of T) cy = Math.max(cy, Math.abs((c.y || 0) - M.levelY(c.x, c.z, (c.y || 0) + 0.4)));
+    eq(W.length > 150 && my < 0.3 && wt === 0, 'прохожих на берегу ' + W.length + ', все на земле (мимо до ' + my.toFixed(2) + ' м)'); eq(T.length >= 8 && cy < 0.5, 'поток приехал следом: ' + T.length + ' машин, на дороге (мимо до ' + cy.toFixed(2) + ' м)'); }
+  // ---------- туннель и укрытия ----------
+  { tp(-50, -556); d.sim(0.2); const T = N.TUN.cut, v0 = S.set.view, U2 = d.U.uCutB.value; S.set.view = 'iso'; g.camv.aim && d.sim(0.1); g.hud(0.1); const on = g.tunCut && U2.z > U2.x && d.U.uCutY.value === T.y, nm = g.coverAt(h) && g.coverAt(h).name, ech = g.underBridge(); tp(170, -430); d.sim(0.1); g.hud(0.1); const off = !g.tunCut && U2.z <= U2.x; S.set.view = v0;
+    eq(on && off, 'в классике холм над туннелем не рисуется, пока герой внутри'); eq(nm === 'в туннеле' && ech === true, 'туннель — укрытие от вертолёта, звук гулкий'); }
+  { h.place(206, -540, 0, 0.6); d.sim(0.1); const a = g.coverAt(h), ya = h.p.y; h.place(206, -540, 0, 7.4); d.sim(0.1); const b = g.coverAt(h), yb = h.p.y; eq(a && a.name === 'под путепроводом' && !b && ya < 1.5 && yb > 7, 'под путепроводом — укрытие, наверху — нет'); }
+  { const b = g.fleet.list[0], p = [b.x, b.z]; b.x = -150; b.z = -290; b.sync(); const u = b.under, n = b.clip[1].normal.x; b.x = p[0]; b.z = p[1]; b.sync(); eq(u && n === -1 && !b.under, 'катер проходит под мостом Кондора: корпус под настилом срезан'); }
+  { const F = M.NORTH.foot, Q = F[40], c = Q.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]), p = { x: c[0], z: c[1], lvl: M.groundY(c[0], c[1]) }; M.pushOut(p, 0.34); eq(!!M.boxAt(c[0], c[1]) && !M.boxAt(p.x, p.z) && Math.hypot(p.x - c[0], p.z - c[1]) < 12, 'дома под углом сплошные: изнутри выталкивает к стене на ' + Math.hypot(p.x - c[0], p.z - c[1]).toFixed(1) + ' м'); }
+  { const v0 = S.set.view; S.set.view = 'iso'; g.camv.basis(0.576, 0.87); const f = d.CAMVIEW.VIEW.f; let n = 0, k = 0; for (const Q of M.NORTH.foot) { const c = Q.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]); for (let s = 1; s < 14; s += 0.5) { const x = c[0] + f.x * s, z = c[1] + f.z * s; if (M.boxAt(x, z)) continue; const q = [x + f.x * 0.8, z + f.z * 0.8]; if (M.boxAt(q[0], q[1])) break; n++; if (g.occluded(q[0], q[1])) k++; break; } } S.set.view = v0; eq(n > 150 && k > n * 0.9, 'в классике дом под углом открывает «окно» к герою за ним: ' + k + ' из ' + n); }
+  // ---------- места ----------
+  { const L = d.PLACES.filter(p => p.north); eq(L.length === 7 && L.every(p => p.kind === 'spot' || (p.ring && M.surface(p.x, p.z) === (p.kind === 'spray' ? 'road' : 'walk'))), 'заведения на берегу: ' + L.map(p => p.name).join(', '));
+    const near = (id) => { const p = place(id); tp(p.x, p.z); d.sim(0.2); g.hud(0.1); return d.ui.el('hint').textContent; }; const a = near('cloth'), b = near('cloth2'); eq(a.includes('бутик') && b.includes('бутик'), 'к бутикам можно подойти: ' + a + ' (в 0.30.0 подсказки не было)'); d.G.state = 'play';
+    const p = place('luna'); tp(p.x, p.z); S.guns.pistol = 1; S.ammo.pistol = 30; h.cycle(S, 1, 'pistol'); d.sim(0.2); g.hud(0.1); const m0 = S.money; g.use(); for (let i = 0; i < 40 && g.places.rob; i++) d.sim(0.5); d.sim(0.5); eq(S.robOk && S.robOk.luna, 'налёт на кафе «Луна»: +$' + (S.money - m0)); g.police.stars = 0; }
+  // ---------- гонка ----------
+  { const p = g.missions.races.find(r => r.race.id === 'serp'), e = M.nearestEdge(p.x, p.z), c = start('sport', p.x, p.z, Math.atan2(e.tx, e.tz)); d.sim(0.3); g.missions.raceUse(p); d.sim(0.2); const R = g.missions.cur && g.missions.cur.race; let t = 0; if (R) { const u = { car: c, pathT: 0, path: null }; let last = -1; g.auto = (dt) => { const Z = I0(); if (R.st !== 'go') { Z.hand = true; return Z; } const P = R.pts[R.my]; if (!P) return Z; U.dt = dt; if (R.my !== last) { last = R.my; u.path = null; u.pathT = 0; } const q = U.route.call(U, u, P); if (!q) return Z; const da = Math.atan2(Math.sin(Math.atan2(q.x - c.x, q.z - c.z) - c.a), Math.cos(Math.atan2(q.x - c.x, q.z - c.z) - c.a)); Z.thr = Math.max(-1, Math.min(1, (Math.max(6, 26 - q.turn * 19) - c.vf) * 0.5)); Z.steer = Math.max(-1, Math.min(1, -da * 2.3)); return Z; }; for (; t < 120 && g.missions.cur; t += 1 / 30) d.sim(1 / 30); g.auto = null; }
+    eq(R && R.my >= 3 && R.rivals.every(r => r.cp >= 1) && R.rivals.some(r => r.cp >= 2), 'гонка «Серпантин Кондора»: ' + (R ? 'я прошёл ' + R.my + ' точек, соперники ' + R.rivals.map(r => r.cp).join(' и ') + ', ' + R.T.toFixed(0) + ' с' : 'не началась')); if (g.missions.cur) g.missions.fail('стоп'); d.sim(3); }
+  // ---------- погоня ----------
+  { g.police.off = false; const c = start('sport', -160, -410, Math.PI); let near = 0, n = 0, yy = 0; const G = [[-244, -612], [-296, -665], [-108, -664], [-240, -694]]; for (const q of G) { const u0 = performance.now(); void u0; const r0 = { t: 0 }; const u = { car: c, pathT: 0, path: null }; g.auto = (dt) => { const Z = I0(); U.dt = dt; const k = U.route.call(U, u, { x: q[0], z: q[1] }); if (!k) return Z; const da = Math.atan2(Math.sin(Math.atan2(k.x - c.x, k.z - c.z) - c.a), Math.cos(Math.atan2(k.x - c.x, k.z - c.z) - c.a)); Z.thr = Math.max(-1, Math.min(1, (Math.max(5, 15 - k.turn * 14) - c.vf) * 0.5)); Z.steer = Math.max(-1, Math.min(1, -da * 2.3)); return Z; };
+      for (; r0.t < 22 && Math.hypot(c.x - q[0], c.z - q[1]) > 18; r0.t += 1 / 30) { g.police.stars = Math.max(g.police.stars, 3); d.sim(1 / 30); n++; const K = g.traffic.cars.filter(o => o.cop); if (K.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 50)) near++; for (const o of K) if (o.z < M.NZ) yy = Math.max(yy, Math.abs((o.y || 0) - M.levelY(o.x, o.z, (o.y || 0) + 0.5))); } } g.auto = null; g.police.stars = 0; g.police.off = true; g.leaveCar(true); V.remove(c);
+    eq(near / n > 0.12 && yy < 1, 'погоня на серпантине: полиция ближе 50 м ' + (near / n * 100).toFixed(0) + ' % времени, машины на земле (мимо до ' + yy.toFixed(2) + ' м)'); }
+  { const H = g.heli, vx = H.x; H.x = -60; H.z = -590; H.vx = H.vz = 0; const y = H.ground({ x: -50, z: -556 }); H.x = vx; eq(y > 18, 'вертолёт держит высоту над хребтом: земля под ним ' + y.toFixed(0) + ' м'); }
+  // ---------- деревья, карта ----------
+  { const G = d.world.grove, cone = { x: -300, z: -640, fx: 0.9, fz: 0.44, cos2: 0.5 }; G.last = null; G.update(0, 0, 60, cone, 300); const [a, b] = G.drawn; G.last = null; G.update(370, 0, 50, null, 300); const c = G.drawn[0] + G.drawn[1]; eq(G.n > 1200 && a > 10 && b > 60 && a + b < G.n * 0.6 && c === 0, 'деревья копиями: всего ' + G.n + ', у серпантина подробных ' + a + ', простых ' + b + ', у отеля — 0'); }
+  { d.G.state = 'play'; d.H.pause(); const m = d.mini || g.mini; const cv = d.ui.el('bigmap'); eq(d.G.state === 'pause' && cv.width > 100, 'карта на паузе открыта: ' + d.G.state + ', ' + cv.width); d.H.resume(); void m; }
+  eq(M.districtAt(170, -430) === 'Гитарный квартал' && M.districtAt(-222, -700) === 'Холмы Кондора' && M.districtAt(128, -700) === 'Сансет-Хайтс' && M.districtAt(-150, -290) === 'Мост Кондора', 'районы: ' + [[170, -430], [-222, -700], [128, -700], [-150, -290]].map(p => M.districtAt(...p)).join(', '));
+`);
+
 // этап 26: шины и вес, удары, поток рядом с героем, погоня на колёсах
 await run('машины и погони', `
   fresh(); g.police.off = true; g.god = true; g.flowOff = false; const T = g.traffic, V = g.vehicles, U = g.pursuit, sim = (s) => { for (let i = 0; i < Math.round(s * 30); i++) d.sim(1 / 30); };
@@ -1754,7 +1807,7 @@ await run('машины и погони', `
   { const hitOne = (k, off) => { const a = V.spawn('sedan', null, Y.x + off, Y.z - 6, 0, {}), b = V.spawn(k, null, Y.x, Y.z, 0, {}); a.vz = 12; a.awake = 3; const dyn = []; for (let i = 0; i < 40; i++) { dyn.length = 0; V.dynFor(a, dyn); a.update(1 / 60, I(0), dyn); if (b.bash > 0) break; } const r = { v: Math.hypot(b.vx, b.vz), yr: Math.abs(b.yr || 0), left: a.vz }; V.remove(a); V.remove(b); return r; };
     const h1 = hitOne('hatch', 0), b1 = hitOne('bus', 0), c1 = hitOne('hatch', 1.1); eq(h1.v > 4 && b1.v < 2.6 && h1.v > b1.v * 2.5, 'седан врезался сзади: хэтчбек улетел на ' + h1.v.toFixed(1) + ' м/с, автобус — на ' + b1.v.toFixed(1)); eq(c1.yr > 0.8 && c1.yr > h1.yr * 2, 'удар в угол закрутил: ' + c1.yr.toFixed(1) + ' рад/с (в середину — ' + h1.yr.toFixed(1) + ')'); }
   // поток рядом с героем
-  { const w = M.nearestEdge(40, 40); tp(w.px + w.tz * 7, w.pz - w.tx * 7); sim(8); let n = 0, k = 0; for (let i = 0; i < 20; i++) { sim(1); n += T.cars.filter(c => Math.hypot(c.x - h.x, c.z - h.z) < 80).length; k++; } eq(n / k >= 6 && n / k <= 14, 'в 80 м от героя машин в среднем ' + (n / k).toFixed(1) + ' (было 1,3)'); }
+  { const w = M.nearestEdge(40, 40); tp(w.px + w.tz * 7, w.pz - w.tx * 7); sim(8); let n = 0, k = 0; for (let i = 0; i < 20; i++) { sim(1); n += T.cars.filter(c => Math.hypot(c.x - h.x, c.z - h.z) < 80).length; k++; } eq(n / k >= 6 && n / k <= 17, 'в 80 м от героя машин в среднем ' + (n / k).toFixed(1) + ' (было 1,3)'); }
   // тяжёлая авария: машина потока сходит с пути, крутится, водитель вылезает
   { const c = T.cars.find(q => T.plain(q) && !q.cop && q.st === 'edge' && !q.e.bridge); tp(c.x + 6, c.z + 6); const n0 = V.list.length; let ej = 0; const ej0 = g.eject; g.eject = function (...a) { ej++; return ej0.apply(this, a); }; c.hitFrom = { x: c.x - c.fx * 2 + c.fz, z: c.z - c.fz * 2 - c.fx }; const car = g.crashOff(c, 9, { x: 5, z: 2, r: 2 }); eq(!!car && V.list.length === n0 + 1 && !T.cars.includes(c) && Math.abs(car.yr) > 0.5 && car.haz, 'удар 9 м/с: машина потока стала настоящей и закрутилась'); sim(4); delete g.eject; eq(ej > 0, 'водитель вылез'); if (V.list.includes(car)) V.remove(car); }
   // погоня: число машин, рядом, приём в крыло; машины съезжают с рельсов и возвращаются

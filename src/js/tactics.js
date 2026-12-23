@@ -2,7 +2,7 @@
 // машину, ящик, вазон, скамью, угол дома, — бежит туда, прячется, высовывается на очередь и прячется снова; время от времени меняет укрытие.
 // Один из трёх обходит сбоку, пока остальные прижимают огнём; раненый отходит и прячется дольше; главарь зовёт своих; а если герой
 // засел сам — в него летит бутылка или граната. Кто чем стреляет и с каким уроном — у хозяев (foes.js, police.js): здесь только «где быть и когда стрелять».
-import { queryColliders, rayHit, pushOut, surface } from './map.js';
+import { queryColliders, rayHit, pushOut, surface, boxAt } from './map.js';
 import { turn } from './peds.js';
 import { rng } from './geom.js';
 
@@ -45,6 +45,9 @@ export class Tactics {
         }
       }
     }
+    for (const o of _cq) if (o.t === 2 && o.tag === 'b' && !o.dead) { // дом под углом (этап 27): у каждого конца стены — место за углом
+      const ex = o.x1 - o.x0, ez = o.z1 - o.z0, l = Math.hypot(ex, ez); if (l < 3) continue; const ux = ex / l, uz = ez / l; let nx = uz, nz = -ux; if (boxAt((o.x0 + o.x1) / 2 + nx * 0.4, (o.z0 + o.z1) / 2 + nz * 0.4)) { nx = -nx; nz = -nz; }
+      for (const s of [0, 1]) { const qx = s ? o.x1 : o.x0, qz = s ? o.z1 : o.z0, k = s ? 1 : -1; if (Math.hypot(qx - cx, qz - cz) > R) continue; add(qx - ux * k * 0.6 + nx * G, qz - uz * k * 0.6 + nz * G, nx, nz, false, null, qx + ux * k * 0.5 + nx * G, qz + uz * k * 0.5 + nz * G); } }
     const car = (c) => { // машина: длинная сторона напротив героя — три места, торцы — по одному
       if (Math.abs(c.x - cx) > R + 3 || Math.abs(c.z - cz) > R + 3) return; const ux = Math.sin(c.a), uz = Math.cos(c.a), hl = (c.len || 4.4) / 2, hw = (c.wid || 1.8) / 2, dx = c.x - hx, dz = c.z - hz;
       const sd = dx * uz - dz * ux, fd = dx * ux + dz * uz;

@@ -32,8 +32,8 @@ export function placeModel(world, id, q, fx, fz, o = {}) {
 
 // заглушка: коробка по стенам модели с её цветами
 export function placeholder(S, mat, depth) {
-  const b = new Batch(), m = S.meta, r = S.rect;
-  b.box2(r[0], CURB - 0.3 + S.y, r[1], r[2], m.roofY + S.y, r[3], parseInt(m.cWall, 16), { top: shade(parseInt(m.cRoof, 16), 1.15) });
+  const b = new Batch(), m = S.meta, r = S.rect, tilt = S.ry !== undefined; if (tilt) b.at(S.x, S.y, S.z, S.ry); // дом под углом: стены — в его системе
+  b.box2(r[0], CURB - 0.3 + (tilt ? 0 : S.y), r[1], r[2], m.roofY + (tilt ? 0 : S.y), r[3], parseInt(m.cWall, 16), { top: shade(parseInt(m.cRoof, 16), 1.15) });
   const mesh = new THREE.Mesh(b.build(), mat);
   mesh.castShadow = true; mesh.receiveShadow = true; mesh.customDepthMaterial = depth; mesh.matrixAutoUpdate = false; mesh.name = 'ph:' + S.id;
   return mesh;
@@ -43,7 +43,7 @@ export function placeholder(S, mat, depth) {
 export function attachModel(world, S, m) {
   if (S.mesh || !m) return false;
   const mesh = new THREE.Mesh(m.geo, m.mat);
-  mesh.rotation.y = S.q * Math.PI / 2; mesh.position.set(S.x, S.y, S.z); mesh.updateMatrix(); mesh.matrixAutoUpdate = false;
+  mesh.rotation.y = S.ry !== undefined ? S.ry : S.q * Math.PI / 2; mesh.position.set(S.x, S.y, S.z); mesh.updateMatrix(); mesh.matrixAutoUpdate = false;
   mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'site:' + S.id;
   if (m.geoLo) { mesh.userData.lod = { hi: m.geo, lo: m.geoLo, E: m.lodE }; const bb = m.geo.boundingBox; S.cy = S.y + (bb ? (bb.min.y + bb.max.y) / 2 : 4); } // облегчённая сетка вдали (этап 12.1)
   world.group.add(mesh); S.mesh = mesh;

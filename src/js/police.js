@@ -129,7 +129,7 @@ export class Police {
     if (surface(nx, nz) === 'water') return true;
     p.x = nx; p.z = nz; pushOut(p, 0.3);
     if (surface(p.x, p.z) === 'water') { p.x = ox; p.z = oz; return true; }
-    p.a = turn(p.a, Math.atan2(dx, dz), dt * 10); p.speed = v; p.moving = true; p.y = groundY(p.x, p.z);
+    p.a = turn(p.a, Math.atan2(dx, dz), dt * 10); p.speed = v; p.moving = true; p.y = groundY(p.x, p.z, p.y + 0.4);
     if (v > 3.5 && this.hooks.bump && this.hooks.bump(p, dx / l * v, dz / l * v)) this.stats9.smashed++; // бегом через рынок — ящики вдребезги
     return Math.hypot(p.x - ox, p.z - oz) < v * dt * 0.35;
   }
@@ -144,7 +144,7 @@ export class Police {
     if (st > 0 && hero.foot && !hero.down) this.mark(hero); else if (!hero.foot && this.trail.length) this.trail.length = 0; // за рулём след не нужен
     // --- патрульные машины: гонятся, пока есть розыск
     if (st > 0 && !hero.down) {
-      const ne = nearestEdge(hero.x, hero.z); T.aim = { e: ne.e, t: ne.t }; T.aimP = hero; T.ram = st >= 3 && !hero.foot;
+      const ne = nearestEdge(hero.x, hero.z, hero.car ? hero.car.el || 0 : hero.p ? hero.p.y : 0); T.aim = { e: ne.e, t: ne.t }; T.aimP = hero; T.ram = st >= 3 && !hero.foot;
       const cars = T.cars.filter(c => c.cop), units = this.hooks.units ? this.hooks.units() : 0; let hot = units; // units — сошли с рельсов дорог (pursuit.js, этап 26)
       cars.sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z));
       const want = WANTED.cars[st];
@@ -185,7 +185,7 @@ export class Police {
     const car = hero.mode === 'car' ? hero.car : null;
     for (const ag of [...this.cops]) {
       const p = ag.p; ag.t += dt; ag.cool -= dt; if (ag.held) continue; // в захвате (этап 25)
-      if (ag.st === 'down') { p.moving = false; slideStep(ag, p, dt); p.fall = Math.min(1, p.fall + dt * 3); p.y = groundY(p.x, p.z); if (ag.t > 11) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5); if (ag.t > 13) { p.fall = 0; p.sink = 0; this.dismiss(ag); } continue; }
+      if (ag.st === 'down') { p.moving = false; slideStep(ag, p, dt); p.fall = Math.min(1, p.fall + dt * 3); p.y = groundY(p.x, p.z, p.y + 0.4); if (ag.t > 11) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5); if (ag.t > 13) { p.fall = 0; p.sink = 0; this.dismiss(ag); } continue; }
       // под колёсами машины героя (0.24.0; раньше машина проходила сквозь пешего полицейского): как у прохожих и врагов
       if (car && car.speed > 2.2 && !(ag.carCd > this.time)) {
         const rx = p.x - car.x, rz = p.z - car.z;

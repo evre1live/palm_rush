@@ -84,7 +84,7 @@ export class World {
       }
     }
     { const by = {}; for (const L of this.lod) if (L.k === 'fine') by[L.m.name.slice(5)] = L; for (const L of this.lod) if (L.k === 'far') { const q = by[L.m.name.slice(4)]; if (q) { L.x = q.x; L.z = q.z; L.r = q.r; } } } // замена вдали меряется той же серединой, что и деталь
-    this.chunks.clear();
+    this.chunks.clear(); if (this.grove) this.grove.build(this.group, M.main, M.depth); // деревья Северного берега — копиями (grove.js)
     for (const S of this.sites) if (!S.mesh && !S.ph) { if (S.cap && S.cap.group) { S.ph = S.cap.group; continue; } S.ph = placeholder(S, M.main, M.depth); this.group.add(S.ph); this.stats.meshes++; }
   }
   // сбитый фонарь гаснет (этап 12): его ореол — вершины rec.i0…rec.i1 слоя halo своего куска; цвет в ноль (слой складывает свет), потом — обратно

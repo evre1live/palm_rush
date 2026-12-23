@@ -39,7 +39,7 @@ export class Foes {
     return false;
   }
   // снова на ногах (банда через время возвращает своих)
-  revive(a) { const p = a.p; a.st = 'idle'; a.backed = false; a.held = false; p.dead = false; p.duck = 0; p.rag = null; a.t = 0; a.slide = null; a.hp = a.hp0; a.hostile = false; a.watch = false; p.fall = 0; p.sink = 0; p.vis = true; p.act = null; p.gun = 0; p.wpn = null; p.x = a.home.x; p.z = a.home.z; p.a = a.home.a; p.y = groundY(p.x, p.z); p.dirty = true; }
+  revive(a) { const p = a.p; a.st = 'idle'; a.backed = false; a.held = false; p.dead = false; p.duck = 0; p.rag = null; a.t = 0; a.slide = null; a.hp = a.hp0; a.hostile = false; a.watch = false; p.fall = 0; p.sink = 0; p.vis = true; p.act = null; p.gun = 0; p.wpn = null; p.x = a.home.x; p.z = a.home.z; p.a = a.home.a; p.y = groundY(p.x, p.z, p.y + 0.4); p.dirty = true; }
   // ближайший живой в радиусе r
   near(x, z, r, f = null) { let best = null, bd = r; for (const a of this.list) { if (a.st === 'down' || (f && !f(a))) continue; const d = Math.hypot(a.p.x - x, a.p.z - z); if (d < bd) { bd = d; best = a; } } return best; }
   step(a, dx, dz, v, dt) {
@@ -47,7 +47,7 @@ export class Foes {
     if (surface(nx, nz) === 'water') return true;
     p.x = nx; p.z = nz; pushOut(p, 0.3);
     if (surface(p.x, p.z) === 'water') { p.x = ox; p.z = oz; return true; }
-    p.a = turn(p.a, Math.atan2(dx, dz), dt * 10); p.speed = v; p.moving = true; if (!a.floorY) p.y = groundY(p.x, p.z);
+    p.a = turn(p.a, Math.atan2(dx, dz), dt * 10); p.speed = v; p.moving = true; if (!a.floorY) p.y = groundY(p.x, p.z, p.y + 0.4);
     return Math.hypot(p.x - ox, p.z - oz) < v * dt * 0.35;
   }
   // идти к точке с обходом стен: упёрся — шаг вбок

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ISLANDS, BRIDGES, MAIN, EAST, HZ, RT } from './map.js';
 import { WET, STAMPS } from './geom.js';
-import { Atlas, makeTextures, glowTexture, streakTexture, TEX } from './gfx.js';
+import { setTerrain, Atlas, makeTextures, glowTexture, streakTexture, TEX } from './gfx.js';
 import { World } from './world.js';
 import { buildGround } from './ground.js';
 import { makeWater } from './water.js';
@@ -20,9 +20,12 @@ import { dressCity } from './dress.js';
 import { bakeAO } from './ao.js';
 import { oceanStreet } from './ocean.js';
 import { bakeLights } from './lightmap.js';
+import { buildNorth } from './northland.js';
+import { NBR, NORTH } from './map.js';
+import { GRID } from './north.js';
 
 export async function buildWorld(engine, step = async () => {}) {
-  makeTextures(); TEX.glow = glowTexture(); TEX.streak = streakTexture(); makeProtos(); WET.on = true; STAMPS.on = false;
+  setTerrain(NORTH.H, GRID); makeTextures(); TEX.glow = glowTexture(); TEX.streak = streakTexture(); makeProtos(); WET.on = true; STAMPS.on = false;
   const atlas = new Atlas(2048, 3072), world = new World(atlas);
   await step(0.12, 'Кладём асфальт…');
   buildGround(world);
@@ -36,11 +39,13 @@ export async function buildWorld(engine, step = async () => {}) {
   await step(0.6, 'Сажаем пальмы…');
   buildStreets(world); oceanStreet(world);
   world.dress = dressCity(world, beach); // вазоны, мотороллеры, фрукты, доски, столбики (этап 6)
+  await step(0.66, 'Насыпаем холмы…'); buildNorth(world); // Северный берег (этап 27)
   const signals = new Signals(); signals.build(world);
   // разрывы в ограждении берегов: мосты, выходы на пляж, причал марины, порт вдоль южного берега материка
   const gaps = {};
   const add = (k, g) => { (gaps[k] || (gaps[k] = [])).push(...g); };
   for (const B of BRIDGES) { const g = [[B.z - B.half - 0.3, B.z + B.half + 0.3]]; add(B.A.id + 'E', g); add(B.B.id + 'W', g); }
+  for (const B of NBR) add(B.isl.id + 'N', [[B.x - B.half - 0.3, B.x + B.half + 0.3]]); // мосты на Северный берег
   add('EE', beach.gaps); add('EW', marina.gaps);
   add('WS', [[MAIN.x0 - 1, -76]]); // порт и второй причал: южный берег материка открыт до самого моста
   void ISLANDS; void EAST; void HZ; void RT;

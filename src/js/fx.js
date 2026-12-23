@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Batch } from './geom.js';
 import { canvasTex, U } from './gfx.js';
-import { WATER_Y } from './map.js';
+import { WATER_Y, NZ, levelY } from './map.js';
 import { swellAt } from './water.js';
 import { carMaterials } from './car.js';
 
@@ -214,7 +214,7 @@ export class RouteFx {
     this.glow = new THREE.InstancedMesh(gg, this.gmat, N); this.glow.instanceMatrix = this.mesh.instanceMatrix; this.glow.frustumCulled = false; this.glow.renderOrder = 3; this.glow.count = 0; scene.add(this.glow);
     this.setTint(0x62eeae);
     this.path = null; this.route = null; this.live = new Map(); this.dead = []; this.g0 = 0; this.flow = 0; this.shown = 0; this.drops = 0; this.swaps = 0;
-    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1); this._y = new THREE.Vector3(0, 1, 0); this._o = { x: 0, z: 0, yaw: 0 };
+    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1); this._y = new THREE.Vector3(0, 1, 0); this._x = new THREE.Vector3(1, 0, 0); this._q2 = new THREE.Quaternion(); this._o = { x: 0, z: 0, yaw: 0 };
     // рамка остановки
     const tex = canvasTex(512, 192, (c, W, H) => {
       c.clearRect(0, 0, W, H);
@@ -232,7 +232,7 @@ export class RouteFx {
   }
   setZone(poi) {
     if (!poi) { this.zone.visible = false; return; }
-    const st = poi.stop; this.zone.visible = true; this.zone.position.set(st.x, 0.03, st.z); this.zone.rotation.y = st.kind === 'g' ? Math.atan2(-st.tdz, st.tdx) : st.kind === 'h' ? 0 : Math.PI / 2;
+    const st = poi.stop; this.zone.visible = true; this.zone.position.set(st.x, st.z < NZ ? levelY(st.x, st.z) + 0.04 : 0.03, st.z); this.zone.rotation.y = st.kind === 'g' ? Math.atan2(-st.tdz, st.tdx) : st.kind === 'h' ? 0 : Math.PI / 2;
   }
   // цвет стрелок: мятный — к пассажиру и к адресу, янтарный — к заправке или зарядке
   setTint(hex) { this.uni.uCol.value.setHex(hex); this.uni.uHi.value.setHex(hex).lerp(new THREE.Color(1, 1, 1), 0.6); }
@@ -262,7 +262,8 @@ export class RouteFx {
     const M = this.mesh, F = this.fade.array, kp = 1 - Math.exp(-dt / 0.07), kb = dt / 0.3, o = this._o;
     let n = 0;
     const put = (x, z, yaw, f, s, y = 0) => {
-      this._q.setFromAxisAngle(this._y, yaw); this._p.set(x, y, z);
+      this._q.setFromAxisAngle(this._y, yaw); this._p.set(x, z < NZ ? levelY(x, z, (y || 0) + 0.4) : y, z);
+      if (z < NZ) { const sx = Math.sin(yaw), sz = Math.cos(yaw), k = levelY(x + sx, z + sz, y + 0.4) - levelY(x - sx, z - sz, y + 0.4); if (Math.abs(k) > 0.01) this._q.multiply(this._q2.setFromAxisAngle(this._x, -Math.atan(k / 2))); } // стрелка лежит по склону
       M.setMatrixAt(n, this._m.compose(this._p, this._q, this._s));
       F[n * 2] = f; F[n * 2 + 1] = Math.pow(0.5 + 0.5 * Math.sin((s - t * 15) * 0.42), 6); n++; // по стрелкам бежит светлая волна
     };

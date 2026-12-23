@@ -3,7 +3,7 @@
 // у носа — брызги, по воде — кольца. В берег, сваи и чужие лодки она упирается. Пока у героя розыск на воде, за ним
 // идут полицейские катера: таранят, с трёх звёзд стреляют.
 import * as THREE from 'three';
-import { WATER_Y, islandAt, LANDS, queryColliders, rayHit, DOCK, PORT, BOUNDS, BRIDGES, inPillar } from './map.js';
+import { WATER_Y, islandAt, LANDS, queryColliders, rayHit, DOCK, PORT, BOUNDS, inPillar, underDeck, northLand, terrainY } from './map.js';
 import { swellAt } from './water.js';
 import { model, propMat } from './models.js';
 import { Batch } from './geom.js';
@@ -29,7 +29,7 @@ const TRAIL = { n: 40, dt: 0.08, w0: 0.5, spread: 0.42 };
 // ---------- где лодке можно ----------
 // вода, не остров и не причал; у пляжа мелко — до кромки не подойти. Мосты сверху не мешают — мешают их сваи (препятствия)
 export function wet(x, z) {
-  if (islandAt(x, z)) return false;
+  if (islandAt(x, z)) return false; if (z < -290) { if (northLand(x, z)) return false; for (const [a, b] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) if (northLand(x + a, z + b) && terrainY(x + a, z + b) > 2.6) return false; } // Северный берег: у высоких обрывов скалы уходят в воду уступом
   for (const L of LANDS) if (x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1) return false; // у пляжа мелко до самого края песка
   return true;
 }
@@ -196,9 +196,10 @@ export class Boat {
   sync() {
     const g = this.group; g.position.set(this.x, this.y, this.z); g.rotation.set(this.pitch, this.a, this.roll); g.updateMatrixWorld(true);
     // под мостом? полоса пролёта по z — в отсечку; иначе полоса пустая и ничего не режется
-    let zn = NOCLIP, zs = -NOCLIP;
-    for (const B of BRIDGES) if (this.x > B.x0 - 2 && this.x < B.x1 + 2 && Math.abs(this.z - B.z) < B.half + this.len) { zn = B.z - B.half; zs = B.z + B.half; break; }
-    this.clip[1].constant = zn; this.clip[2].constant = -zs; this.under = zn < NOCLIP && Math.abs(this.z - (zn + zs) / 2) < (zs - zn) / 2;
+    let zn = NOCLIP, zs = -NOCLIP; const D = underDeck(this.x, this.z, this.len), ns = !!D && D.ns, u = ns ? this.x : this.z;
+    if (D) { const m = ns ? D.B.x : D.B.z; zn = m - D.B.half; zs = m + D.B.half; }
+    this.clip[1].normal.set(ns ? -1 : 0, 0, ns ? 0 : -1); this.clip[2].normal.set(ns ? 1 : 0, 0, ns ? 0 : 1); // мосты на Северный берег тянутся по z — полоса по x (этап 27)
+    this.clip[1].constant = zn; this.clip[2].constant = -zs; this.under = !!D && Math.abs(u - (zn + zs) / 2) < (zs - zn) / 2;
   }
   remove() { this.scene.remove(this.group); this.trail.remove(); this.gone = true; if (this.crew && this.people) this.people.removeRider(this.crew); }
 }

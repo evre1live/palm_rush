@@ -20,24 +20,29 @@ U.uSkyZ = { value: new THREE.Color(0.2, 0.45, 0.8) }; U.uSkyH = { value: new THR
 // людях и других машинах. uHl = (x, y, z фар, сила; 0 — нет), uHd = (куда светят: x, z; докуда, м; полуширина между фарами, м).
 // Ставит wallbeam.js в видах с перспективой; у остальных машин и в видах сверху — пятно на дороге (TEX.beam)
 U.uHl = { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }; U.uHd = { value: [new THREE.Vector4(0, 1, 30, 0.6), new THREE.Vector4(0, 1, 30, 0.6), new THREE.Vector4(0, 1, 30, 0.6)] };
+// Рельеф Северного берега (этап 27): свет фонарей и тени в углах считаются от земли, а не от нуля. uTer — высоты сеткой (north.js)
+U.uTer = { value: null }; U.uTerB = { value: new THREE.Vector4(0, 0, 1, 1) };
+const TER_GLSL = 'uniform sampler2D uTer; uniform vec4 uTerB; float terAt(vec3 p){ vec2 q = (p.xz - uTerB.xy) * uTerB.zw; return p.z < -300.0 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 ? texture2D(uTer, q).r : 0.0; }';
+export function setTerrain(H, G) { const a = new Uint16Array(G.nx * G.nz); for (let i = 0; i < a.length; i++) a[i] = THREE.DataUtils.toHalfFloat(H[i]); const t = new THREE.DataTexture(a, G.nx, G.nz, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uTer.value = t; U.uTerB.value.set(G.x0 - G.step / 2, G.z0 - G.step / 2, 1 / (G.nx * G.step), 1 / (G.nz * G.step)); }
 export function lightPatch(sh) {
+  sh.uniforms.uTer = U.uTer; sh.uniforms.uTerB = U.uTerB;
   sh.uniforms.uHl = U.uHl; sh.uniforms.uHd = U.uHd;
   sh.uniforms.uLm = U.uLm; sh.uniforms.uLmB = U.uLmB; sh.uniforms.uLmS = U.uLmS; sh.uniforms.uLmK = U.uLmK;
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vLmP;')
+    .replace('#include <common>', '#include <common>\nvarying vec3 vLmP; varying float vLmG;\n#ifndef TER_AT\n#define TER_AT\n' + TER_GLSL + '\n#endif')
     .replace('#include <project_vertex>', `#include <project_vertex>
  { vec4 lmW = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
  lmW = instanceMatrix * lmW;
 #endif
- vLmP = (modelMatrix * lmW).xyz; }`);
+ vLmP = (modelMatrix * lmW).xyz; vLmG = vLmP.y - terAt(vLmP); }`);
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform sampler2D uLm; uniform vec4 uLmB; uniform float uLmS; uniform float uLmK; varying vec3 vLmP; uniform vec4 uHl[3]; uniform vec4 uHd[3];')
+    .replace('#include <common>', '#include <common>\nuniform sampler2D uLm; uniform vec4 uLmB; uniform float uLmS; uniform float uLmK; varying vec3 vLmP; varying float vLmG; uniform vec4 uHl[3]; uniform vec4 uHd[3];')
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   if (uLmK > 0.001) {
     vec3 lmL = texture2D(uLm, (vLmP.xz - uLmB.xy) * uLmB.zw).rgb * uLmS;
     float lmUp = inverseTransformDirection(normal, viewMatrix).y;
-    reflectedLight.indirectDiffuse += lmL * (uLmK * (1.0 - smoothstep(3.0, 9.5, vLmP.y)) * (0.6 + 0.4 * clamp(lmUp, 0.0, 1.0))) * material.diffuseColor;
+    reflectedLight.indirectDiffuse += lmL * (uLmK * (1.0 - smoothstep(3.0, 9.5, vLmG)) * (0.6 + 0.4 * clamp(lmUp, 0.0, 1.0))) * material.diffuseColor;
     vec3 hWN = inverseTransformDirection(normal, viewMatrix); float hSum = 0.0;
     for (int i = 0; i < 3; i++) if (uHl[i].w > 0.0) {
       vec3 hv = vLmP - uHl[i].xyz; float al = dot(hv.xz, uHd[i].xy), hd = length(hv);
@@ -81,7 +86,8 @@ const TP_MAN = `
       if (tK < 1.0 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= tK) discard;
     }
   }`;
-export function seePatch(sh, noCut = false) {
+// ground — слои земли: на Северном берегу склон позади героя выше его ног, и земля не должна таять (этап 27; там z < −240)
+export function seePatch(sh, noCut = false, ground = false) {
   sh.uniforms.uTpH = U.uTpH; sh.uniforms.uTpN = U.uTpN; sh.uniforms.uTpM = U.uTpM;
   sh.uniforms.uSeeP = U.uSeeP; sh.uniforms.uSeeD = U.uSeeD; sh.uniforms.uSeeC = U.uSeeC; sh.uniforms.uCutB = U.uCutB; sh.uniforms.uCutY = U.uCutY;
   sh.vertexShader = sh.vertexShader
@@ -95,7 +101,7 @@ export function seePatch(sh, noCut = false) {
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform vec3 uSeeP; uniform vec4 uSeeD; uniform float uSeeC; varying vec3 vSeeP; uniform vec4 uCutB; uniform float uCutY; uniform vec4 uTpH; uniform vec4 uTpN; uniform float uTpM;')
     .replace('void main() {', `void main() {
-  ${noCut ? '' : CUT_GLSL}${TP_GLSL}
+  ${noCut ? '' : CUT_GLSL}${ground ? `if (vSeeP.z > -240.0) {${TP_GLSL}}` : TP_GLSL}
   float seEdge = 0.0;
   if (uSeeD.w > 0.01) {
     vec3 seR = vSeeP - uSeeP;
@@ -130,10 +136,10 @@ export function seeWrap(m, key) {
 
 // затенение углов: земля темнеет у стен и под навесами, стены — у земли и в узких улицах
 function aoPatch(sh) {
-  sh.uniforms.uAo = U.uAo; sh.uniforms.uAoB = U.uAoB; sh.uniforms.uAoK = U.uAoK;
+  sh.uniforms.uAo = U.uAo; sh.uniforms.uAoB = U.uAoB; sh.uniforms.uAoK = U.uAoK; sh.uniforms.uTer = U.uTer; sh.uniforms.uTerB = U.uTerB;
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vAoP;\nvarying float vAoN;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec4 aoW = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n aoW = instanceMatrix * aoW;\n#endif\n vAoP = (modelMatrix * aoW).xyz; vAoN = normalize(mat3(modelMatrix) * objectNormal).y; }');
+    .replace('#include <common>', '#include <common>\nvarying vec3 vAoP;\nvarying float vAoN;\n#ifndef TER_AT\n#define TER_AT\n' + TER_GLSL + '\n#endif')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec4 aoW = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n aoW = instanceMatrix * aoW;\n#endif\n vAoP = (modelMatrix * aoW).xyz; vAoP.y -= terAt(vAoP); vAoN = normalize(mat3(modelMatrix) * objectNormal).y; }');
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
 uniform sampler2D uAo; uniform vec4 uAoB; uniform float uAoK; varying vec3 vAoP; varying float vAoN;
@@ -233,10 +239,10 @@ export function makeTex(map, opts = {}) {
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));');
     if (!opts.transparent) aoPatch(sh);
     if (wet && !opts.transparent) wetPatch(sh, wet);
-    lightPatch(sh); if (see) seePatch(sh, noCut);
+    lightPatch(sh); if (see) seePatch(sh, noCut, !opts.transparent && !opts.alphaTest);
     if (!opts.transparent) litPatch(sh, { rough: wet === 2 ? 0.55 : wet === 1 ? 0.7 : 0.85, spec: 1, sky: 1, detail: wet === 1 ? 'ground1' : wet === 2 ? 'ground2' : null });
   };
-  m.customProgramCacheKey = () => 'tex22' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '') + (see ? 's' : '') + (noCut ? 'n' : '');
+  m.customProgramCacheKey = () => 'tex27' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '') + (see ? 's' : '') + (noCut ? 'n' : '');
   return m;
 }
 // Ореолы лицом к камере (этап 11.1): у вершин квадрата — середина aC и смещение угла aO (TBatch.glow). В классическом виде квадрат

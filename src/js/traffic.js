@@ -115,7 +115,7 @@ export class Traffic {
     const R = this.R, to = other(e, from), sk = this.skin(P, cop);
     const c = { ...sk, panic: 0, cop, hot: false, vHot: 15.5, shift: 0, spinA: 0, steerV: 0, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, k: k != null ? k : R.range(0.86, 1.1), honk: 0, seat(i) { return this.seats ? this.seats[i] || null : null; }, seatObj() { return this.mesh; } };
     this.cars.push(c); this.place(c);
-    c.a = Math.atan2(c.fx, c.fz); c.mesh.rotation.y = c.a;
+    c.a = Math.atan2(c.fx, c.fz); c.mesh.rotation.order = 'YXZ'; c.mesh.rotation.y = c.a; c.sl = c.slT || 0;
     return c;
   }
   // модели машин пришли позже старта (медленная сеть, 0.22.5): поток был из машин из кода — прото собираются заново, и каждая обычная
@@ -183,7 +183,7 @@ export class Traffic {
     for (let i = 0; i < tries; i++) {
       const e = L[this.R.int(0, L.length - 1)]; let fwd = this.R() < 0.5; const A = nodes[e.a], B = nodes[e.b]; if (toward && this.R() < toward) fwd = Math.hypot(B.x - px, B.z - pz) < Math.hypot(A.x - px, A.z - pz);
       const from = fwd ? e.a : e.b, to = fwd ? e.b : e.a, sIn = edgeBack(nodes[from], e) + SW * 0.5 + 6, sOut = e.len - edgeBack(nodes[to], e) - SW * 0.5 - 14; if (sOut < sIn + 2) continue;
-      const s = this.R.range(sIn, sOut), p = edgePoint(e, from, s, {}), d = Math.hypot(p.x - px, p.z - pz); if (d < minD || d > maxD || (p.y || 0) > 1) continue;
+      const s = this.R.range(sIn, sOut), p = edgePoint(e, from, s, {}), d = Math.hypot(p.x - px, p.z - pz); if (d < minD || d > maxD) continue;
       if (this.cars.some(c => c.e === e && Math.abs(c.s - (c.from === from ? s : e.len - s)) < 13) || this.obst.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 14) || (ok && !ok(p.x, p.z))) continue;
       return { e, from, s, lane: e.lanes === 2 ? this.R.int(0, 1) : 0 };
     }
@@ -280,7 +280,7 @@ export class Traffic {
   pickChaseFrom(c) { const ne = c.next || c.e, far = other(ne, c.to), A = this.aim; return ne === A.e ? (c.to === ne.a ? A.t : 1 - A.t) * ne.len : ne.len + this.aimD[far]; }
   place(c) {
     const p = edgePoint(c.e, c.from, c.s, this._pp || (this._pp = {})), o = this.off(c.e, c.lane, c);
-    c.x = p.x - p.dz * o; c.z = p.z + p.dx * o; c.y = p.y; c.fx = p.dx; c.fz = p.dz; // y — высота (на эстакаде)
+    c.x = p.x - p.dz * o; c.z = p.z + p.dx * o; c.y = p.y; c.slT = p.sl || 0; c.fx = p.dx; c.fz = p.dz; // y — высота дороги, slT — её подъём по ходу (холмы, этап 27)
   }
   // Объезд стоящего такси. Машина, которой такси загородило полосу, объезжает его слева (а если такси стоит у осевой — справа):
   // по соседней полосе своего направления или по встречной, если она пуста до самого перекрёстка. Упёрлась вплотную — сперва сдаёт назад.
@@ -489,7 +489,7 @@ export class Traffic {
         } else {
           let i = 1; while (i < t.L.length - 1 && t.L[i] < t.d) i++;
           const k = (t.d - t.L[i - 1]) / Math.max(1e-6, t.L[i] - t.L[i - 1]), a = t.pts[i - 1], b = t.pts[i];
-          c.x = a[0] + (b[0] - a[0]) * k; c.z = a[1] + (b[1] - a[1]) * k; c.y = nodes[c.to].y || 0;
+          c.x = a[0] + (b[0] - a[0]) * k; c.z = a[1] + (b[1] - a[1]) * k; c.y = nodes[c.to].y || 0; c.slT = 0;
           const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; c.fx = (b[0] - a[0]) / l; c.fz = (b[1] - a[1]) / l;
         }
       }
@@ -502,7 +502,7 @@ export class Traffic {
         const yr = d * Math.min(1, dt * 9) / dt, st = Math.max(-0.55, Math.min(0.55, Math.atan2(c.wb * yr, Math.max(c.v, 1.5))));
         c.steerV += (st - c.steerV) * Math.min(1, dt * 8); c.spinA = (c.spinA + c.v * dt / c.wr) % (Math.PI * 2); c.spinU.set(c.spinA, c.steerV);
       }
-      c.mesh.position.set(c.x, c.y || 0, c.z); c.mesh.rotation.y = c.a;
+      c.sl = (c.sl || 0) + ((c.slT || 0) - (c.sl || 0)) * Math.min(1, dt * 7); c.mesh.position.set(c.x, c.y || 0, c.z); c.mesh.rotation.y = c.a; c.mesh.rotation.x = c.sl ? -Math.atan(c.sl) : 0;
       // мигалка: синий и красный огни вспыхивают по очереди, каждый — двумя короткими вспышками
       if (c.bar) {
         const lit = c.hot || !!c.em || !!c.flash; if (c.bar.visible !== lit) c.bar.visible = lit; // flash — скорая стоит на вызове с мигалкой

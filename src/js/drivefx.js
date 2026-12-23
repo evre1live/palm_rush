@@ -1,6 +1,6 @@
 // Мелочи езды: следы и дым шин в заносе, искры при ударе, дымок из-под капота у битой машины.
 import * as THREE from 'three';
-import { surfaceR, CURB, WATER_Y, groundY } from './map.js';
+import { surfaceR, CURB, WATER_Y, groundY, NZ, levelY } from './map.js';
 import { U, addKeepA } from './gfx.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -22,7 +22,7 @@ export class Puffs {
       uniforms: { uT: { value: 0 }, uPx: { value: 30 }, uG: { value: o.g != null ? o.g : add ? 9 : 0 }, uLit: { value: 1 }, uPersp: { value: 0 }, uHold: { value: o.hold ? 1 : 0 }, uStreak: { value: o.streak ? 1 : 0 }, uSoft: { value: this.soft ? 1 : 0 } },
       vertexShader: `attribute vec3 aV; attribute vec2 aB; attribute vec2 aS; attribute vec4 aC; attribute float aG; uniform float uT; uniform float uPx; uniform float uG; uniform float uLit; uniform float uPersp; uniform float uHold; uniform float uStreak; varying vec4 vC; varying vec3 vDr; varying vec3 vG;
 void main(){ float age = uT - aB.x, k = clamp(age / aB.y, 0.0, 1.0), live = step(0.0, age) * step(age, aB.y);
-  vec3 p = position + aV * age * (1.0 - 0.4 * k); p.y -= 0.5 * uG * age * age; p.y = max(p.y, position.y < -1.0 ? ${(WATER_Y + 0.04).toFixed(2)} : 0.04);
+  vec3 p = position + aV * age * (1.0 - 0.4 * k); p.y -= 0.5 * uG * age * age; p.y = max(p.y, position.y < -1.0 ? ${(WATER_Y + 0.04).toFixed(2)} : aG + 0.04);
   vC = vec4(aC.rgb * uLit, aC.a * live * mix((1.0 - k) * smoothstep(0.0, 0.1, k), 1.0 - smoothstep(0.8, 1.0, k), uHold));
   vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(1.0, mix(aS.x, aS.y, sqrt(k)) * uPx / (uPersp > 0.5 ? max(0.6, -mv.z) : 1.0)) * live; vDr = vec3(1.0, 0.0, 1.0); { float s = mix(aS.x, aS.y, sqrt(k)); vG = vec3(p.y - aG, s * viewMatrix[1][1], 0.06 + s * 0.3); }
   if (uStreak > 0.5) { vec3 w = aV * (1.0 - 0.8 * k); w.y -= uG * age; vec3 q = mat3(modelViewMatrix) * w; float l = length(q.xy); vDr = vec3(l > 0.01 ? q.xy / l : vec2(0.0, 1.0), 1.0 + min(l * 0.35, 2.2)); gl_PointSize *= vDr.z; } }`, // с перспективой — меньше вдали
@@ -36,7 +36,7 @@ void main(){ float age = uT - aB.x, k = clamp(age / aB.y, 0.0, 1.0), live = step
   }
   add(t, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a) {
     const i = this.i; this.i = (i + 1) % this.n;
-    this.p.setXYZ(i, x, y, z); this.v.setXYZ(i, vx, vy, vz); this.b.setXY(i, t, life); this.s.setXY(i, s0, s1); this.c.setXYZW(i, r, g, b, a); if (this.soft) this.gy.setX(i, y < -1 ? WATER_Y : groundY(x, z));
+    this.p.setXYZ(i, x, y, z); this.v.setXYZ(i, vx, vy, vz); this.b.setXY(i, t, life); this.s.setXY(i, s0, s1); this.c.setXYZW(i, r, g, b, a); this.gy.setX(i, y < -1 ? WATER_Y : this.soft || z < NZ ? groundY(x, z, y) : 0);
     this.dirty = true;
   }
   flush(t, px, lit, persp = false) { this.mat.uniforms.uT.value = t; this.mat.uniforms.uPx.value = px; this.mat.uniforms.uLit.value = lit; this.mat.uniforms.uPersp.value = persp ? 1 : 0; if (this.dirty) { this.dirty = false; for (const a of [this.p, this.v, this.b, this.s, this.c, this.gy]) a.needsUpdate = true; } }
@@ -69,8 +69,8 @@ export class DriveFx {
       const d = Math.hypot(x - s.x, z - s.z);
       if (d < 0.16) return; // стоим почти на месте — звено не нужно
       if (d < 3.5) {
-        const q = this.q; this.q = (q + 1) % NQ; const o = q * 4, P = this.mp, M = this.mm, t = this.t, yy = Math.max(y, s.y);
-        P.setXYZ(o, s.L[0], yy, s.L[1]); P.setXYZ(o + 1, s.R[0], yy, s.R[1]); P.setXYZ(o + 2, R[0], yy, R[1]); P.setXYZ(o + 3, L[0], yy, L[1]);
+        const q = this.q; this.q = (q + 1) % NQ; const o = q * 4, P = this.mp, M = this.mm, t = this.t, y1 = z < NZ ? y : Math.max(y, s.y), y0 = z < NZ ? s.y : y1;
+        P.setXYZ(o, s.L[0], y0, s.L[1]); P.setXYZ(o + 1, s.R[0], y0, s.R[1]); P.setXYZ(o + 2, R[0], y1, R[1]); P.setXYZ(o + 3, L[0], y1, L[1]);
         M.setXY(o, t, s.a); M.setXY(o + 1, t, s.a); M.setXY(o + 2, t, a); M.setXY(o + 3, t, a);
         this.dirtyM = true; this.count.marks++;
       }
@@ -99,7 +99,7 @@ export class DriveFx {
         const w = car.wheels[i].position, k = i < 2 ? front : rear;
         const x = car.x + fz * w.x + fx * w.z, z = car.z - fx * w.x + fz * w.z, s = car.surfAt ? car.surfAt(x, z) : surfaceR(x, z);
         if (k > 0.12 && (s === 'road' || s === 'walk' || s === 'yard' || s === 'block')) {
-          this.mark(i, x, z, E + (s === 'road' || s === 'yard' ? 0 : CURB) + 0.025, dx, dz, 0.2, 0.2 + 0.42 * k);
+          this.mark(i, x, z, (z < NZ ? levelY(x, z, E + 0.4) + 0.01 : E) + (s === 'road' || s === 'yard' ? 0 : CURB) + 0.025, dx, dz, 0.2, 0.2 + 0.42 * k);
           if (i >= 2 && k > 0.3) { // дым — от задних колёс
             this.acc[i] += dt * k * 26;
             while (this.acc[i] >= 1) { this.acc[i] -= 1; this.count.puffs++;

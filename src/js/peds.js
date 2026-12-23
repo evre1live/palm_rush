@@ -1,7 +1,8 @@
 // Прохожие Неон-Бэй: гуляют вокруг кварталов, по набережным, мостам, пляжу и рынку, переходят по «зебрам».
 // На выстрелы и драки отвечают как живые: разбегаются, поднимают руки под прицелом, дают сдачи, падают под колёсами.
 // Основа (пути, переходы, отскок от машины) — из «Такси»; состояния боя — новые.
-import { blocks, CURB, ISLANDS, BRIDGES, BEACH, PW, VX, HZ, RT, VT, HT, BW, nodes, surface, groundY, pushOut, sandY } from './map.js';
+import { blocks, CURB, ISLANDS, BRIDGES, BEACH, PW, VX, HZ, RT, VT, HT, BW, SW, nodes, surface, groundY, pushOut, sandY, NORTH, NBR, NZ, overAt } from './map.js';
+import { offsetLine, cumOf, area, atS } from './north.js';
 import { rng } from './geom.js';
 import { randomLook } from './people.js';
 import { PLACES, VENDORS } from './plan.js';
@@ -111,12 +112,20 @@ export class Peds {
     { const hp = PLACES.find(q => q.id === 'home'); if (hp) { const tx = -hp.nz, tz = hp.nx, ok = (u) => surface(hp.x + tx * u, hp.z + tz * u) === 'walk'; let a = 0, b = 0; while (a > -34 && ok(a - 1)) a--; while (b < 34 && ok(b + 1)) b++; if (b - a > 12) line(hp.x + tx * a, hp.z + tz * a, hp.x + tx * b, hp.z + tz * b, { busy: true, n: 10, y: CURB, wide: 1.4 }); } }
     // рынок: улочка с прилавками
     for (const b of blocks) if (b.lane) line(b.lane.x0 + 1, b.lane.z, b.lane.x1 - 1, b.lane.z, { busy: true, y: CURB + 0.02, wide: 2.2 });
+    // Северный берег (этап 27): круги по тротуарам кварталов любой формы, по набережной и мостам; высота — по рельефу
+    { const poly = (Q, closed, o = {}) => { const A = closed ? Q.concat([Q[0]]) : Q, cum = cumOf(A), p = { poly: true, closed, pts: A, cum, len: cum[cum.length - 1], links: [], yOf: (x, z) => groundY(x, z), north: true, ...o }; P.push(p); return p; };
+      const runs = (Q, gap, o) => { let run = [], s0 = Q.findIndex(gap); if (s0 < 0) return poly(Q, true, o); for (let i = 0; i <= Q.length; i++) { const p = Q[(s0 + i) % Q.length]; if (gap(p)) { if (run.length > 4) poly(run, false, o); run = []; } else run.push(p); } if (run.length > 4) poly(run, false, o); };
+      const dense = (Q) => { const A = Q.concat([Q[0]]), C = cumOf(A), L = C[C.length - 1], n = Math.round(L / 3); return Array.from({ length: n }, (_, i) => atS(A, C, L * i / n)); }, under = (p) => !!overAt(p[0], p[1], 4); // под край путепровода по откосу не ходят
+      for (const b of NORTH.blocks) { const k = b.kind; if (k === 'wild' && Math.abs(area(b.curb)) > 9000) { if (b.c[0] < -100) continue; } const Q = offsetLine(b.curb, SW * 0.52, true); runs(Q.some(p => Math.hypot(p[0] - NORTH.over.x, p[1] - NORTH.over.z) < 60) ? dense(Q) : Q, under, { few: k === 'wild' || k === 'green', dens: k === 'town' ? 1 / 38 : k === 'hill' ? 1 / 60 : k === 'villa' ? 1 / 120 : 1 / 260 }); }
+      const Q = offsetLine(NORTH.ringCurb, (NORTH.ccw ? -1 : 1) * 3.4, true); const gap = (p) => NBR.some(B => Math.abs(p[0] - B.x) < B.half + 1 && p[1] > B.zr); runs(Q, gap, { dens: 1 / 70 });
+      for (const B of NBR) for (const s of [-1, 1]) line(B.x + s * (B.hw + BW * 0.5), B.z1 + 4, B.x + s * (B.hw + BW * 0.5), B.zr + 12, { few: true }); }
     // расселить
     for (const p of P) {
+      if (p.dens) { const n = Math.max(1, Math.round(p.len * p.dens)); for (let k = 0; k < n; k++) this.spawn(p, R() * p.len); continue; }
       const n = p.busy ? (p.n || 9) : p.beach ? Math.round(p.len / 23) : p.few ? Math.max(1, Math.round(p.len / 110)) : p.closed ? 3 + (R() < 0.5 ? 1 : 0) : Math.max(1, Math.round(p.len / 75));
       for (let k = 0; k < n; k++) this.spawn(p, R() * p.len);
     }
-    void world;
+    void world; void NZ;
   }
   spawn(path, s) {
     const R = this.R, cop = !path.beach && !path.busy && this.walkers.length % 19 === 11; // изредка среди прохожих — патрульный
@@ -129,6 +138,7 @@ export class Peds {
     return w;
   }
   at(path, s, out) {
+    if (path.poly) { const P = path.pts, C = path.cum, L = path.len; s = path.closed ? ((s % L) + L) % L : Math.max(0, Math.min(L, s)); let lo = 0, hi = P.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (C[m] <= s) lo = m; else hi = m - 1; } const a = P[lo], b = P[lo + 1], l = C[lo + 1] - C[lo] || 1, t = (s - C[lo]) / l; out.x = a[0] + (b[0] - a[0]) * t; out.z = a[1] + (b[1] - a[1]) * t; out.dx = (b[0] - a[0]) / l; out.dz = (b[1] - a[1]) / l; return out; }
     if (path.closed) {
       const w = path.w, d = path.d, L = path.len; s = ((s % L) + L) % L;
       const [X0, Z0] = path.pts[0];
@@ -144,6 +154,7 @@ export class Peds {
   }
   // ближайшая к (x, z) точка пути: её s
   project(path, x, z) {
+    if (path.poly) { const P = path.pts; let bd = Infinity, bs = 0; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], ux = b[0] - a[0], uz = b[1] - a[1], L2 = ux * ux + uz * uz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / L2)), dd = (x - a[0] - ux * t) ** 2 + (z - a[1] - uz * t) ** 2; if (dd < bd) { bd = dd; bs = path.cum[i] + t * Math.sqrt(L2); } } return bs; }
     if (!path.closed) { const [a, b] = path.pts, L = path.len, t = ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (L * L); return Math.max(0, Math.min(1, t)) * L; }
     const [X0, Z0] = path.pts[0], w = path.w, d = path.d, cx = Math.max(X0, Math.min(X0 + w, x)), cz = Math.max(Z0, Math.min(Z0 + d, z));
     const dl = cx - X0, dr = X0 + w - cx, dt = cz - Z0, db = Z0 + d - cz, m = Math.min(dl, dr, dt, db);
@@ -200,7 +211,7 @@ export class Peds {
     p.x = nx; p.z = nz; pushOut(p, 0.3);
     if (surface(p.x, p.z) === 'water') { p.x = ox; p.z = oz; return true; }
     const moved = Math.hypot(p.x - ox, p.z - oz);
-    p.a = turn(p.a, Math.atan2(dx, dz), dt * 10); p.speed = v; p.moving = true; p.y = groundY(p.x, p.z);
+    p.a = turn(p.a, Math.atan2(dx, dz), dt * 10); p.speed = v; p.moving = true; p.y = groundY(p.x, p.z, p.y + 0.4);
     return moved < v * dt * 0.35;
   }
   // ctx: { hero: { x, z, foot, speed, armed, target (в кого целится), fire }, cars: [машины с физикой], time }
@@ -271,7 +282,7 @@ export class Peds {
           this.at(path, w.s, o);
           const lat = w.lat * (path.wide || (path.closed ? 1 : 1.6));
           p.x = o.x - o.dz * lat + w.ox; p.z = o.z + o.dx * lat + w.oz;
-          p.y = path.yOf ? path.yOf(p.x) : path.y !== undefined ? path.y : CURB;
+          p.y = path.yOf ? path.yOf(p.x, p.z) : path.y !== undefined ? path.y : CURB;
           const ta = Math.atan2(o.dx * w.dir, o.dz * w.dir); p.a = turn(p.a, ta, dt * 7); p.speed = w.sp; p.moving = true;
           break;
         }
@@ -306,7 +317,7 @@ export class Peds {
           }
           this.at(w.path, w.rs, o);
           const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
-          if (d < 0.5 || w.t > 25) { w.s = w.rs; w.st = 'walk'; w.ox = 0; w.oz = 0; w.cool = 6; p.y = w.path.y !== undefined ? w.path.y : CURB; }
+          if (d < 0.5 || w.t > 25) { w.s = w.rs; w.st = 'walk'; w.ox = 0; w.oz = 0; w.cool = 6; p.y = w.path.yOf ? w.path.yOf(p.x, p.z) : w.path.y !== undefined ? w.path.y : CURB; }
           else if (this.step(w, dx, dz, 1.7, dt)) { w.stuck = (w.stuck || 0) + dt; if (w.stuck > 2.5) { p.x = o.x; p.z = o.z; } }
           break;
         }
@@ -346,11 +357,11 @@ export class Peds {
           // сбили с ног: отлетает по ходу машины, лежит, встаёт, убегает
           p.moving = false; slideStep(w, p, dt);
           if (w.t < 2.0) p.fall = Math.min(1, p.fall + dt * 3.2); else { p.fall = Math.max(0, p.fall - dt * 2.4); if (p.fall <= 0) { w.st = 'up'; this.flee(w, w.fx, w.fz, 9); } } // встал — убегает (раньше flee() не пускал из 'knock', и сбитый так и стоял)
-          p.y = groundY(p.x, p.z);
+          p.y = groundY(p.x, p.z, p.y + 0.4);
           break;
         }
         case 'down': {
-          p.moving = false; slideStep(w, p, dt); p.fall = Math.min(1, p.fall + dt * 3.0); p.y = groundY(p.x, p.z);
+          p.moving = false; slideStep(w, p, dt); p.fall = Math.min(1, p.fall + dt * 3.0); p.y = groundY(p.x, p.z, p.y + 0.4);
           if (w.t > 13) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5);
           if (w.t > 15 && hd2 > 30 * 30) this.respawn(w, hero);
           else if (w.t > 40) this.respawn(w, hero);

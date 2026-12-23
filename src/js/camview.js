@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { CAM, DEG, VIEW, CAM_MODES } from './config.js';
 import { U } from './gfx.js';
-import { queryColliders } from './map.js';
+import { queryColliders, NZ, levelY, tunnelAt } from './map.js';
+import { TUNNEL } from './north.js';
 import { SPR } from './streetprops.js';
 
 export const CAMV = {
@@ -65,7 +66,7 @@ export class CamView {
         if (D >= 0) { const s = (-B - Math.sqrt(D)) / (2 * A); if (s >= 0 && s <= 1) t = s; }
       } else {
         const ex = o.x1 - o.x0, ez = o.z1 - o.z0, den = dx * ez - dz * ex;
-        if (Math.abs(den) > 1e-9) { const s = ((o.x0 - ax) * ez - (o.z0 - az) * ex) / den, u = ((o.x0 - ax) * dz - (o.z0 - az) * dx) / den; if (s >= 0 && s <= 1 && u >= 0 && u <= 1) t = s; }
+        if (Math.abs(den) > 1e-9) { const s = ((o.x0 - ax) * ez - (o.z0 - az) * ex) / den, u = ((o.x0 - ax) * dz - (o.z0 - az) * dx) / den; if (s >= 0 && s <= 1 && u >= 0 && u <= 1) { const l = Math.hypot(ex, ez), d0 = Math.abs((o.x0 - ax) * ez - (o.z0 - az) * ex) / l; t = Math.max(0, s - Math.min(0.35, d0 * 0.96) * l / Math.abs(den)); } } // у домов под углом — тот же запас 0,35 м (этап 27)
       }
       if (t < tm) tm = t;
     }
@@ -106,11 +107,11 @@ export class CamView {
     this.mode = VIEW.mode = mode;
     const cx = game.cam.x + shx + game.camK.x, cz = game.cam.z + shx * 0.6 + game.camK.z;
     if (mode === 'iso') {
-      e.look(cx, cz, game.zoom, 0); this.basis(CAM.yaw, CAM.pitch); this.world.lodPass(null);
+      const yT = game.lvlHero(); this.yS = this.yS === undefined || Math.abs(yT - this.yS) > 9 || this.snap ? yT : this.yS + (yT - this.yS) * (1 - Math.exp(-dt * 7)); this.snap = false; /* холмы (этап 27): камера плавно держит высоту героя */ e.look(cx, cz, game.zoom, this.yS); this.basis(CAM.yaw, CAM.pitch); this.world.lodPass(null);
       O.x = game.cam.x; O.z = game.cam.z; O.r = SPR.iso / game.zoom + SPR.isoPad; O.pr = Math.hypot(e.halfW, e.halfH / Math.sin(CAM.pitch)) + 6; return O;
     }
     this.track(dt, game, mode);
-    const h = game.hero, v = h.mode === 'car' ? h.car : h.mode === 'boat' ? h.boat : null, zf = game.zoom, y0 = v ? (v.el || 0) + (v.air || 0) * 0.5 : 0;
+    const h = game.hero, v = h.mode === 'car' ? h.car : h.mode === 'boat' ? h.boat : null, zf = game.zoom, y0 = v ? (v.el || 0) + (v.air || 0) * 0.5 : game.lvlHero();
     const foot = !v, kf = foot ? 1 : 0;
     if (mode === 'top') { // сверху: север вверху
       const H = CAMV.top.h / zf, half = H * Math.tan(CAMV.top.fov * DEG / 2) * Math.max(1, e.aspect) * 1.3; _t.set(cx, y0, cz); _e.set(cx, y0 + H, cz + 0.001);
@@ -133,7 +134,8 @@ export class CamView {
       // камера ходит по дуге вокруг точки над плечом и смотрит через неё (этап 13.2): без наклона — как прежде (из-за спины на шаги впереди),
       // мышь вниз — камера поднимается и смотрит вниз на героя, вверх — опускается ниже плеча и смотрит вверх
       const dh = hgt - P.ly, ah = dh * P.look / (dist + P.look), cy = py + P.ly + ah, R0 = Math.hypot(dist, dh - ah), LK = Math.hypot(P.look, ah);
-      const th = clamp(Math.atan2(dh - ah, dist) + this.pitch - this.kick, CAMV.look.th[0], CAMV.look.th[1]), cth = Math.cos(th), sth = Math.sin(th), hor = R0 * cth;
+      { const c = v && h.mode === 'car' ? v : null, sl = c && c.z < NZ ? clamp(c.slF || 0, -0.3, 0.3) * Math.cos(yaw + Math.PI - c.a) : 0; this.tilt = (this.tilt || 0) + (sl - (this.tilt || 0)) * (1 - Math.exp(-dt * 3)); } // на подъёме камера ниже и смотрит в гору, на спуске — выше
+      const th = clamp(Math.atan2(dh - ah, dist) + this.pitch - this.kick - Math.atan(this.tilt) * 0.8, CAMV.look.th[0], CAMV.look.th[1]), cth = Math.cos(th), sth = Math.sin(th), hor = R0 * cth;
       // сколько места за спиной до стены; меньше near — камера остаётся на near, а стена перед ней не рисуется
       const far0 = hor + CAMV.gap, free = this.ray(px, pz, ox - Fx * far0, oz - Fz * far0) * far0 - CAMV.gap, near = Math.min(hor, foot ? CAMV.near.foot : v === h.boat ? CAMV.near.boat : CAMV.near.car);
       const want = Math.max(near, Math.min(hor, free)) / hor;
@@ -142,6 +144,7 @@ export class CamView {
       _e.set(ox - Fx * dd + shx, Math.max(py + 0.35, cy + R0 * sth * kd + (1 - kd) * (foot ? 0.6 : 1.6)), oz - Fz * dd + shx * 0.6);
       { const T = U.uTpH.value, N = U.uTpN.value; T.set(px, py + (foot ? 1.0 : 0.8), pz, 1); N.set(dd > free + 0.05 ? 1 : 0, py, foot ? 0.6 : 1.3, foot ? 1.15 : 2.1); U.uTpM.value = foot ? 0.5 : (v.len || 4.4) * 0.5 + 0.3; }
       if (v && h.mode === 'car' && sf > 0.45 && !(v.fly)) { const t = game.time, a = (sf - 0.45) * 0.05; _e.y += Math.sin(t * 47) * a * 0.5 + Math.sin(t * 31.7) * a * 0.4; _e.x += Math.sin(t * 38.3) * a * 0.4; } // на большой скорости камеру потряхивает
+      if (_e.z < NZ) { const g = levelY(_e.x, _e.z, py + 0.6), m = levelY((_e.x + px) / 2, (_e.z + pz) / 2, py + 0.6), t = tunnelAt(px, pz); _e.y = Math.max(_e.y, g + 0.5, 2 * (m + 0.35) - py - 1.2); if (t) _e.y = Math.min(_e.y, t.y + TUNNEL.h - 0.55); } // не под землю и не сквозь свод туннеля
       O.eye = _e;
       _t.set(ox + Fx * LK * cth + game.camK.x * 0.5, cy - LK * sth, oz + Fz * LK * cth + game.camK.z * 0.5);
       // тень (этап 13.3): коробка тени — квадрат вокруг точки впереди; солнце видит её по диагонали, поэтому 120 м давали 188 м на 188 —

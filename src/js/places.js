@@ -16,7 +16,7 @@ export const BAG_T = 75; // сколько секунд после налёта 
 export const HALL_CLOSE = 16; // на сколько метров отойти от зала, чтобы дом встал на место
 export const ROB = { T: [7, 11, 16], sum: [[180, 420], [700, 1300], [3200, 5400]], stars: [2, 3, 4], cool: 300 };
 export const PRICE = { spray: 120, repair: 80, hq: 15000, heal: 0 };
-const COL = { home: 0x62f0b4, rob: 0xff4f9a, gun: 0xff8a3c, spray: 0xb48cff, repair: 0x5fd0ff, garage: 0xffd84a, export: 0x62f0e0, job: 0xffe14a, race: 0xf4f0ff, biz: 0x9cff57 };
+const COL = { cloth: 0xff9ad8, home: 0x62f0b4, rob: 0xff4f9a, gun: 0xff8a3c, spray: 0xb48cff, repair: 0x5fd0ff, garage: 0xffd84a, export: 0x62f0e0, job: 0xffe14a, race: 0xf4f0ff, biz: 0x9cff57 };
 // что написать в подсказке и на карте
 export const KIND_NAME = { home: 'Убежище', cloth: 'Бутик', rob: 'Налёт', gun: 'Оружие', spray: 'Покраска', repair: 'Ремонт', garage: 'Гараж', export: 'Экспорт машин', job: 'Задание', police: 'Полиция', hospital: 'Клиника', race: 'Уличная гонка', ramp: 'Трамплин' , biz: 'Заведение'};
 const fmt = n => '$' + Math.round(n).toLocaleString(loc()).replace(/ /g, ' ');
@@ -64,8 +64,8 @@ export class Places {
       case 'garage': if (!S.hq) return hero.foot ? `${key} — купить гараж «Палм Раш» за ${fmt(PRICE.hq)}` : `${key} — купить гараж за ${fmt(PRICE.hq)}`;
         return hero.foot ? `${key} — отдохнуть в гараже: сохранить игру и подлечиться` : `${key} — починить и перекрасить (бесплатно)`;
       case 'rob': if (this.ownAt(p.id)) return null; if (!hero.foot) return `${p.name}: выйдите из машины`; if (this.cooling(p)) return `${p.name}: касса пуста, загляните позже`; if (!hero.armed) return `${p.name}: для налёта нужен ствол`; return `${key} — налёт: ${p.name}`;
-      case 'gun': return hero.foot ? (g.police.stars > 1 ? 'Оружейная закрыта: вас ищет полиция' : `${key} — оружейная «Калибр»`) : 'Оружейная «Калибр»: выйдите из машины';
-      case 'cloth': return hero.foot ? (g.police.stars > 0 ? 'Бутик закрыт: вас ищет полиция' : `${key} — бутик «Мода»: рубашки, шляпы, очки`) : 'Бутик «Мода»: выйдите из машины';
+      case 'gun': return hero.foot ? (g.police.stars > 1 ? 'Оружейная закрыта: вас ищет полиция' : p.id === 'guns2' ? `${key} — оружейная «Гребень»` : `${key} — оружейная «Калибр»`) : p.id === 'guns2' ? 'Оружейная «Гребень»: выйдите из машины' : 'Оружейная «Калибр»: выйдите из машины';
+      case 'cloth': return hero.foot ? (g.police.stars > 0 ? 'Бутик закрыт: вас ищет полиция' : p.id === 'cloth2' ? `${key} — бутик «Закат»: рубашки, шляпы, очки` : `${key} — бутик «Мода»: рубашки, шляпы, очки`) : p.id === 'cloth2' ? 'Бутик «Закат»: выйдите из машины' : 'Бутик «Мода»: выйдите из машины';
       case 'spray': return hero.foot ? `${p.name}: приезжайте на машине` : `${key} — перекрасить и починить за ${fmt(PRICE.spray)}${g.police.stars ? ' — розыск снимут' : ''}`;
       case 'repair': return hero.foot ? `${p.name}: приезжайте на машине` : `${key} — починить машину за ${fmt(PRICE.repair)}`;
       case 'export': { const n = LIST.kinds.filter(k => S.list[k]).length, onList = !hero.foot && LIST.kinds.includes(hero.car.kind) && !S.list[hero.car.kind];

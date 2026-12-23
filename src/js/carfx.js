@@ -53,8 +53,8 @@ export class CarFx {
     const fx = Math.sin(car.a), fz = Math.cos(car.a), d = dir > 0 ? L1 - 0.1 : L0 + 0.1, x = car.x + fx * d, z = car.z + fz * d;
     const col = car.look && car.look.body != null ? car.look.body : (car.paintCol || 0x8d8a99), v = car.vx != null ? Math.hypot(car.vx, car.vz) : Math.abs(car.v || 0);
     const C = this.g.fx.chunks; if (!C) return;
-    C.add(0, { x, y: 0.45, z, vx: fx * dir * (2 + v * 0.25) + (Math.random() - 0.5) * 2, vy: 3.2, vz: fz * dir * (2 + v * 0.25) + (Math.random() - 0.5) * 2, sx: (car.wid || 1.8) * 0.9, sy: 0.16, sz: 0.18, col, life: 9, spin: 6, bounce: 0.3 });
-    for (let i = 0; i < 6; i++) C.add(0, { x: x + (Math.random() - 0.5) * 1.2, y: 0.5, z: z + (Math.random() - 0.5) * 1.2, vx: fx * dir * 3 + (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 3, vz: fz * dir * 3 + (Math.random() - 0.5) * 4, sx: 0.08 + Math.random() * 0.12, sy: 0.04, sz: 0.08, col: i % 3 ? 0x2a2830 : 0xd8dde6, life: 6, spin: 12, bounce: 0.35 });
+    C.add(0, { x, y: 0.45 + (car.el || 0), z, vx: fx * dir * (2 + v * 0.25) + (Math.random() - 0.5) * 2, vy: 3.2, vz: fz * dir * (2 + v * 0.25) + (Math.random() - 0.5) * 2, sx: (car.wid || 1.8) * 0.9, sy: 0.16, sz: 0.18, col, life: 9, spin: 6, bounce: 0.3 });
+    for (let i = 0; i < 6; i++) C.add(0, { x: x + (Math.random() - 0.5) * 1.2, y: 0.5 + (car.el || 0), z: z + (Math.random() - 0.5) * 1.2, vx: fx * dir * 3 + (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 3, vz: fz * dir * 3 + (Math.random() - 0.5) * 4, sx: 0.08 + Math.random() * 0.12, sy: 0.04, sz: 0.08, col: i % 3 ? 0x2a2830 : 0xd8dde6, life: 6, spin: 12, bounce: 0.35 });
     this.g.sound.play('clang', 0.6);
   }
   // каждый шаг за рулём: грязь, занос

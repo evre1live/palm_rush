@@ -32,7 +32,7 @@ export class Pursuit {
   drop(u, how = '') {
     const g = this.g, i = this.units.indexOf(u); if (i >= 0) this.units.splice(i, 1); const car = u.car; car.ai = null; for (const r of u.riders) g.people.removeRider(r); u.riders = [];
     if (car.bar) car.bar.visible = false; if (how !== 'rail' || car.gone) { car.keep = g.vehicles.time + 40; return; }
-    const ne = nearestEdge(car.x, car.z), T = g.traffic; if (car === g.hero.car) return; const x = car.x, z = car.z; g.vehicles.remove(car); void x; void z;
+    const ne = nearestEdge(car.x, car.z, car.el || 0), T = g.traffic; if (car === g.hero.car) return; const x = car.x, z = car.z; g.vehicles.remove(car); void x; void z;
     if (ne && g.police.stars > 0) { const e = ne.e, fwd = (ne.tx || 0) * Math.sin(car.a) + (ne.tz || 0) * Math.cos(car.a) >= 0, from = fwd ? e.a : e.b, s = clamp((fwd ? ne.t : 1 - ne.t) * e.len, 8, Math.max(9, e.len - 12)); if (!T.cars.some(c => c.e === e && Math.abs(c.s - s) < 8)) { const c = T.spawnCar(u.swat ? T.swatProto() : T.copProto, true, e, from, s, 0); c.extra = true; if (u.swat) c.swat = true; if (T.people && c.seats) c.riders = [T.people.addRider(c, 0, { seed: 77, cop: true })]; T.setHot(c, true); this.stats.back++; } }
   }
   clear() { for (const u of [...this.units]) this.drop(u); }
@@ -81,12 +81,12 @@ export class Pursuit {
   }
   // куда смотреть за рулём: дорога к герою, если его не видно
   route(u, h) {
-    const c = u.car; if ((u.pathT -= this.dt) <= 0 || !u.path) { u.pathT = 0.8; const r = routeTo(c.x, c.z, Math.sin(c.a), Math.cos(c.a), curbPoi(h.x, h.z)); u.path = r ? r.pts : null; u.pi = 0; }
+    const c = u.car; if ((u.pathT -= this.dt) <= 0 || !u.path) { u.pathT = 0.8; const r = routeTo(c.x, c.z, Math.sin(c.a), Math.cos(c.a), curbPoi(h.x, h.z, 0, 1, 0, '', null, h.car ? h.car.el || 0 : h.p ? h.p.y : undefined), c.el || 0); u.path = r ? r.pts : null; u.pi = 0; }
     const P = u.path; if (!P || P.length < 2) return null; const look = 5.5 + c.speed * 0.5;
     // самая близкая точка пути — на отрезке, а от неё — на look метров вперёд по ломаной
     let bs = 0, bd = 1e9, bi = 0; for (let k = 0; k < P.length - 1; k++) { const [x0, z0] = P[k], [x1, z1] = P[k + 1], ux = x1 - x0, uz = z1 - z0, L2 = ux * ux + uz * uz || 1e-6, t = clamp(((c.x - x0) * ux + (c.z - z0) * uz) / L2, 0, 1), dd = Math.hypot(x0 + ux * t - c.x, z0 + uz * t - c.z) + k * 0.02; if (dd < bd) { bd = dd; bi = k; bs = t * Math.sqrt(L2); } if (k > 12 && bd < 3) break; }
     const at = (len) => { let k = bi, r = bs + len; for (; k < P.length - 2; k++) { const l = Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]); if (r <= l) break; r -= l; } const l = Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]) || 1e-6, t = Math.min(1, r / l); return [P[k][0] + (P[k + 1][0] - P[k][0]) * t, P[k][1] + (P[k + 1][1] - P[k][1]) * t]; };
-    let q = at(look); const ne = nearestEdge(c.x, c.z), out = ne ? ne.d - (ne.e.hw || 4) + 0.6 : 0; // съехал на тротуар — сперва на дорогу: там деревья и вазоны
+    let q = at(look); const ne = nearestEdge(c.x, c.z, c.el || 0), out = ne ? ne.d - (ne.e.hw || 4) + 0.6 : 0; // съехал на тротуар — сперва на дорогу: там деревья и вазоны
     if (out > 0 && !c.deck && ne) { const dx = q[0] - c.x, dz = q[1] - c.z, k = dx * ne.tx + dz * ne.tz >= 0 ? 1 : -1; q = [ne.px + ne.tx * k * (3.5 + c.speed * 0.3), ne.pz + ne.tz * k * (3.5 + c.speed * 0.3)]; }
     const f = at(look + 9), turn = Math.max(Math.abs(wrap(Math.atan2(q[0] - c.x, q[1] - c.z) - c.a)), Math.abs(wrap(Math.atan2(f[0] - q[0], f[1] - q[1]) - c.a)) * 0.8); // крутой поворот впереди — сбросить
     return { x: q[0], z: q[1], turn };

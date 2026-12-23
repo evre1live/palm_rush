@@ -27,8 +27,8 @@ export function counters(S, ctx) {
 // «100 %»: разделы с весами (side.js, PCT); у каждого have/need и доля; total — сумма, округлённая вниз
 export function percent(c) {
   const of = {
-    story: [c.story, MISSIONS.length], races: [c.races, STREET.length], stunts: [c.stunts, RAMP_N], flam: [c.flam, c.flamN || 50],
-    taxi: [c.taxi, 30], amb: [c.amb, 20], list: [c.list, LIST.kinds.length], robs: [c.robPlaces, c.robN || 12],
+    story: [c.story, MISSIONS.length], races: [c.races, STREET.length], stunts: [c.stunts, RAMP_N], flam: [c.flam, c.flamN || 60],
+    taxi: [c.taxi, 30], amb: [c.amb, 20], list: [c.list, LIST.kinds.length], robs: [c.robPlaces, c.robN || 15],
     biz: [c.biz + c.bizDone, BIZ.length * 2], hq: [c.hq, 1],
   };
   let sum = 0;
@@ -42,7 +42,7 @@ export const ACH = [
   { id: 'act2', name: 'Свой человек', desc: 'Пройдите второй акт', need: 14, of: c => c.story },
   { id: 'act3', name: 'Король Неон-Бэя', desc: 'Пройдите весь сюжет', need: MISSIONS.length, of: c => c.story },
   { id: 'rob10', name: 'Налётчик', desc: '10 удачных налётов', need: 10, of: c => c.robs },
-  { id: 'robAll', name: 'Город взят', desc: 'Возьмите все точки налёта', need: 12, of: c => c.robPlaces },
+  { id: 'robAll', name: 'Город взят', desc: 'Возьмите все точки налёта', need: 15, of: c => c.robPlaces },
   { id: 'loot50', name: 'Мешок денег', desc: 'Добыча $50 000', need: 50000, of: c => c.loot, unit: '$' },
   { id: 'star5', name: 'Враг народа', desc: 'Пять звёзд розыска', need: 5, of: c => c.best },
   { id: 'heli', name: 'Сбит над городом', desc: 'Собьите полицейский вертолёт', need: 1, of: c => c.helis },
@@ -54,7 +54,7 @@ export const ACH = [
   { id: 'taxi5', name: 'Таксист', desc: '5 пассажиров за одну смену', need: 5, of: c => c.taxiBest },
   { id: 'amb5', name: 'Спасатель', desc: '5 больных за одну смену', need: 5, of: c => c.ambBest },
   { id: 'flam25', name: 'Охотник за фламинго', desc: 'Найдите 25 фламинго', need: 25, of: c => c.flam },
-  { id: 'flamAll', name: 'Вся стая', desc: 'Найдите всех 50 фламинго', need: 50, of: c => c.flam },
+  { id: 'flamAll', name: 'Вся стая', desc: 'Найдите всех 60 фламинго', need: 60, of: c => c.flam },
   { id: 'hq', name: 'Своя крыша', desc: 'Купите гараж «Палм Раш»', need: 1, of: c => c.hq },
   { id: 'biz1', name: 'Делец', desc: 'Купите первое заведение', need: 1, of: c => c.biz },
   { id: 'bizAll', name: 'Хозяин города', desc: 'Все пять заведений и их дела', need: BIZ.length * 2, of: c => c.biz + c.bizDone },

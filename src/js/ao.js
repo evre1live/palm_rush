@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { U } from './gfx.js';
 
+const CITY_Z = -246;
 export const AO_RANGE = 25.5; // высота, которой соответствует единица в карте, м
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const W13 = [0.0044, 0.0175, 0.054, 0.1296, 0.242, 0.3521, 0.399, 0.3521, 0.242, 0.1296, 0.054, 0.0175, 0.0044];
@@ -14,7 +15,7 @@ const FS_JOIN = 'precision highp float; varying vec2 vUv; uniform sampler2D tA; 
 
 export function bakeAO(renderer, group, float = true) {
   const box = new THREE.Box3().setFromObject(group);
-  if (box.isEmpty()) return null;
+  if (box.isEmpty()) return null; box.min.z = Math.max(box.min.z, CITY_Z); // Северный берег (этап 27) в карту не входит: иначе в городе она стала бы в полтора раза грубее; там углы затеняет проход по кадру
   const x0 = box.min.x - 6, x1 = box.max.x + 6, z0 = box.min.z - 6, z1 = box.max.z + 6, W = x1 - x0, D = z1 - z0;
   const cap = Math.min(2048, renderer.capabilities.maxTextureSize || 2048), texel = Math.max(0.25, Math.max(W, D) / cap);
   const tw = Math.ceil(W / texel), th = Math.ceil(D / texel);
