@@ -108,7 +108,7 @@ export class Traffic {
       const bg = new THREE.PlaneGeometry(6.4, NIGHT_LIGHT.beamLen - 1.3); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, P.L1 + (NIGHT_LIGHT.beamLen - 1.3) / 2 - 0.25);
       const beam = new THREE.Mesh(bg, M.beamMat); beam.renderOrder = 8; mesh.add(beam);
       let bar = null; if (cop) { bar = lightBar(P.H || 1.6); mesh.add(bar); }
-    return { kind: P.kind || 'sedan', paint: P.paint == null ? null : P.paint, hp: (CARS[P.kind] || CARS.sedan).hp, bar, mesh, sig: sig ? sig.uSig.value : null, spinU: spin ? spin.uSpin.value : null, wr: P.meta ? P.meta.wr : 0.33, wb: P.meta && P.meta.wheels ? P.meta.wheels[0][2] - P.meta.wheels[2][2] : 2.6, len: P.len, wid: P.wid, boxPeople, seats: P.meta ? carSeats(P.meta) : null, conv: P.model === 'traffic-conv',
+    return { kind: P.kind || 'sedan', paint: P.paint == null ? null : P.paint, hp: (CARS[P.kind] || CARS.sedan).hp, mass: (CARS[P.kind] || CARS.sedan).mass || 1.4, bar, mesh, sig: sig ? sig.uSig.value : null, spinU: spin ? spin.uSpin.value : null, wr: P.meta ? P.meta.wr : 0.33, wb: P.meta && P.meta.wheels ? P.meta.wheels[0][2] - P.meta.wheels[2][2] : 2.6, len: P.len, wid: P.wid, boxPeople, seats: P.meta ? carSeats(P.meta) : null, conv: P.model === 'traffic-conv',
       beam, L1: P.L1, L0: P.L0, lampG, sigU: sig }; // огни и бампер бьются и у машин потока (этап 19, carfx.trafficHit) // свет фар на стенах (этап 12, wallbeam.js) обрезает пятно на земле у стены
   }
   spawnCar(P, cop, e, from, s, lane, k = null) {
@@ -175,13 +175,31 @@ export class Traffic {
   }
   swatProto() { return this.swatP || (this.swatP = this.protoOf('traffic-van', 0x23262e, 'van') || this.copProto); }
   ambProto() { return this.ambP || (this.ambP = this.protoOf('traffic-ambulance', null, 'amb')); }
-  refill(px, pz, minD = 110, cop = false, maxD = 1e9, P0 = null) {
+  // место для машины потока в кольце minD…maxD от точки: { e, from, s, lane } или null; ok(x, z) — годится ли место (не видно ли его);
+  // toward — чаще в сторону точки: поток едет к герою, а не от него (этап 26)
+  spot(px, pz, minD, maxD, ok = null, toward = 0, tries = 40) {
+    const L = []; for (const e of edges) { if (e.bridge || e.len < 20) continue; const A = nodes[e.a], B = nodes[e.b], ux = B.x - A.x, uz = B.z - A.z, t = Math.max(0, Math.min(1, ((px - A.x) * ux + (pz - A.z) * uz) / (ux * ux + uz * uz || 1))); if (Math.hypot(A.x + ux * t - px, A.z + uz * t - pz) < maxD) L.push(e); }
+    if (!L.length) return null;
+    for (let i = 0; i < tries; i++) {
+      const e = L[this.R.int(0, L.length - 1)]; let fwd = this.R() < 0.5; const A = nodes[e.a], B = nodes[e.b]; if (toward && this.R() < toward) fwd = Math.hypot(B.x - px, B.z - pz) < Math.hypot(A.x - px, A.z - pz);
+      const from = fwd ? e.a : e.b, to = fwd ? e.b : e.a, sIn = edgeBack(nodes[from], e) + SW * 0.5 + 6, sOut = e.len - edgeBack(nodes[to], e) - SW * 0.5 - 14; if (sOut < sIn + 2) continue;
+      const s = this.R.range(sIn, sOut), p = edgePoint(e, from, s, {}), d = Math.hypot(p.x - px, p.z - pz); if (d < minD || d > maxD || (p.y || 0) > 1) continue;
+      if (this.cars.some(c => c.e === e && Math.abs(c.s - (c.from === from ? s : e.len - s)) < 13) || this.obst.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 14) || (ok && !ok(p.x, p.z))) continue;
+      return { e, from, s, lane: e.lanes === 2 ? this.R.int(0, 1) : 0 };
+    }
+    return null;
+  }
+  // обычная машина города: её можно переставить поближе к герою
+  plain(c) { return !(c.hot || c.job || c.racer || c.fleet || c.em || c.goal || c.extra || c.halt || c.out > 0 || c.flash || c.park != null || c.riderJob || c.pass); }
+  // переставить машину c в кольцо у точки — едет уже с хода
+  move(c, px, pz, minD, maxD, ok, toward) { const q = this.spot(px, pz, minD, maxD, ok, toward); if (!q) return false; for (const n of nodes) if (n.lock === c) n.lock = null; c.rel = null; c.lane = q.lane; c.panic = 0; c.idle = 0; c.bumped = 0; this.put(c, q.e, q.from, q.s); c.v = 7; c.mesh.position.set(c.x, c.y || 0, c.z); return true; }
+  refill(px, pz, minD = 110, cop = false, maxD = 1e9, P0 = null, ok = null) {
     for (let i = 0; i < 60; i++) {
       const e = edges[this.R.int(0, edges.length - 1)]; if (e.bridge && !cop) continue;
       const fwd = this.R() < 0.5, from = fwd ? e.a : e.b, to = fwd ? e.b : e.a;
       const sIn = edgeBack(nodes[from], e) + SW * 0.5 + 6, sOut = e.len - edgeBack(nodes[to], e) - SW * 0.5 - 14; if (sOut < sIn + 2) continue;
       const s = this.R.range(sIn, sOut), p = edgePoint(e, from, s, {}), d = Math.hypot(p.x - px, p.z - pz);
-      if (d < minD || d > maxD) continue;
+      if (d < minD || d > maxD || (ok && i < 34 && !ok(p.x, p.z))) continue;
       if (this.cars.some(c => c.e === e && Math.abs(c.s - (c.from === from ? s : e.len - s)) < 12)) continue;
       const P = P0 || (cop ? this.copProto : this.protos[this.R.int(0, this.protos.length - 1)]);
       const c = this.spawnCar(P, cop, e, from, s, e.lanes === 2 ? this.R.int(0, 1) : 0);
@@ -490,7 +508,7 @@ export class Traffic {
         const lit = c.hot || !!c.em || !!c.flash; if (c.bar.visible !== lit) c.bar.visible = lit; // flash — скорая стоит на вызове с мигалкой
         if (lit) flashBar(c.bar, this.time);
       }
-      if (player && !(this.ghost && !c.cop)) { const dx = c.x - player.x, dz = c.z - player.z; if (dx * dx + dz * dz < 900) { const r = c.wid * 0.5, o = c.len * 0.5 - r, sx = Math.sin(c.a), sz = Math.cos(c.a), n = c.len > 6 ? Math.ceil(c.len / (c.wid * 0.9)) : 3; for (let i = 0; i < n; i++) { const k = i / (n - 1) * 2 - 1; this.dyn.push({ x: c.x + sx * o * k, z: c.z + sz * o * k, y: c.y || 0, r, owner: c, vx: c.fx * c.v, vz: c.fz * c.v }); } } } // автобус длинный — кругов больше
+      if (player && !(this.ghost && !c.cop)) { const dx = c.x - player.x, dz = c.z - player.z; if (dx * dx + dz * dz < (this.wide ? 4200 : 900)) { const r = c.wid * 0.5, o = c.len * 0.5 - r, sx = Math.sin(c.a), sz = Math.cos(c.a), n = c.len > 6 ? Math.ceil(c.len / (c.wid * 0.9)) : 3; for (let i = 0; i < n; i++) { const k = i / (n - 1) * 2 - 1; this.dyn.push({ x: c.x + sx * o * k, z: c.z + sz * o * k, y: c.y || 0, r, owner: c, vx: c.fx * c.v, vz: c.fz * c.v }); } } } // автобус длинный — кругов больше
     }
   }
   // едет ли кто-то рядом с точкой (для пешеходов у перехода)

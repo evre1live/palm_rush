@@ -1177,6 +1177,91 @@
    "tail": 0.09,
    "fade": 0.05,
    "note": "«Акулы»: «Подмогу сюда, живо!»"
+  },
+  {
+   "name": "passby",
+   "flow": "GCo3Wk9gOiKeeXae9mC0",
+   "gens": [
+    "O0l90GhyJsk71PfUJQGL"
+   ],
+   "lufs": -17,
+   "maxDur": 0.9,
+   "fade": 0.2,
+   "note": "машина пронеслась вплотную"
+  },
+  {
+   "name": "crash_big",
+   "flow": "GCo3Wk9gOiKeeXae9mC0",
+   "gens": [
+    "pAnyRpa4p9e171ygZmXW"
+   ],
+   "lufs": -12,
+   "maxDur": 2.6,
+   "fade": 0.4,
+   "note": "тяжёлая авария"
+  },
+  {
+   "name": "scrape",
+   "flow": "GCo3Wk9gOiKeeXae9mC0",
+   "gens": [
+    "XZXI1bvGEc90e8AVZYIk"
+   ],
+   "lufs": -18,
+   "maxDur": 1.1,
+   "fade": 0.2,
+   "note": "трутся бортами"
+  },
+  {
+   "name": "radio_pit",
+   "flow": "GCo3Wk9gOiKeeXae9mC0",
+   "gens": [
+    "vEkFGCcZ1VCnYcnkbLGq"
+   ],
+   "lufs": -19,
+   "fx": "radio",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "рация: «Бью ему в крыло! Держитесь!»"
+  },
+  {
+   "name": "radio_box",
+   "flow": "GCo3Wk9gOiKeeXae9mC0",
+   "gens": [
+    "rFQCTLAkwYkQmAiQttb0"
+   ],
+   "lufs": -19,
+   "fx": "radio",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "рация: «Берём в коробку! Прижимай его слева!»"
+  },
+  {
+   "name": "radio_head",
+   "flow": "GCo3Wk9gOiKeeXae9mC0",
+   "gens": [
+    "5s7yNm8FnW6dzDJ97b1u"
+   ],
+   "lufs": -19,
+   "fx": "radio",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "рация: «Вижу его! Перекрываю дорогу впереди!»"
+  },
+  {
+   "name": "cop_box",
+   "flow": "GCo3Wk9gOiKeeXae9mC0",
+   "gens": [
+    "Xz1OpjqIMXaBlXFEhoJh"
+   ],
+   "lufs": -16,
+   "fx": "megaphone",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "рупор: «Вы окружены! Заглушите мотор! Выходите из машины!»"
   }
  ],
  "voice": {
@@ -1549,6 +1634,20 @@
    "search": 0.6,
    "match": 0.2,
    "note": "сирена скорой помощи"
+  },
+  {
+   "name": "wind",
+   "flow": "GCo3Wk9gOiKeeXae9mC0",
+   "node": "vOwG70yGBC2zSKn2m7c3",
+   "sec": 8,
+   "takes": 1,
+   "gens": [
+    "zLBrm6mosPak7iTv1Qw2"
+   ],
+   "ch": 1,
+   "lufs": -20,
+   "xfade": 0.4,
+   "note": "ветер на скорости (этап 26)"
   }
  ],
  "music": [
@@ -1772,6 +1871,11 @@
    "sfx": 46,
    "tts": 113,
    "note": "холст «PALM RUSH — бой (этап 25)»; цена из ответа запуска"
+  },
+  "stage26": {
+   "sfx": 21,
+   "tts": 93,
+   "note": "холст «PALM RUSH — погоня (этап 26)»; цена из ответа запуска"
   }
  }
 }

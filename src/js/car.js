@@ -9,8 +9,9 @@ import { queryColliders, surfaceR, nodes, CURB, deckProj, deckFind, hardSurf, la
 import { makeMain, TEX, addKeepA } from './gfx.js';
 const DMG = { speed: 0.1 }; // битая машина едет медленнее
 import { rampAt } from './ramps.js';
+import { tireSteer, tireStep } from './tire.js';
 
-const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const DYN = 2; // порядок отрисовки подвижных объектов
 // свет ночью (этап 6): beam — сила пятна фар на дороге в полной ночи, beamLen — его длина, м (у машин потока — на 1,3 м короче)
 // hdr — во сколько раз светлеет дорога под фарами, когда у кадра есть запас по яркости (этап 22): свет умножает то, на что падает —
@@ -217,9 +218,10 @@ export class PlayerCar {
   recalc() {
     const s = this.spec, u = this.up;
     const fl = this.flat || 0; // пробитые шины (этап 9): каждая — медленнее и хуже держит дорогу
-    this.P = { vmax: s.vmax * (1 + 0.06 * u.engine) * (1 - DMG.speed * (this.damage || 0)) * (1 - 0.11 * fl), acc: s.acc * (1 + 0.13 * u.engine) * (1 - 0.08 * fl), brake: s.brake * (1 + 0.2 * u.brakes), grip: s.grip * (1 + 0.16 * u.tires) * (1 - 0.12 * fl), wb: this.S.ax1 - this.S.ax0, rollK: 1 - 0.2 * u.susp };
+    this.P = { vmax: s.vmax * (1 + 0.06 * u.engine) * (1 - DMG.speed * (this.damage || 0)) * (1 - 0.11 * fl), acc: s.acc * (1 + 0.13 * u.engine) * (1 - 0.08 * fl), brake: s.brake * (1 + 0.2 * u.brakes), grip: s.grip * (1 + 0.16 * u.tires) * (1 - 0.12 * fl), wb: this.S.ax1 - this.S.ax0, rollK: 1 - 0.2 * u.susp, mass: s.mass || 1.4, drive: s.drive || 'r', wf: s.wf || 0.53, iz: s.iz || 1 };
+    { const P = this.P; P.k2 = Math.max(0.8, P.wb * P.wb * P.wf * (1 - P.wf) * P.iz); } // квадрат радиуса инерции: насколько легко раскрутить ударом (этап 26)
   }
-  place(x, z, a, y) { this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.speed = 0; this.deck = null; this.el = 0; this.air = 0; this.fly = false; this.vy = 0; this.ramp = null; this.airPitch = 0; if (y) this.trackDeck(y); this.groundWheels(0, true); this.sync(0); }
+  place(x, z, a, y) { this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.yr = 0; this.vl = 0; this.axS = 0; this.slideK = 0; this.speed = 0; this.deck = null; this.el = 0; this.air = 0; this.fly = false; this.vy = 0; this.ramp = null; this.airPitch = 0; if (y) this.trackDeck(y); this.groundWheels(0, true); this.sync(0); }
   // Эстакада (этап 10.4): deck — полотно или узел, на котором машина ({ e, s, y } или { n, y }), el — высота.
   // На земле — ищем полотно у самой земли (въезд с моря или с моста); на полотне — держимся его, на узле — узла;
   // сошли с одного — ищем соседнее на той же высоте; у самой земли — снова на земле.
@@ -268,10 +270,6 @@ export class PlayerCar {
       fx = Math.sin(this.a); fz = Math.cos(this.a);
       const lx = fz, lz = -fx; // влево
       let vf = this.vx * fx + this.vz * fz, vl = this.vx * lx + this.vz * lz;
-      const sf = clamp(Math.abs(vf) / P.vmax, 0, 1);
-      const maxSt = lerp(0.6, 0.15, Math.pow(sf, 0.75));
-      const tgt = -st * maxSt; // положительный угол — влево (угол курса растёт)
-      this.steer += (tgt - this.steer) * Math.min(1, h * (Math.abs(tgt) > Math.abs(this.steer) ? 7 : 11));
       const surf = this.surfAt(this.x, this.z);
       const off = !hardSurf(surf), sand = surf === 'sand';
       let a = 0;
@@ -279,7 +277,7 @@ export class PlayerCar {
       else if (thr < 0) a = vf > 0.5 ? P.brake * thr : P.acc * 0.7 * thr * (1 - Math.pow(Math.min(1, -vf / 6.5), 2));
       if (off && Math.abs(vf) > P.vmax * (sand ? 0.5 : 0.7)) a -= Math.sign(vf) * (sand ? 7 : 4);
       a -= vf * 0.006 * Math.abs(vf) * (17 / P.vmax) + Math.sign(vf) * Math.min(Math.abs(vf) * 3, thr === 0 ? 1.5 : 0.35);
-      if (inp.hand && !this.locked) a -= Math.sign(vf) * Math.min(Math.abs(vf) / h, 9);
+      if (inp.hand && !this.locked) a -= Math.sign(vf) * Math.min(Math.abs(vf) / h, Math.abs(vf) < 5 ? 9 : 7);
       if (this.locked) a = -Math.sign(vf) * Math.min(Math.abs(vf) / h, 14);
       if (this.fly) a = -vf * 0.02; // в полёте колёса в воздухе: ни газа, ни тормоза
       vf += a * h;
@@ -287,11 +285,12 @@ export class PlayerCar {
       // пока руль повёрнут, газ нажат и машину несёт боком; так дрифт можно тянуть газом
       if (inp.hand && !this.locked && Math.abs(vf) > 7) this.slideK = 1;
       else if (this.slideK > 0) this.slideK = Math.max(0, this.slideK - h * (Math.abs(st) > 0.3 && thr > 0.2 && Math.abs(vl) > 1.2 ? 0.5 : 3));
-      const grip = this.fly ? 0 : P.grip * (inp.hand ? 0.28 : 1 - 0.72 * (this.slideK || 0)) * (off ? 0.85 : 1) * (1 - 0.16 * (this.wet || 0)); // на мокрой дороге сцепление хуже
-      vl *= Math.exp(-grip * h);
-      const yaw = this.fly ? 0 : vf / P.wb * Math.tan(this.steer);
-      this.a += yaw * h;
-      this.skid = Math.abs(vl);
+      // шины (этап 26, tire.js): у носа и зада свой предел, вес перетекает при разгоне и торможении; положительный угол колёс — влево
+      const grip = (sand ? 0.72 : off ? 0.85 : 1) * (1 - 0.16 * (this.wet || 0)); // на мокрой дороге сцепление хуже
+      this.axS = (this.axS || 0) + (a - (this.axS || 0)) * Math.min(1, h * 9); this.vf = vf; this.vl = vl; if (!(Math.abs(this.yr) < 12)) this.yr = 0;
+      tireSteer(this, P, st, grip, h); if (!this.fly) tireStep(this, P, this.locked ? 0 : thr, !!inp.hand && !this.locked || (this.dead && Math.abs(vf) < 3), grip, h); else this.yr *= Math.exp(-h * 0.6);
+      vf = this.vf; vl = this.vl; const yaw = this.yr; this.a += yaw * h;
+      this.skid = this.fly ? 0 : Math.max(Math.abs(vl) * 0.75, (Math.max(0, (this.slipF || 0) - 0.17) + Math.max(0, (this.slipR || 0) - 0.17)) * Math.abs(vf) * 1.3); // визг и дым шин — когда шина скользит
       // обратно в мировые координаты (с новым курсом скорость «заносит»)
       this.vx = fx * vf + lx * vl; this.vz = fz * vf + lz * vl;
       this.x += this.vx * h; this.z += this.vz * h;
@@ -300,9 +299,9 @@ export class PlayerCar {
       this.collide(dyn);
       // бордюр
       if (off !== this.onWalk && !this.fly && !this.ramp) { this.onWalk = off; if (Math.abs(vf) > 1.5) { this.bumpV += 1.6 + Math.abs(vf) * 0.12; this.events.push({ t: 'curb', v: Math.abs(vf) }); } }
-      this.vf = vf; this.vl = vl;
+      vf = this.vx * fx + this.vz * fz; vl = this.vx * lx + this.vz * lz; this.vf = vf; this.vl = vl; // после ударов скорость уже другая
       // крен и клевки кузова (пружины считаем мелким шагом — устойчиво при любом dt)
-      const latA = vf * yaw;
+      const latA = this.fly ? 0 : this.latA || 0;
       const tr = clamp(latA * 0.012, -0.11, 0.11) * P.rollK, tp = clamp(-(thr > 0 ? 1 : thr < 0 ? -1.4 : 0) * 0.022 * (Math.abs(vf) > 0.5 || thr > 0 ? 1 : 0), -0.05, 0.05) * P.rollK;
       this.rollV += ((tr - this.roll) * 90 - this.rollV * 11) * h; this.roll += this.rollV * h;
       this.pitchV += ((tp - this.pitch) * 90 - this.pitchV * 11) * h; this.pitch += this.pitchV * h;
@@ -325,7 +324,7 @@ export class PlayerCar {
       const vf = this.vf, st = this.steer; // steer > 0 — влево
       this.steerT = Math.abs(st) > 0.14 && Math.abs(vf) > 1.2 ? this.steerT + dt * Math.sign(st) * (Math.sign(st) === Math.sign(this.steerT) || this.steerT === 0 ? 1 : 4) : this.steerT * Math.exp(-dt * 3.5);
       this.steerT = clamp(this.steerT, -1.2, 1.2);
-      const haz = this.locked ? 1 : 0;
+      const haz = this.locked || (this.haz && !this.dead) ? 1 : 0;
       this.blinkL = haz || this.steerT > 0.33 ? 1 : 0; this.blinkR = haz || this.steerT < -0.33 ? 1 : 0;
       const brake = (thr < -0.1 && vf > 0.4) || (thr > 0.1 && vf < -0.4) || this.inHand || (Math.abs(vf) < 0.35 && Math.abs(thr) < 0.05) ? 1 : 0;
       const s = this.sigU.uSig.value; s.x += (brake - s.x) * Math.min(1, dt * 18); s.y = this.blinkL; s.z = this.blinkR;
@@ -365,17 +364,22 @@ export class PlayerCar {
     for (let ci = 0; ci < 3; ci++) {
       const o = (ci - 1) * (L * 0.5 - R);
       let cx = this.x + fx * o, cz = this.z + fz * o;
-      const hit = (nx, nz, pen, tag) => {
-        this.x += nx * pen; this.z += nz * pen; cx += nx * pen; cz += nz * pen;
-        const vn = this.vx * nx + this.vz * nz;
-        if (vn < 0) {
-          this.vx -= 1.25 * vn * nx; this.vz -= 1.25 * vn * nz;
-          const tx = -nz, tz = nx, vt = this.vx * tx + this.vz * tz; this.vx -= tx * vt * 0.06; this.vz -= tz * vt * 0.06;
-          if (-vn > this.impact) { this.impact = -vn; this.impactTag = tag; this.hit = { x: cx - nx * R, z: cz - nz * R, nx, nz }; }
-          // разворот от препятствия
-          const cr = (fx * nz - fz * nx) * o;
-          this.a += clamp(cr * vn * 0.012, -0.05, 0.05);
-        }
+      // удар (этап 26): импульс по законам — вес обеих машин и плечо: угодил в угол — развернёт, тяжёлая отбрасывает лёгкую.
+      // o2 — чужая машина (своя физика — толкнём и её; машина потока — запомнит удар в hitV и pushX), иначе — стена
+      const hit = (nx, nz, pen, tag, o2 = null) => {
+        const m1 = this.P.mass, k1 = this.P.k2, real = o2 && o2.P && o2.vx !== undefined && !o2.gone, m2 = o2 ? (real ? o2.P.mass * (o2.dead ? 0.8 : 1) : o2.mass || 1.5) : 1e9, sh = real ? m2 / (m1 + m2) : 1;
+        this.x += nx * pen * sh; this.z += nz * pen * sh; cx += nx * pen * sh; cz += nz * pen * sh; if (real && sh < 1) { o2.x -= nx * pen * (1 - sh); o2.z -= nz * pen * (1 - sh); o2.awake = Math.max(o2.awake || 0, 0.6); }
+        const px = cx - nx * R, pz = cz - nz * R, rx = px - this.x, rz = pz - this.z; let v1x = this.vx + this.yr * rz, v1z = this.vz - this.yr * rx, r2x = 0, r2z = 0;
+        if (o2) { if (real) { r2x = px - o2.x; r2z = pz - o2.z; v1x -= o2.vx + (o2.yr || 0) * r2z; v1z -= o2.vz - (o2.yr || 0) * r2x; } else { v1x -= Math.sin(o2.a) * (o2.v || 0); v1z -= Math.cos(o2.a) * (o2.v || 0); } }
+        const vn = v1x * nx + v1z * nz; if (vn >= 0) return 0;
+        const t1 = nx * rz - nz * rx, t2 = real ? nx * r2z - nz * r2x : 0, k2 = real ? o2.P.k2 : 1e9, e = vn < -2 ? 0.22 : 0;
+        const J = -(1 + e) * vn / (1 / m1 + 1 / m2 + t1 * t1 / (m1 * k1) + t2 * t2 / (m2 * k2));
+        this.vx += J / m1 * nx; this.vz += J / m1 * nz; this.yr = clamp(this.yr + t1 * J / (m1 * k1), -7, 7);
+        const tx = -nz, tz = nx, vt = this.vx * tx + this.vz * tz, fr = o2 ? 0.03 : 0.06; this.vx -= tx * vt * fr; this.vz -= tz * vt * fr;
+        const im = -vn * (o2 ? clamp(1.6 * m2 / (m1 + m2), 0.12, 1) : 1); if (im > this.impact) { this.impact = im; this.impactTag = tag; this.hit = { x: px, z: pz, nx, nz }; }
+        if (real) { o2.vx -= J / m2 * nx; o2.vz -= J / m2 * nz; o2.yr = clamp((o2.yr || 0) - t2 * J / (m2 * k2), -7, 7); o2.awake = Math.max(o2.awake || 0, 2.5); o2.moved = true; const im2 = -vn * clamp(1.6 * m1 / (m1 + m2), 0.12, 1); if (im2 > (o2.bash || 0)) { o2.bash = im2; o2.bashAt = { x: px, z: pz, nx: -nx, nz: -nz }; o2.bashBy = this; } }
+        else if (o2) { const h2 = o2.push || (o2.push = { x: 0, z: 0, r: 0 }); h2.x -= J / m2 * nx; h2.z -= J / m2 * nz; h2.r -= (nx * (pz - o2.z) - nz * (px - o2.x)) * J / (m2 * 1.7); }
+        return -vn;
       };
       const el = (this.el || 0) + (this.air || 0), hop = (this.air || 0) > 0.9; // над трамплином и в полёте — выше скамеек и столбиков
       for (const c of cols) {
@@ -407,8 +411,8 @@ export class PlayerCar {
       if (dyn) for (const c of dyn) {
         if (Math.abs((c.y || 0) - el) > 2.5 || (this.air || 0) > 1.4) continue; // машина на другом уровне (над нами на эстакаде или под ней) или под нами в прыжке
         const dx = cx - c.x, dz = cz - c.z, rr = R + c.r, d2 = dx * dx + dz * dz;
-        if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, vn0 = this.vx * nx + this.vz * nz - ((c.vx || 0) * nx + (c.vz || 0) * nz); hit(nx, nz, rr - d, c.tag || 'car');
-          if (c.owner && c.owner !== this) { c.owner.bumped = 1.2; c.owner.hitBy = 1; if (vn0 < 0) { if (-vn0 > (c.owner.hitV || 0)) c.owner.hitFrom = { x: cx, z: cz }; c.owner.hitV = Math.max(c.owner.hitV || 0, -vn0); if (c.owner.shove) c.owner.shove(-nx, -nz, -vn0, this); } } }
+        if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, ow = c.owner && c.owner !== this ? c.owner : null, v = hit(nx, nz, rr - d, c.tag || 'car', ow);
+          if (ow) { ow.bumped = 1.2; ow.hitBy = 1; if (v > (ow.hitV || 0)) { ow.hitV = v; ow.hitFrom = { x: cx, z: cz }; ow.hitCar = this; } } }
       }
     }
   }

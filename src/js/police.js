@@ -11,7 +11,7 @@ import { turn, throwBy, slideStep, separate, dieFrom } from './peds.js';
 import { rng } from './geom.js';
 
 // heat — сколько «жара» нужно на звезду; evade — сколько секунд не попадаться на глаза; cars — сколько патрульных машин гонится
-export const WANTED = { heat: [1, 3.5, 8, 15, 26], evade: [8, 12, 17, 23, 30], lost: 32, cars: [0, 1, 2, 3, 4, 6], gun: ['', '', 'pistol', 'pistol', 'smg', 'smg'] };
+export const WANTED = { heat: [1, 3.5, 8, 15, 26], evade: [8, 12, 17, 23, 30], lost: 32, cars: [0, 1, 3, 5, 7, 8], gun: ['', '', 'pistol', 'pistol', 'smg', 'smg'] };
 // преступления: сколько жара и до скольких звёзд этим можно дорасти
 export const CRIMES = {
   hitcar: { heat: 0.25, cap: 1 }, scare: { heat: 0.15, cap: 1 }, punch: { heat: 0.6, cap: 2 }, mug: { heat: 1.0, cap: 2 }, jack: { heat: 1.0, cap: 2 },
@@ -145,7 +145,7 @@ export class Police {
     // --- патрульные машины: гонятся, пока есть розыск
     if (st > 0 && !hero.down) {
       const ne = nearestEdge(hero.x, hero.z); T.aim = { e: ne.e, t: ne.t }; T.aimP = hero; T.ram = st >= 3 && !hero.foot;
-      const cars = T.cars.filter(c => c.cop); let hot = 0;
+      const cars = T.cars.filter(c => c.cop), units = this.hooks.units ? this.hooks.units() : 0; let hot = units; // units — сошли с рельсов дорог (pursuit.js, этап 26)
       cars.sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z));
       const want = WANTED.cars[st];
       if (!hero.foot && cars.length && cars[0].hot && this.time > (this.shoutT || 0) && Math.hypot(cars[0].x - hero.x, cars[0].z - hero.z) < 34) { this.shoutT = this.time + 6 + Math.random() * 4; if (this.hooks.shout) this.hooks.shout(cars[0].x, cars[0].z, true); } // рупор: «Остановите машину!»
@@ -155,7 +155,10 @@ export class Police {
       if (st >= 5 && !this.swatOut && (this.swatT -= dt) <= 0) { const c = T.refill(hero.x, hero.z, 55, true, 120, T.swatProto()); if (c) { c.extra = true; c.swat = true; T.setHot(c, true); c.vHot = 15 + st * 1.6; this.swatOut = true; this.stats9.swat++; if (this.hooks.radio) this.hooks.radio('swat'); } else this.swatT = 2; }
       // не хватает машин — вызывают подмогу: она появляется за кадром
       this.spawnT -= dt;
-      if (hot < want && this.spawnT <= 0 && cars.length < want + this.base) { this.spawnT = Math.max(2.5, 7 - st); const c = T.refill(hero.x, hero.z, 62, true, 170); if (c) { c.extra = true; T.setHot(c, true); c.vHot = 15 + st * 1.6; } }
+      if (hot < want && this.spawnT <= 0 && cars.length + units < want + this.base) { this.spawnT = Math.max(1.8, 6 - st); const V = hero.car && hero.car.speed > 8 && this.R() < 0.6 ? hero.car : null, c = T.refill(hero.x, hero.z, 62, true, 170, null, V ? (x, z) => { const dx = x - V.x, dz = z - V.z; return (dx * V.vx + dz * V.vz) > 0.6 * V.speed * Math.hypot(dx, dz); } : null); /* чаще — впереди по ходу героя: перехват (этап 26) */ if (c) { c.extra = true; T.setHot(c, true); c.vHot = 15 + st * 1.6; } }
+      // отставший патруль (дальше 100 м, герой уезжает и на виду) сменяет другой экипаж — впереди по ходу, за кадром (этап 26)
+      if (st >= 2 && hero.car && hero.car.speed > 7 && this.unseen < 2 && (this.relayT = (this.relayT || 0) - dt) <= 0) { const V = hero.car, far = cars.filter(c => c.hot && !c.swat && !(c.out > 0) && !c.halt && Math.hypot(c.x - hero.x, c.z - hero.z) > 100).pop(); this.relayT = 0.6;
+        if (far && T.move(far, hero.x + V.vx * 1.2, hero.z + V.vz * 1.2, 60, 125, (x, z) => { const dx = x - hero.x, dz = z - hero.z; return (dx * V.vx + dz * V.vz) > 0.25 * V.speed * Math.hypot(dx, dz) && Math.hypot(dx, dz) > 62; }, 1)) { this.relayT = 4.2 - st * 0.55; this.stats9.relay = (this.stats9.relay || 0) + 1; } }
       // высадка: машина подъехала к пешему (или вставшему) герою — полицейские выходят
       for (const c of cars) {
         if (!c.hot || c.out > 0 || (c.deployed || 0) > this.time) continue;

@@ -75,7 +75,7 @@ export class Vehicles {
     // стоянки: рядом с героем машины появляются, вдали — убираются
     for (const s of this.spots) {
       const d = Math.hypot(s.x - px, s.z - pz);
-      if (!s.car && d < 105 && d > (s.near || 46) && this.time >= s.cool && this.list.length < this.max && !(s.when && !s.when())) {
+      if (!s.car && d < 105 && d > (s.near || 46) && this.time >= s.cool && this.list.length < this.max + (this.more || 0) && !(s.when && !s.when())) {
         const kind = s.kinds[this.R.int(0, s.kinds.length - 1)], P = CARS[kind].paints, paint = s.paint !== undefined ? s.paint : P[this.R.int(0, P.length - 1)];
         if (!this.list.some(o => Math.hypot(o.x - s.x, o.z - s.z) < 4.5)) { s.car = this.spawn(kind, paint, s.x, s.z, s.a, { spot: s, tag: s.tag }); if (s.alarm) s.car.alarmed = true; }
       }
@@ -85,11 +85,12 @@ export class Vehicles {
       if (c === drive) { c.still = c.speed < 0.3 ? c.still + dt : 0; c.keep = this.time + 240; continue; }
       c.still = c.speed < 0.3 ? c.still + dt : 0;
       // физика — только пока машина катится или её толкнули
-      if (c.speed > 0.05 || c.awake > 0 || c.fly || c.burn > 0) {
+      if (c.ai || c.speed > 0.05 || c.awake > 0 || c.fly || c.burn > 0) {
         c.awake = Math.max(0, c.awake - dt);
-        const dyn = this._dyn || (this._dyn = []); dyn.length = 0; this.dynFor(c, dyn); if (trafficDyn && d < 40) for (const q of trafficDyn) dyn.push(q);
-        c.update(dt, c.speed > 6 ? COAST : IDLE, dyn);
-        if (c.impact > 5) c.hurt((c.impact - 5) * 3);
+        const dyn = this._dyn || (this._dyn = []); dyn.length = 0; this.dynFor(c, dyn); if (trafficDyn && d < (c.ai ? 90 : 40)) for (const q of trafficDyn) dyn.push(q);
+        if (c.ai) c.wet = this.wet || 0; c.update(dt, c.ai && !c.dead ? c.ai(dt) : c.speed > 6 && !c.crashed ? COAST : IDLE, dyn);
+        if (c.bash > 0) { if (c.bash > c.impact) { c.impact = c.bash; c.hit = c.bashAt; if (c.bash > 3.3 && c.hit) c.dent(c.hit, c.bash); } c.bash = 0; } // ударили другие (этап 26)
+        if (c.impact > 5) c.hurt((c.impact - 5) * 3); if (c.impact > 2.5 && this.onCrash) this.onCrash(c);
         c.events.length = 0;
       }
       if (c.sunk) { if (this.onSunk) this.onSunk(c); this.remove(c); continue; }

@@ -24,6 +24,9 @@ export const HEATM = { cue: [null, 'heat_1', 'heat_3', 'heat_5'], up: 0.9, down:
 // под мостом (этап 18): звуки города глуше (срез верхов, Гц) и с коротким отзвуком бетонного свода; музыка не меняется
 export const BRIDGE = { lp: 1800, rev: 0.3, room: 0.85 };
 
+// звуки этапов 25 и 26: имя записи → чем заменить, если её нет ('' — тишина)
+const NEW = { sniper: 'rifle', reload_pistol: 'click', reload_rifle: 'click', reload_shotgun: 'click', pin: 'click', bounce: 'ping', molotov: 'glass', whizz: 'swing', bodyfall: 'thud', takedown: 'thud', passby: 'swing', crash_big: 'crash', scrape: '' };
+const SHOUT = /^(g[12]_(flank|hurt|fire|call)|cop_box)$/;
 export class Sound {
   constructor() {
     this.ctx = null; this.mv = 0.45; this.sv = 0.8; this.step = 0; this.next = 0; this.musicOn = true; this.muted = false;
@@ -451,6 +454,7 @@ export class Sound {
     this[k + 'K'] = level; const c = this.ctx; if (!c || this.paused) return false; const L = this.L[k]; if (!L) return false; const t = c.currentTime;
     L.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * gain, t, tau); if (L.pan) L.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.1); return true;
   }
+  wind(level) { return this.loop('wind', level, 0, 0.25, 0.8); } // этап 26
   heli(level, pan = 0) { return this.loop('heli', level, pan, 0.2, 0.95); }
   ambSiren(level, pan = 0) { return this.loop('siren_amb', level, pan, 0.12, 0.85); }
   shopAlarm(level, pan = 0) { return this.loop('alarm_shop', level, pan, 0.06, 0.9); }
@@ -527,6 +531,8 @@ export class Sound {
     const c = this.ctx; if (!c) return; const t = c.currentTime + 0.005;
     const R = (n, v, r, p) => this.one(n, v, r, p), jit = (a) => 1 - a / 2 + Math.random() * a;
     let out = this.sfx; if (pan && c.createStereoPanner && !this.muted) { const sp = c.createStereoPanner(); sp.pan.value = Math.max(-1, Math.min(1, pan)); sp.connect(this.sfx); out = sp; }
+    if (SHOUT.test(name)) { if (this.has(name) && this.voiceOk(name === 'cop_box' ? 3 : 1.4)) R(name, k, 1, pan); return; } // крики банд и рупор (этапы 25–26)
+    if (NEW[name] !== undefined) { if (R(name, k, jit(name === 'passby' ? 0.2 : 0.08), pan)) return; if (!NEW[name]) return; name = NEW[name]; } // записи этапов 25–26; нет записи — похожий синтез
     switch (name) { // запись; если её нет — ниже синтез
       case 'click': if (R('ui_click')) return; break;
       case 'deny': if (R('ui_deny')) return; break;
@@ -568,7 +574,7 @@ export class Sound {
       case 'stroke': R('stroke', k, jit(0.12), pan); return; // гребок — только записью
       case 'tire_pop': if (R('tire_pop', k, jit(0.08), pan)) return; this.noise(t, 0.12, 0.5 * k, 'lowpass', 1600, 0.7, out); this.noise(t + 0.08, 0.5, 0.12 * k, 'bandpass', 3000, 1, out); return;
       case 'shutter': if (R('shutter', k, jit(0.06), pan)) return; this.noise(t, 0.04, 0.12 * k, 'highpass', 3500, 0.7, out); return;
-      case 'radio_block': case 'radio_heli': case 'radio_swat': case 'radio_lost': // рация полиции: не чаще раза в три секунды
+      case 'radio_block': case 'radio_heli': case 'radio_swat': case 'radio_lost': case 'radio_pit': case 'radio_box': case 'radio_head': // рация полиции: не чаще раза в три секунды
         if (this.has(name) && this.voiceOk(3)) { R(name, k); return; } name = 'radio'; break;
       case 'heli_mega': case 'swat_shout': case 'booth_call': case 'gang1_a': case 'gang1_b': case 'gang2_a': case 'gang2_b':
         if (this.has(name) && this.voiceOk(1.6)) R(name, k, 1, pan); return;

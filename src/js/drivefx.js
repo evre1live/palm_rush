@@ -1,6 +1,6 @@
 // Мелочи езды: следы и дым шин в заносе, искры при ударе, дымок из-под капота у битой машины.
 import * as THREE from 'three';
-import { surfaceR, CURB, WATER_Y } from './map.js';
+import { surfaceR, CURB, WATER_Y, groundY } from './map.js';
 import { U, addKeepA } from './gfx.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -16,17 +16,17 @@ export class Puffs {
     this.n = n; this.i = 0;
     const g = this.geo = new THREE.BufferGeometry();
     const A = (k, size) => { const a = new THREE.BufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; };
-    this.p = A('position', 3); this.v = A('aV', 3); this.b = A('aB', 2); this.s = A('aS', 2); this.c = A('aC', 4);
+    this.p = A('position', 3); this.v = A('aV', 3); this.b = A('aB', 2); this.s = A('aS', 2); this.c = A('aC', 4); this.gy = A('aG', 1); this.soft = !add && !o.streak && !o.hold; // soft — облачко тает у земли, а не срезано ею по линейке (этап 26)
     for (let i = 0; i < n; i++) this.b.setXY(i, -1e6, 1);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: 0 }, uPx: { value: 30 }, uG: { value: o.g != null ? o.g : add ? 9 : 0 }, uLit: { value: 1 }, uPersp: { value: 0 }, uHold: { value: o.hold ? 1 : 0 }, uStreak: { value: o.streak ? 1 : 0 } },
-      vertexShader: `attribute vec3 aV; attribute vec2 aB; attribute vec2 aS; attribute vec4 aC; uniform float uT; uniform float uPx; uniform float uG; uniform float uLit; uniform float uPersp; uniform float uHold; uniform float uStreak; varying vec4 vC; varying vec3 vDr;
+      uniforms: { uT: { value: 0 }, uPx: { value: 30 }, uG: { value: o.g != null ? o.g : add ? 9 : 0 }, uLit: { value: 1 }, uPersp: { value: 0 }, uHold: { value: o.hold ? 1 : 0 }, uStreak: { value: o.streak ? 1 : 0 }, uSoft: { value: this.soft ? 1 : 0 } },
+      vertexShader: `attribute vec3 aV; attribute vec2 aB; attribute vec2 aS; attribute vec4 aC; attribute float aG; uniform float uT; uniform float uPx; uniform float uG; uniform float uLit; uniform float uPersp; uniform float uHold; uniform float uStreak; varying vec4 vC; varying vec3 vDr; varying vec3 vG;
 void main(){ float age = uT - aB.x, k = clamp(age / aB.y, 0.0, 1.0), live = step(0.0, age) * step(age, aB.y);
   vec3 p = position + aV * age * (1.0 - 0.4 * k); p.y -= 0.5 * uG * age * age; p.y = max(p.y, position.y < -1.0 ? ${(WATER_Y + 0.04).toFixed(2)} : 0.04);
   vC = vec4(aC.rgb * uLit, aC.a * live * mix((1.0 - k) * smoothstep(0.0, 0.1, k), 1.0 - smoothstep(0.8, 1.0, k), uHold));
-  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(1.0, mix(aS.x, aS.y, sqrt(k)) * uPx / (uPersp > 0.5 ? max(0.6, -mv.z) : 1.0)) * live; vDr = vec3(1.0, 0.0, 1.0);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(1.0, mix(aS.x, aS.y, sqrt(k)) * uPx / (uPersp > 0.5 ? max(0.6, -mv.z) : 1.0)) * live; vDr = vec3(1.0, 0.0, 1.0); { float s = mix(aS.x, aS.y, sqrt(k)); vG = vec3(p.y - aG, s * viewMatrix[1][1], 0.06 + s * 0.3); }
   if (uStreak > 0.5) { vec3 w = aV * (1.0 - 0.8 * k); w.y -= uG * age; vec3 q = mat3(modelViewMatrix) * w; float l = length(q.xy); vDr = vec3(l > 0.01 ? q.xy / l : vec2(0.0, 1.0), 1.0 + min(l * 0.35, 2.2)); gl_PointSize *= vDr.z; } }`, // с перспективой — меньше вдали
-      fragmentShader: `varying vec4 vC; varying vec3 vDr; void main(){ vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); q = vec2(dot(q, vDr.xy), (q.y * vDr.x - q.x * vDr.y) * vDr.z); float a = smoothstep(0.5, 0.1, length(q)); if (a * vC.a < 0.004) discard; gl_FragColor = vec4(vC.rgb, vC.a * a);
+      fragmentShader: `varying vec4 vC; varying vec3 vDr; varying vec3 vG; uniform float uSoft; void main(){ vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); q = vec2(dot(q, vDr.xy), (q.y * vDr.x - q.x * vDr.y) * vDr.z); float a = smoothstep(0.5, 0.1, length(q)); if (uSoft > 0.5) a *= smoothstep(0.0, vG.z, vG.x + (0.5 - gl_PointCoord.y) * vG.y); if (a * vC.a < 0.004) discard; gl_FragColor = vec4(vC.rgb, vC.a * a);
 #include <colorspace_fragment>
 }`,
       transparent: true, depthWrite: false, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -36,10 +36,10 @@ void main(){ float age = uT - aB.x, k = clamp(age / aB.y, 0.0, 1.0), live = step
   }
   add(t, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a) {
     const i = this.i; this.i = (i + 1) % this.n;
-    this.p.setXYZ(i, x, y, z); this.v.setXYZ(i, vx, vy, vz); this.b.setXY(i, t, life); this.s.setXY(i, s0, s1); this.c.setXYZW(i, r, g, b, a);
+    this.p.setXYZ(i, x, y, z); this.v.setXYZ(i, vx, vy, vz); this.b.setXY(i, t, life); this.s.setXY(i, s0, s1); this.c.setXYZW(i, r, g, b, a); if (this.soft) this.gy.setX(i, y < -1 ? WATER_Y : groundY(x, z));
     this.dirty = true;
   }
-  flush(t, px, lit, persp = false) { this.mat.uniforms.uT.value = t; this.mat.uniforms.uPx.value = px; this.mat.uniforms.uLit.value = lit; this.mat.uniforms.uPersp.value = persp ? 1 : 0; if (this.dirty) { this.dirty = false; for (const a of [this.p, this.v, this.b, this.s, this.c]) a.needsUpdate = true; } }
+  flush(t, px, lit, persp = false) { this.mat.uniforms.uT.value = t; this.mat.uniforms.uPx.value = px; this.mat.uniforms.uLit.value = lit; this.mat.uniforms.uPersp.value = persp ? 1 : 0; if (this.dirty) { this.dirty = false; for (const a of [this.p, this.v, this.b, this.s, this.c, this.gy]) a.needsUpdate = true; } }
 }
 
 export class DriveFx {

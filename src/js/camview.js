@@ -13,7 +13,7 @@ export const CAMV = {
   follow: { d: 34, foot: 0.62, boat: 1.1, pitch: 54 * DEG, fov: 46 }, // «Следом»: расстояние делится на масштаб; пешком ближе
   top: { h: 85, fov: 22 },                               // «Сверху»: высота делится на масштаб; узкий угол — крыши высоких домов не лезут в кадр
   // «Сзади»: расстояние и высота камеры; у машины растут со скоростью; look — куда смотрит (вперёд, высота); side — плечо
-  car: { d: 7.7, dk: 2.3, h: 2.6, hk: 0.5, look: 6, ly: 1.15, fov: 56, fovK: 9 },
+  car: { d: 7.4, dk: 1.5, h: 2.6, hk: -0.35, look: 6, ly: 1.15, fov: 55, fovK: 21 }, // этап 26: на скорости угол шире, камера ниже — дорога летит навстречу
   boat: { d: 8.95, dk: 2.35, h: 3.0, hk: 0.5, look: 7, ly: 1.0, fov: 56, fovK: 8 },
   foot: { d: 4.14, h: 2.06, side: 0.55, look: 5, ly: 1.45, fov: 58 },
   // как быстро камера разворачивается за машиной (за катером, за героем); задним ходом — почти не разворачивается
@@ -83,7 +83,7 @@ export class CamView {
   track(dt, game, mode) {
     this.kick *= Math.exp(-dt * 6); // отдача гаснет: взгляд возвращается (этап 14)
     const h = game.hero; let want = this.yaw, rate = 0;
-    if (h.mode === 'car' && h.car) { const c = h.car; want = c.a + Math.PI; rate = (mode === 'chase' ? CAMV.turn.car : CAMV.turn.carF) * (c.vf < -0.5 ? CAMV.turn.rev : 1); }
+    if (h.mode === 'car' && h.car) { const c = h.car; let ca = c.a; if (mode === 'chase' && c.vf > 5) { const b = Math.atan2(c.vl || 0, c.vf); ca += clamp(b, -0.9, 0.9) * 0.55; } /* в заносе камера смотрит между носом и ходом машины (этап 26) */ want = ca + Math.PI; rate = (mode === 'chase' ? CAMV.turn.car : CAMV.turn.carF) * (c.vf < -0.5 ? CAMV.turn.rev : 1); }
     else if (h.mode === 'boat' && h.boat) { const b = h.boat; want = b.a + Math.PI; rate = CAMV.turn.boat * ((b.vf || 0) < -0.5 ? CAMV.turn.rev : 1); }
     else {
       const sp = Math.hypot(h.vx || 0, h.vz || 0);
@@ -123,9 +123,10 @@ export class CamView {
     } else { // сзади, от третьего лица; если сзади стена — камера ближе и чуть выше
       const yaw = this.yaw, Fx = -Math.sin(yaw), Fz = -Math.cos(yaw), Rx = Math.cos(yaw), Rz = -Math.sin(yaw), zk = clamp(game.S.set.zoom, 0.8, 1.3);
       const pk = e.aspect < 1 ? 1 / Math.sqrt(Math.max(0.35, e.aspect)) : 1; // телефон стоя: экран узкий — камера дальше
-      const P = foot ? CAMV.foot : h.mode === 'boat' ? CAMV.boat : CAMV.car, sf = v ? clamp(v.speed / 18, 0, 1) : 0;
+      const P = foot ? CAMV.foot : h.mode === 'boat' ? CAMV.boat : CAMV.car, sf = v ? Math.pow(clamp(v.speed / 27, 0, 1), 1.25) : 0;
       const px = v ? v.x : h.x, pz = v ? v.z : h.z, py = v ? y0 : (h.p && h.p.y) || 0;
-      const dist = (P.d + (P.dk || 0) * sf) * pk / zk, hgt = Math.min(3.4, (P.h + (P.hk || 0) * sf) * Math.sqrt(pk) / Math.sqrt(zk));
+      { const w = v && v.axS && h.mode === 'car' ? clamp(v.axS * 0.07, -0.75, 0.7) : 0; this.lag = (this.lag || 0) + (w - (this.lag || 0)) * (1 - Math.exp(-dt * 3.2)); this.sf = v ? sf : 0; } // газ — машина уходит вперёд от камеры, тормоз — камера догоняет
+      const dist = (P.d + (P.dk || 0) * sf + this.lag) * pk / zk, hgt = Math.min(3.4, (P.h + (P.hk || 0) * sf) * Math.sqrt(pk) / Math.sqrt(zk));
       let sx = (P.side || 0) * kf * Math.min(1, e.aspect);
       if (sx > 0) sx = Math.max(0, this.ray(px, pz, px + Rx * (sx + CAMV.gap), pz + Rz * (sx + CAMV.gap)) * (sx + CAMV.gap) - CAMV.gap); // справа стена — плечо меньше
       const ox = px + Rx * sx, oz = pz + Rz * sx; // пешком — через правое плечо (на узком экране — меньше)
@@ -140,6 +141,7 @@ export class CamView {
       const kd = this.camD, dd = hor * kd;
       _e.set(ox - Fx * dd + shx, Math.max(py + 0.35, cy + R0 * sth * kd + (1 - kd) * (foot ? 0.6 : 1.6)), oz - Fz * dd + shx * 0.6);
       { const T = U.uTpH.value, N = U.uTpN.value; T.set(px, py + (foot ? 1.0 : 0.8), pz, 1); N.set(dd > free + 0.05 ? 1 : 0, py, foot ? 0.6 : 1.3, foot ? 1.15 : 2.1); U.uTpM.value = foot ? 0.5 : (v.len || 4.4) * 0.5 + 0.3; }
+      if (v && h.mode === 'car' && sf > 0.45 && !(v.fly)) { const t = game.time, a = (sf - 0.45) * 0.05; _e.y += Math.sin(t * 47) * a * 0.5 + Math.sin(t * 31.7) * a * 0.4; _e.x += Math.sin(t * 38.3) * a * 0.4; } // на большой скорости камеру потряхивает
       O.eye = _e;
       _t.set(ox + Fx * LK * cth + game.camK.x * 0.5, cy - LK * sth, oz + Fz * LK * cth + game.camK.z * 0.5);
       // тень (этап 13.3): коробка тени — квадрат вокруг точки впереди; солнце видит её по диагонали, поэтому 120 м давали 188 м на 188 —

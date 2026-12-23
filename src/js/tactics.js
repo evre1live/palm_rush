@@ -99,7 +99,7 @@ export class Tactics {
       if ((T.look -= dt) <= 0) {
         T.look = lerp(TAC.look, R()); const back = T.role === 'back', hm = E.home;
         const cv = this.pick(u, h, { cx: hm ? hm.x : p.x, cz: hm ? hm.z : p.z, R: E.R || TAC.R + Math.min(3, T.fail) * 4, want: back ? Math.min(E.range * 1.25, E.d + 7) : Math.min(E.range * 0.72, Math.max(8, E.d * 0.9)), min: back ? E.d + 1 : TAC.minD, max: back ? 60 : E.range * 0.97, far: back ? 0.6 : 1 });
-        T.fail = cv ? 0 : T.fail + 1; /* рядом нечего — смотрит дальше */ if (cv) { T.cv = cv; T.st = 'run'; T.t = 0; T.n = 0; T.max = Math.round(lerp(TAC.moves, R())); }
+        T.fail = cv ? 0 : T.fail + 1; /* рядом нечего — смотрит дальше */ if (cv && !back && E.los && E.d < 10 && !T.stood && Math.hypot(cv.x - p.x, cv.z - p.z) > 7) { T.stood = true; T.look = 1.8 + R() * 1.2; /* герой в двух шагах, а укрытие далеко — сперва отстреливается стоя (этап 26) */ } else if (cv) { T.cv = cv; T.st = 'run'; T.t = 0; T.n = 0; T.max = Math.round(lerp(TAC.moves, R())); }
       }
       if (!T.cv) { if (eng) S.open += dt; this.ease(u, 0, dt); return false; }
     }
@@ -107,7 +107,7 @@ export class Tactics {
     if (T.st === 'run') {
       if (p.act === 'aim') { p.act = null; p.gun = 0; }
       if (dcv < 0.4) { T.st = cv.open ? 'peek' : 'hide'; T.t = 0; T.len = cv.open ? 3 : TAC.first + R() * 0.6; if (T.role === 'flank') T.role = 'side'; }
-      else { E.go(cv.x, cv.z, TAC.run); if (T.t > 6.5 || (T.t > 1.2 && u.stuck > 0.24 && R() < dt * 2)) { this.leave(u); T.look = 0.3; } }
+      else { E.go(cv.x, cv.z, TAC.run); if (E.los && u.cool <= -0.8 && E.d < 16 && Math.abs(Math.atan2(Math.sin(face - p.a), Math.cos(face - p.a))) < 0.9) E.fire(face); /* герой впереди — огрызается на бегу (этап 26) */ if (T.t > 6.5 || (T.t > 1.2 && u.stuck > 0.24 && R() < dt * 2)) { this.leave(u); T.look = 0.3; } }
     } else if (T.st === 'hide') {
       p.act = p.act === 'aim' ? null : p.act; p.gun = 0; this.settle(u, cv.x, cv.z, dt); p.a = turn(p.a, face, dt * 8); duck = cv.low ? TAC.duck : 0.12;
       if (T.supp > 0 && T.len < 3.4) T.len += dt * 0.8; // свистят пули — не высовывается

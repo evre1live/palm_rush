@@ -77,7 +77,7 @@ void main(){
 }`;
 // сборка кадра
 const FS_OUT = `precision highp float; varying vec2 vUv;
-uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom; uniform float uNight; uniform float uAspect; uniform float uVig; uniform float uGrade; uniform float uTime;
+uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom; uniform float uNight; uniform float uAspect; uniform float uVig; uniform float uGrade; uniform float uTime; uniform float uRush;
 uniform sampler2D tDepth; uniform float uRefl; uniform vec4 uHgt; uniform float uRefK; uniform float uRefMax; uniform vec3 uSky; uniform float uRain;
 uniform float uFlash; uniform float uMist; uniform vec3 uMistCol; uniform float uRays; uniform vec3 uRayCol; uniform vec3 uSunUV; uniform float uPersp; uniform float uDep; uniform vec2 uRayDir; uniform float uFilter;
 uniform vec4 uAir; uniform vec3 uAirB; uniform vec3 uSunD; uniform mat4 uInvP; uniform mat4 uPm; uniform vec3 uUpV; uniform mat4 uInvVP; uniform vec3 uCamP;
@@ -95,6 +95,8 @@ vec3 vpos(vec2 uv){ vec4 p = uInvP * vec4(uv * 2.0 - 1.0, texture2D(tDepth, uv).
 vec2 vproj(vec3 v){ vec4 q = uPm * vec4(v, 1.0); return q.xy / q.w * 0.5 + 0.5; }
 void main(){
   vec4 sc = texture2D(tScene, vUv); vec3 c = sc.rgb;
+  // скорость (этап 26): края кадра смазываются от середины; середина с машиной — резкая
+  if (uRush > 0.01) { vec2 dr = vUv - vec2(0.5, 0.52); float rr = smoothstep(0.3, 0.72, length(dr * vec2(1.0, 0.8))) * uRush; if (rr > 0.004) { vec3 s = min(c, vec3(4.0)); for (int i = 1; i < 6; i++) s += min(texture2D(tScene, vUv - dr * (float(i) * 0.016 * rr)).rgb, vec3(4.0)); c = mix(c, s / 6.0, min(1.0, rr * 3.0)); } }
   // Затенение в углах: буфер вдвое мельче кадра, поэтому берутся четыре его соседние точки и складываются с весами — по близости
   // на экране и по глубине (чужая глубина — за краем предмета — почти не в счёт: иначе вокруг машин и столбов был бы ореол).
   // Огни и неон не темнеют. uAO: сила, —, полточки кадра по x и y.
@@ -246,7 +248,7 @@ export class Post {
     this.mDown = mk(FS_DOWN, {});
     this.mUp = mk(FS_UP, { uGain: { value: 1 } }, true);
     this.mOut = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS_OUT, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
-      uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.2 }, uNight: { value: 0 }, uAspect: { value: 1 }, uVig: { value: 0.16 }, uGrade: { value: 1 }, uTime: { value: 0 },
+      uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.2 }, uNight: { value: 0 }, uAspect: { value: 1 }, uVig: { value: 0.16 }, uGrade: { value: 1 }, uTime: { value: 0 }, uRush: { value: 0 },
         tDepth: { value: null }, uRefl: { value: 0 }, uHgt: { value: new THREE.Vector4() }, uRefK: { value: 1 }, uRefMax: { value: 0.5 }, uSky: { value: new THREE.Color() }, uRain: U.uRain,
         uFlash: { value: 0 }, uMist: { value: 0 }, uMistCol: { value: new THREE.Color() }, uRays: { value: 0 }, uRayCol: { value: new THREE.Color() }, uSunUV: { value: new THREE.Vector3() }, uPersp: { value: 0 }, uDep: { value: 0 },
         uRayDir: { value: new THREE.Vector2(1, 0) }, uAir: { value: new THREE.Vector4() }, uAirB: { value: new THREE.Color() }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uFilter: { value: 0 },
@@ -322,7 +324,7 @@ export class Post {
     for (let i = 1; i < C.length; i++) this.pass(this.mDown, C[i - 1], C[i], 1, 1);
     for (let i = C.length - 1; i > 0; i--) this.pass(this.mUp, C[i], C[i - 1], 0.5, 0.5);
     u.tScene.value = this.rt.texture; u.tBloom.value = C[0].texture; u.uBloom.value = this.bloom * (1 + 0.4 * night); u.uNight.value = night; u.uAspect.value = w / h; u.uVig.value = this.vig * (1 + 0.8 * night); // ночью огни светятся шире, края кадра темнее
-    u.uGrade.value = this.grade; u.uTime.value = time || 0; // с этапа 8.3 эти два присваивания стояли за комментарием строкой выше и не работали: время в сборке кадра стояло (рябь луж и туман не двигались, зерно не менялось)
+    u.uGrade.value = this.grade; u.uRush.value = this.rush || 0; u.uTime.value = time || 0; // с этапа 8.3 эти два присваивания стояли за комментарием строкой выше и не работали: время в сборке кадра стояло (рябь луж и туман не двигались, зерно не менялось)
     // отражения в лужах: в классике высота точки по глубине и шаг луча — из матриц камеры (uRefl = 1);
     // в видах с перспективой (этап 12.2) луч идёт в пространстве камеры: нужны её проекция и «вверх» мира в её осях (uRefl = 2)
     const ortho = !!camera.isOrthographicCamera, rf = this.rt.depthTexture && U.uWetQ.value > 1.5 && U.uWet.value > 0.003;

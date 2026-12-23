@@ -36,6 +36,7 @@ import { WEAPONS, WORDER, THROWN, ARMOR_PRICE, rayCircle, rayCar, Fx, Pickups } 
 import { Nades } from './nades.js';
 import { Tactics } from './tactics.js';
 import { Flames } from './flames.js';
+import { Pursuit } from './pursuit.js';
 import { takeCand, takeStart, takeStep } from './stealth.js';
 import { DriveFx } from './drivefx.js';
 import { Knock, Crates, KNOCK, POT_BITS } from './wreck.js';
@@ -75,6 +76,10 @@ const FOOT_CAM = { idle: 1.74, walk: 1.64, run: 1.5, armed: 0.1, star: 0.05, sta
 export const COMBO = { wait: 1.0, list: [{ clip: 'jab', hit: 0.15, rate: 0.34, dmg: 10 }, { clip: 'box', hit: 0.15, rate: 0.36, dmg: 12 }, { clip: 'hook', hit: 0.16, rate: 0.44, dmg: 15, push: 1.8 }, { clip: 'kick', hit: 0.2, rate: 0.78, dmg: 26, push: 4.2 }] };
 const STOP = { kill: 0.05, punch: 0.045, bat: 0.07, boom: 0.1, crash: 0.07, runover: 0.05, k: 0.04 };
 // Отдача: на сколько метров камеру толкает назад выстрел; BOOM — прочь от взрыва рядом
+// поток вокруг героя (этап 26): want — машин в городе; near — сколько держать ближе R метров днём и ночью; ставятся в кольце ring, не на глазах;
+// far — дальше этого обычные машины переезжают ближе к герою. CRASH — удар сильнее v сбрасывает машину потока с её пути: дальше она — по физике
+export const FLOW = { want: 40, near: [9, 6], R: 80, ring: [66, 125], far: 215, every: 0.35 };
+export const CRASH = { v: 6, max: 6, out: [1.4, 3], hero: 15, slow: 0.35, slowT: 0.55 };
 const RELOAD_SND = { pistol: 'reload_pistol', smg: 'reload_pistol', shotgun: 'reload_shotgun', rifle: 'reload_rifle', sniper: 'reload_rifle' }; // этап 25
 const RECOIL = { pistol: 0.16, auto: 0.07, shotgun: 0.42, boom: 0.9 };
 export const HEAD = { y: 1.5, k: 3 }; // в голову (этап 14): выше 1,5 м над ногами, урон втрое
@@ -121,7 +126,7 @@ export class Game {
     this.R = rng(((Date.now() >>> 4) & 0xfffff) | 1);
     this.time = 0; this.cam = { x: 0, z: 0 }; this.zoom = 1; this.shake = 0; this.night = 0; this.seaK = 0; this.auto = null;
     this.peds = new Peds(this.people, this.world); this.peds.signals = this.signals;
-    this.traffic = new Traffic(scene, 34); this.traffic.signals = this.signals; this.traffic.addRiders(this.people);
+    this.traffic = new Traffic(scene, FLOW.want); this.traffic.signals = this.signals; this.traffic.addRiders(this.people);
     this.walkers0 = this.peds.walkers.length;
     this.lateQ = []; // отложенные события: удар доходит до цели, когда кулак или бита в движении до неё дошли (0.24.0)
     this.hero = new Player(this.people); this.hero.coverFind = (x, z, R, prev) => this.coverFind(x, z, R, prev); this.hero.vaultFind = (x, z, dx, dz, reach) => this.vaultFind(x, z, dx, dz, reach); // укрытие (этап 14.3), перелезание (этап 24)
@@ -150,6 +155,7 @@ export class Game {
       radio: k => this.radio(k), witness: (kind, x, z) => this.citizens.witness(kind, x, z), crime: (kind, x, z, force) => { if (!force) this.citizens.crime(kind, x, z); },
       bump: (p, vx, vz) => { const it = this.crates && this.crates.near(p.x, p.z, 0.45); if (it && this.crates.smash(it, vx, vz, this.fx)) { this.smashed(it, false); return true; } return false; },
       swatOut: c => { this.say('swat_shout', c.x, c.z, 1); this.ui.toast('Спецназ!', 2, 'bad'); } });
+    this.pursuit = new Pursuit(this); this.police.hooks.units = () => this.pursuit.count(); this.vehicles.onCrash = (c) => this.crashFx(c); // этап 26: погоня на колёсах, аварии
     this.tac = new Tactics(this); this.nades = new Nades(this); this.flames = new Flames(scene); this.police.hooks.tac = (ag, hero, dt, E) => this.tac.step(ag, hero, dt, E); this.police.hooks.tacOff = (ag) => this.tac.drop(ag); // этап 25: тактика стрелков, гранаты и огонь
     this.people.onThud = (x, z, k) => this.say('bodyfall', x, z, 0.35 + 0.65 * k); // тело упало
     this.gangs.spawn();
@@ -447,7 +453,7 @@ export class Game {
     const V = this.vehicles; if (this.hero.car) this.leaveCar(true); if (this.hero.boat) this.leaveBoat(true); this.fleet.reset();
     for (const c of [...V.list]) V.remove(c); for (const s of V.spots) { s.car = null; s.cool = 0; }
     this.police.clear(true); if (this.places.rob) this.places.endRob(false); this.halls.close(); this.places.bagT = 0; this.hero.p.look.bag = HERO_BAG; this.styleOn = null; this.applyStyle();
-    this.blocks.clear(); this.heli.off(); this.heli.cool = 0; this.citizens.reset(); this.shopAlarm = null; for (const G of this.gangs.list) { G.hostile = false; for (const a of G.members) { a.hostile = false; if (a.st === 'down') this.foes.revive(a); } }
+    this.pursuit.clear(); this.nades.clear(); this.blocks.clear(); this.heli.off(); this.heli.cool = 0; this.citizens.reset(); this.shopAlarm = null; for (const G of this.gangs.list) { G.hostile = false; for (const a of G.members) { a.hostile = false; if (a.st === 'down') this.foes.revive(a); } }
     this.missions.reset(); // дело и всё, что оно расставило (враги, машины-цели, люди), — убрать сразу
     this.places.syncBiz(); this.achQ.length = 0; // своё кафе не грабят: круг налёта прячется; очередь наград — с чистого листа (этап 10.3)
     for (const it of [...this.pickups.list]) if (!it.respawn && it.kind !== 'flam') this.pickups.remove(it);
@@ -699,6 +705,36 @@ export class Game {
     for (const q of [...this.traffic.cars]) { const d = Math.hypot(q.x - x, q.z - z); if (d < R + 1) { q.hp -= 85 * (1 - d / (R + 1)); if (q.hp <= 0) this.wreck(q); else if (!q.cop) q.panic = 8; } else if (d < 40 && !q.cop) q.panic = Math.max(q.panic, 5); }
     if (h.foot && !h.down && !o.inside) { const d = Math.hypot(h.x - x, h.z - z); if (d < R && !wall(h)) { this.hurtHero(90 * (1 - d / R) * (h.cover || h.crouch ? 0.7 : 1), x, z); if (!h.down) { const l = d || 1; h.knock((h.x - x) / l, (h.z - z) / l, 3 + 6 * K * (1 - d / R)); } } } // герой отлетает от взрыва (этап 14)
   }
+  // ---------- этап 26: поток рядом с героем, тяжёлые аварии ----------
+  // не видно ли точку камере: за кадром, за домом или далеко
+  unseen(x, z) {
+    const c = this.engine.camera, dx = x - c.position.x, dz = z - c.position.z; if (c.isOrthographicCamera) return Math.hypot(x - this.cam.x, z - this.cam.z) > 62;
+    const d = Math.hypot(dx, dz), f = VIEW.f, k = (dx * f.x + dz * f.z) / (d || 1); return d > 190 || k < 0.42 || rayHit(c.position.x, c.position.z, x, z, true) < 0.97;
+  }
+  // раз в треть секунды одна машина переезжает: издалека — ближе к герою, а если рядом с ним пусто — в кольцо вокруг него
+  flowNear(dt) {
+    if (this.flowOff || (this.flowT = (this.flowT || 0) - dt) > 0) return; this.flowT = FLOW.every; const T = this.traffic, h = this.hero; let near = 0, far = null, fd = 0;
+    for (const c of T.cars) { const d = Math.hypot(c.x - h.x, c.z - h.z); if (d < FLOW.R) near++; if (d > fd && d > 140 && T.plain(c) && (!c.cop || d > 260)) { fd = d; far = c; } }
+    this.flowN = near; if (!far) return; const want = this.halls.cur ? 4 : this.night > 0.6 ? FLOW.near[1] : FLOW.near[0]; if (near >= want + 3 || (near >= want && fd < FLOW.far)) return;
+    if (this.unseen(far.x, far.z)) T.move(far, h.x, h.z, FLOW.ring[0], near < want ? FLOW.ring[1] : 190, (x, z) => this.unseen(x, z), near < want ? 0.8 : 0.4);
+  }
+  // встречная или обогнанная машина пронеслась вплотную: свист мимо уха; трётся бортом — скрежет
+  passBy(dt) {
+    const h = this.hero, car = h.car; if (!car || car.speed < 9) return; const T = this.traffic;
+    const chk = (c, vx, vz) => { const dx = c.x - car.x, dz = c.z - car.z; if (dx * dx + dz * dz > 42 || (c.nmT || 0) > this.time) return; const rel = Math.hypot(vx - car.vx, vz - car.vz), fx = Math.sin(car.a), fz = Math.cos(car.a), al = Math.abs(dx * fx + dz * fz), la = dx * fz - dz * fx; if (rel < 12 || al > 2.2 || Math.abs(la) > 4.2 || (c.bumped || 0) > 0) return; c.nmT = this.time + 2.5; const k = clamp((rel - 8) / 22, 0.2, 1) * clamp(1.6 - (Math.abs(la) - 1.9) * 0.45, 0.35, 1); this.sound.play('passby', k, clamp(-la / 3, -1, 1)); this.S.stats.near = (this.S.stats.near || 0) + 1; };
+    for (const c of T.cars) chk(c, c.fx * c.v, c.fz * c.v); for (const c of this.vehicles.list) if (c !== car) chk(c, c.vx, c.vz); void dt;
+  }
+  canCrash(c) { return this.traffic.plain(c) || (c.cop && c.hot && !c.halt && !(c.out > 0) && !c.swat); }
+  // машина потока после тяжёлого удара: летит и крутится по физике, водитель вылезает и ругается или бежит
+  crashOff(c, v, push) {
+    if (!this.canCrash(c)) return null; const V = this.vehicles, cop = c.cop, hit = c.hitFrom || { x: c.x, z: c.z }, car = V.adopt(c, this.traffic); car.crashed = true; car.haz = true; car.keep = V.time + 40; car.awake = 4;
+    if (push) { car.vx += clamp(push.x, -16, 16); car.vz += clamp(push.z, -16, 16); car.yr = clamp(push.r, -5, 5); } const dx = hit.x - car.x, dz = hit.z - car.z, l = Math.hypot(dx, dz) || 1; car.impact = v; car.hit = { x: hit.x, z: hit.z, nx: dx / l, nz: dz / l }; car.hurt((v - 5) * 3.4); if (car.dent) car.dent(car.hit, v); this.carfx.impact(car);
+    this.S.stats.crashes = (this.S.stats.crashes || 0) + 1; this.fx.dust(car.x, car.z, 1.2); const L = V.list.filter(q => q.crashed && q !== this.hero.car); if (L.length > CRASH.max) { const o = L.sort((a, b) => Math.hypot(b.x - this.hero.x, b.z - this.hero.z) - Math.hypot(a.x - this.hero.x, a.z - this.hero.z))[0]; if (this.unseen(o.x, o.z) || Math.hypot(o.x - this.hero.x, o.z - this.hero.z) > 70) V.remove(o); }
+    this.later(CRASH.out[0] + this.R() * (CRASH.out[1] - CRASH.out[0]), () => { if (car.gone || car.dead || car === this.hero.car || Math.hypot(car.x - this.hero.x, car.z - this.hero.z) > 75) return; this.eject(car, cop); if (cop && this.police.stars > 0) this.eject({ x: car.x, z: car.z, a: car.a + Math.PI, wid: car.wid }, true); });
+    return car;
+  }
+  // удар чужих машин (этап 26): звук, искры, фары
+  crashFx(c) { const v = c.impact, k = this.vol(c.x, c.z, 60); if (k <= 0 || (c.crT || 0) > this.time) return; c.crT = this.time + 0.12; this.sound.play(v > 9 ? 'crash_big' : 'crash', k * clamp(v / 9, 0.15, 1), this.pan(c.x, c.z)); if (c.hit) this.dfx.sparks(c.hit.x, c.hit.z, c.hit.nx, c.hit.nz, clamp(v / 10, 0.2, 1), 0); this.carfx.impact(c); }
   // ---------- этап 25: граната, бутылка, огонь, перезарядка ----------
   // машина, в кузове которой (или ближе pad) точка
   carAt(x, z, pad = 0) { for (const c of this.vehicles.list) if (!c.gone && Math.abs(c.x - x) < 5 && Math.abs(c.z - z) < 5 && this.distCar(c, x, z) <= pad) return c; for (const c of this.traffic.cars) if (Math.abs(c.x - x) < 6 && Math.abs(c.z - z) < 6 && this.distCar(c, x, z) <= pad) return c; return null; }
@@ -859,7 +895,7 @@ export class Game {
     if (kind === 'ped') { if ((killed = this.peds.hurt(ref, dmg, h.x, h.z, 'shot', head))) this.hitStop(STOP.kill); this.fx.bonk(hx, head ? r.y : 1.2, hz); }
     else if (kind === 'cop') { if ((killed = this.police.hurt(ref, dmg, h.x, h.z, head))) { this.copDown(ref); this.hitStop(STOP.kill); } else this.police.crime('hitcop', hx, hz, true); this.fx.bonk(hx, head ? r.y : 1.2, hz); }
     else if (kind === 'tcar') { ref.hp -= W.dmg * 0.55; this.fx.impact(hx, 0.9, hz, -dx, -dz, true); this.breakGlass(ref, hx, hz, dx, dz); if (ref.cop) this.police.crime('copcar', hx, hz, true); else ref.panic = Math.max(ref.panic, 7); if (ref.hp <= 0) this.wreck(ref); if (this.R() < 0.4) this.sound.play('ping', 0.6 * this.vol(hx, hz), this.pan(hx, hz)); }
-    else if (kind === 'car') { ref.hurt(W.dmg * 0.55); ref.awake = Math.max(ref.awake, 0.3); this.fx.impact(hx, 0.9, hz, -dx, -dz, true); this.breakGlass(ref, hx, hz, dx, dz); if (this.R() < 0.4) this.sound.play('ping', 0.6 * this.vol(hx, hz), this.pan(hx, hz)); }
+    else if (kind === 'car') { if (ref.copCar && ref.ai) this.police.crime('copcar', hx, hz, true); ref.hurt(W.dmg * 0.55); ref.awake = Math.max(ref.awake, 0.3); this.fx.impact(hx, 0.9, hz, -dx, -dz, true); this.breakGlass(ref, hx, hz, dx, dz); if (this.R() < 0.4) this.sound.play('ping', 0.6 * this.vol(hx, hz), this.pan(hx, hz)); }
     else if (kind === 'wall') this.wallShot(hx, wy, hz, dx, dz);
     else if (kind === 'prop') this.propShot(ref, hx, hz, dx, dz);
     else if (kind === 'case') this.halls.smash(ref, dx, dz);
@@ -1136,12 +1172,14 @@ export class Game {
     } else if (h.mode === 'car') {
       const car = h.car, dyn = this._dyn || (this._dyn = []); dyn.length = 0; for (const q of T.dyn) dyn.push(q); V.dynFor(car, dyn);
       car.wet = this.weather.wet; car.update(dt, car.onFire && car.burn < 1.2 ? COAST : inp, dyn);
+      if (car.bash > 0) { const by = car.bashBy; if (car.bash > car.impact) { car.impact = car.bash; car.hit = car.bashAt; car.impactTag = 'car'; if (car.bash > 3.3 && car.hit) car.dent(car.hit, car.bash); } if (by && by.copCar) this.pursuit.hitHero(by, car.bash); car.bash = 0; } // ударили в машину героя (этап 26)
       h.x = car.x; h.z = car.z; h.a = car.a; h.speed = car.speed; h.still = car.still; h.cool = Math.max(0, h.cool - dt); h.aimHold = Math.max(0, h.aimHold - dt);
       if (car.sunk) { V.remove(car); this.carSunk(car); }
       else {
         if (!car.fly && (this.landT = (this.landT || 0) - dt) <= 0) { this.landT = 0.4; if (surfaceR(car.x, car.z) !== 'water') { this.lastLand.x = car.x; this.lastLand.z = car.z; } }
         if (car.impact > 2.2) {
-          const k = clamp(car.impact / 9, 0.15, 1); snd.play('crash', k); this.shake = Math.max(this.shake, k * 0.5); if (car.hit) this.dfx.sparks(car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, k, 0);
+          const k = clamp(car.impact / 9, 0.15, 1); if (car.impact > 10) snd.play('crash_big', clamp(car.impact / 16, 0.6, 1)); else snd.play('crash', k); if (car.impact < 4 && car.impactTag === 'car' && car.speed > 5 && (this.scrT || 0) < this.time) { this.scrT = this.time + 0.7; snd.play('scrape', 0.7); } this.shake = Math.max(this.shake, k * 0.5); if (car.hit) this.dfx.sparks(car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, k, 0);
+          if (car.impact > CRASH.hero) { this.slowMo(CRASH.slow, CRASH.slowT); this.shake = Math.max(this.shake, 0.9); car.haz = true; if (car.hit) for (let i = 0; i < 3; i++) this.fx.dust(car.hit.x, car.hit.z, 1.6); } // тяжёлая авария: время вязнет (этап 26)
           if (car.impact > 7) { this.hitStop(STOP.crash); if (car.hit) this.breakGlass(car, car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, car.impact > 11 ? 1 : 0.5); }
           if (car.impact > 5) { car.hurt((car.impact - 5) * 3.2); if (car.impact > 12) this.hurtHero((car.impact - 12) * 2.2, car.x, car.z); }
           if (car.impactTag === 'b' && car.impact > SHOPGLASS.v && car.hit) { const W = this.shopGlass.find(car.hit.x, null, car.hit.z, 1.2, 0.6); if (W) this.glassOut(W, -car.hit.nx, -car.hit.nz, clamp(car.impact / 10, 0.5, 1)); } // в витрину — стекло вдребезги (этап 12)
@@ -1199,15 +1237,19 @@ export class Game {
     { const ob = T.obst; ob.length = 0; if (h.mode === 'car') ob.push(h.car); else if (!h.down) ob.push(h);
       for (const c of V.list) { if (c === h.car) continue; if ((c.roadT = (c.roadT || 0) - dt) <= 0) { c.roadT = 1; c.onRoad = surfaceR(c.x, c.z) === 'road'; } if (c.onRoad) ob.push(c); } }
     T.update(dt, h, this.peds);
-    for (const c of [...T.cars]) if (c.hitV > 0) { const v = c.hitV; c.hitV = 0; this.carfx.trafficHit(c, v); if (v > 2.5) { c.hp -= (v - 2.5) * 4.5; if (!c.cop) c.panic = Math.max(c.panic, 4 + v * 0.3); this.police.crime(c.cop ? 'copcar' : 'hitcar', c.x, c.z); if (c.hp <= 0) this.wreck(c); } }
+    for (const c of [...T.cars]) if (c.hitV > 0) { const v = c.hitV, push = c.push, by = c.hitCar, mine = !by || by === h.car; c.hitV = 0; c.push = null; c.hitCar = null; this.carfx.trafficHit(c, v); if (!mine) { if (v > CRASH.v) this.crashOff(c, v, push); else if (!c.cop) c.panic = Math.max(c.panic, 3); continue; }
+      if (v > CRASH.v && c.hp > (v - 2.5) * 4.5 && this.canCrash(c)) { this.police.crime(c.cop ? 'copcar' : 'hitcar', c.x, c.z); this.crashOff(c, v, push); continue; } // тяжёлый удар: дальше — по физике (этап 26)
+      if (v > 2.5) { c.hp -= (v - 2.5) * 4.5; if (!c.cop) c.panic = Math.max(c.panic, 4 + v * 0.3); this.police.crime(c.cop ? 'copcar' : 'hitcar', c.x, c.z); if (c.hp <= 0) this.wreck(c); } }
     for (const e of T.events) { const k = this.vol(e.x, e.z, 50); if (k > 0.05) snd.play('honk', k, this.pan(e.x, e.z)); } T.events.length = 0;
     if ((this.refillT -= dt) <= 0) {
       this.refillT = 1.5;
       // затор за кадром не должен стоять вечно: кто простоял дольше сорока секунд вдали от героя — уезжает из города, на его место приедет другой
       for (const c of [...T.cars]) if ((c.idle || 0) > 40 && !c.hot && !c.job && !(c.out > 0) && Math.hypot(c.x - h.x, c.z - h.z) > 62) T.removeCar(c);
-      if (T.cars.filter(c => !c.extra).length < T.want) T.refill(h.x, h.z, 105, T.cars.filter(c => c.cop && !c.extra).length < this.police.base);
+      if (T.cars.filter(c => !c.extra).length < T.want && !this.flowOff && T.cars.filter(c => c.cop && !c.extra).length >= this.police.base) { const q = T.spot(h.x, h.z, FLOW.ring[0], 170, (x, z) => this.unseen(x, z), 0.6); if (q) { const c = T.spawnCar(T.protos[Math.floor(this.R() * T.protos.length)], false, q.e, q.from, q.s, q.lane); if (T.people && c.seats) c.riders = [T.people.addRider(c, 0, { seed: 1 + Math.floor(this.R() * 1e9) })]; } }
+      else if (T.cars.filter(c => !c.extra).length < T.want) T.refill(h.x, h.z, 105, T.cars.filter(c => c.cop && !c.extra).length < this.police.base);
     }
-    V.update(dt, h.x, h.z, h.car, T.dyn);
+    this.flowNear(dt); this.passBy(dt); T.wide = this.pursuit.units.length > 0; V.more = this.pursuit.units.length + 3; V.wet = this.weather.wet;
+    V.update(dt, h.x, h.z, h.car, T.dyn); this.pursuit.update(dt, h);
     { let bl = 0, bp = 0; // огонь: вспышка, когда машина загорелась, потом треск — громче у ближней горящей (этап 5)
       for (const c of V.list) {
         if (!(c.burn > 0)) c.fireSaid = false;

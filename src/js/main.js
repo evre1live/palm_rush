@@ -330,6 +330,7 @@ async function boot() {
     sound.space(st === 'play' && game.underBridge() ? 'bridge' : 'open'); // под мостом звук глуше (этап 18)
     const ng = game.night, wx = game.weather, at = game.atmos;
     // звук: мотор, море, дождь
+    sound.wind(st === 'play' && !game.hero.down ? (car ? Math.max(0, (car.speed - 9) / 19) ** 1.4 : game.hero.boat ? Math.max(0, (game.hero.boat.speed - 9) / 18) ** 1.4 * 0.8 : 0) : 0); // ветер на скорости (этап 26)
     if (st === 'play' && car) { sound.boat(0, 0, false); sound.engine(car.speed / car.P.vmax, input.abs ? input.abs.mag : (Math.abs(car.speed) < 1 || input.thr * car.vf > 0 ? Math.abs(input.thr) : 0), car.skid, true); }
     else if (st === 'play' && h.boat) { const b = h.boat; sound.boat(Math.min(1, b.speed / b.S.vmax * 1.1), input.abs ? input.abs.mag : Math.abs(input.thr), true); } // мотор катера (этап 8; своя запись — этап 9)
     else { sound.engine(0, 0, 0, false); sound.boat(0, 0, false); }
@@ -346,6 +347,7 @@ async function boot() {
     for (const e of wx.events) { if (e === 'thunder') { if (live) at.strike(null); } else if (st === 'play') ui.toast(e === 'start' ? 'Пошёл дождь: дорога скользкая' : 'Дождь кончился', 2.6); } wx.events.length = 0;
     for (const e of at.events) if (e.t === 'thunder' && live) sound.play('thunder', 0.3 + 0.7 * e.k, Math.random() * 1.4 - 0.7); at.events.length = 0;
     engine.setFlash(at.flash); engine.sky.bolt(at.bolt);
+    engine.post.rush = st === 'play' && camv.mode === 'chase' && game.hero.mode === 'car' && engine.quality !== 'min' && engine.quality !== 'low' ? Math.max(0, Math.min(1, (game.hero.car.speed - 13) / 15)) : 0; // смаз по краям на скорости (этап 26)
     { const F = engine.post.fx, n = engine.night; F.flash = at.flash; F.mist = at.mist; F.rays = at.rays; F.sun.copy(engine.sunDir);
       F.mistCol.setRGB(0.82 + (0.1 - 0.82) * n, 0.74 + (0.09 - 0.74) * n, 0.75 + (0.15 - 0.75) * n); F.rayCol.setRGB(0.98, 0.5, 0.36).multiplyScalar(0.34 * (1 - 0.6 * n)); }
     // камера

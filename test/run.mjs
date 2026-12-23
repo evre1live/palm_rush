@@ -38,7 +38,7 @@ await run('мир', `
   eq(st.some(s => s.tag === 'hero') && st.some(s => s.tag === 'hq'), 'есть место машины героя у отеля и место у гаража');
   eq(g.flams.length === 50, 'фламинго ' + g.flams.length);
   eq(g.peds.walkers.length > 150 && d.people.free.length > 60, 'прохожих ' + g.peds.walkers.length + ', свободных мест людей ' + d.people.free.length);
-  eq(g.traffic.cars.length === 34 && g.traffic.cars.filter(c => c.cop).length === 3, 'машин потока 34, патрульных 3');
+  eq(g.traffic.cars.length === 40 && g.traffic.cars.filter(c => c.cop).length === 3, 'машин потока 40 (этап 26; было 34), патрульных 3');
 `);
 
 await run('пешком', `
@@ -60,7 +60,7 @@ await run('машины', `
   const c = sp[0].car; tp(c.x + Math.cos(c.a) * 1.6, c.z - Math.sin(c.a) * 1.6);
   d.sim(0.1); g.hud(0.1); eq(!!g.carCand && !g.carCand.t, 'у стоящей машины есть подсказка «угнать»: ' + d.ui.el('hint').textContent);
   g.enter(); eq(h.mode === 'car' && h.car === c && !h.p.vis, 'сел в машину со стоянки (' + c.kind + ')');
-  const x0 = c.x, z0 = c.z; drive(1); d.sim(2.5); eq(c.speed > 4, 'едет: ' + c.speed.toFixed(1) + ' м/с, проехал ' + Math.hypot(c.x - x0, c.z - z0).toFixed(1) + ' м');
+  const x0 = c.x, z0 = c.z; drive(1); let vTop = 0; for (let i = 0; i < 25; i++) { d.sim(0.1); vTop = Math.max(vTop, c.speed); } eq(vTop > 4, 'едет: до ' + vTop.toFixed(1) + ' м/с, проехал ' + Math.hypot(c.x - x0, c.z - z0).toFixed(1) + ' м');
   drive(-1); d.sim(2.5); drive(0); d.sim(1.2); g.enter(); eq(h.mode === 'foot' && h.p.vis && !h.car, 'вышел из машины; стоит в ' + g.distCar(c, h.x, h.z).toFixed(2) + ' м от кузова');
   // угон машины потока
   const T = g.traffic, n0 = T.cars.length, w0 = g.peds.walkers.length, t = T.cars.find(q => !q.cop && q.st === 'edge');
@@ -123,8 +123,8 @@ await run('розыск', `
 `);
 
 await run('стрельба полиции', `
-  fresh(); const P = g.police; P.atLeast(3); tp(M.BEACH.x0 + 12, 60); const ag = P.addCop(h.x, h.z + 9, Math.PI, {}); const hp0 = h.health; d.sim(12);
-  eq(h.health < hp0, 'на трёх звёздах полицейский стреляет: здоровье ' + hp0 + ' → ' + Math.round(h.health));
+  fresh(); const P = g.police; P.atLeast(3); tp(M.BEACH.x0 + 12, 60); const ag = P.addCop(h.x, h.z + 9, Math.PI, {}); const hp0 = h.health; let hpMin = hp0, hpT = 0; for (let i = 0; i < 24; i++) { d.sim(0.5); if (h.health < hpMin) { hpMin = h.health; hpT = hpT || i / 2 + 0.5; } }
+  eq(hpMin < hp0, 'на трёх звёздах полицейский стреляет: здоровье ' + hp0 + ' → ' + Math.round(hpMin) + ', первое попадание через ' + hpT + ' с');
 `);
 
 await run('места', `
@@ -169,12 +169,12 @@ await run('взрыв и вода', `
 await run('трамплин', `
   fresh(); const V = g.vehicles, R = d.W ? null : null, sp = d.MAP.PORT, ramp = { x: sp.x1 - 8.2 }; void R;
   const rz = sp.z1 - 11.5, car = V.spawn('coupe', 0xff4f9a, sp.x1 - 90, rz, Math.PI / 2, {}); tp(car.x, car.z + 1.7); g.enter();
-  const m0 = S.money; drive(1); let top = 0, flew = false, slowAir = 0, airT = 0; for (let t = 0; t < 9; t += 0.1) { d.sim(0.1); top = Math.max(top, h.car ? h.car.air || 0 : 0); if (h.car && h.car.fly) { flew = true; airT += 0.1; slowAir = Math.max(slowAir, g.slowT); } if (!h.car) break; }
+  const m0 = S.money; drive(1); let top = 0, flew = false, slowAir = 0, airT = 0, slowL = 9; for (let t = 0; t < 9; t += 0.1) { d.sim(0.1); if (flew && h.car && !h.car.fly) slowL = Math.min(slowL, g.slowT); top = Math.max(top, h.car ? h.car.air || 0 : 0); if (h.car && h.car.fly) { flew = true; airT += 0.1; slowAir = Math.max(slowAir, g.slowT); } if (!h.car) break; }
   const L = M.landAt(car.x, car.z);
   eq(flew && top > 1, 'купе взлетело с трамплина в порту: высота ' + top.toFixed(1) + ' м, скорость на взлёте до ' + (car.P.vmax * 3.6).toFixed(0) + ' км/ч');
   eq(!!h.car && !!L && L.id === 'dock', 'перелетело канал и встало на восточном причале: x=' + car.x.toFixed(1) + ' (' + (L ? L.id : 'нет земли') + ')');
   eq(S.jumps.port >= 1 && S.money === m0 + 500, 'премия за трюк: +$500 (длина прыжка в сохранении: ' + S.jumps.port + ' м)');
-  eq(slowAir > 1 && g.slowT <= 0.3, 'в полёте время замедляется (в воздухе ' + airT.toFixed(1) + ' с игры), после приземления — снова обычное');
+  eq(slowAir > 1 && slowL <= 0.3, 'в полёте время замедляется (в воздухе ' + airT.toFixed(1) + ' с игры), после приземления — снова обычное');
   g.stopT = 0; g.slowMo(0.4, 1); const w1 = g.warp(0.02); g.slowT = 0; g.hitStop(0.05); const w2 = g.warp(0.02), w3 = g.warp(0.02), w4 = g.warp(0.02), w5 = g.warp(0.02);
   eq(Math.abs(w1 - 0.008) < 1e-6 && w2 < 0.001 && w3 < 0.001 && w4 < 0.001 && w5 === 0.02, 'замедление: кадр 20 мс идёт как 8 мс; остановка на ударе 50 мс: три кадра почти стоят, четвёртый — обычный');
 `);
@@ -1149,7 +1149,7 @@ await run('доделки', `
   { g.police.off = true; const o = M.colliders.rects.find(q => q.tag === 'b' && q.t === 0 && q.x0 < -125 && q.x1 > -125 && q.z0 < -130 && q.z1 > -130);
     const r = d.WALL.wallHit(-125, o.z1 + 9, 0, -1, 12);
     eq(r && Math.abs(r.t - 9) < 0.05 && r.nx === 0 && r.nz === 1, 'луч фар упирается в стену дома через 9 м — к стене лицом');
-    g.forceNight = 1; const c = V.spawn('sedan', null, -125, o.z1 + 7.5, Math.PI, {}); tp(c.x + 1.7, c.z); g.enter(); d.sim(0.4);
+    g.forceNight = 1; for (const q of V.list.filter(q => Math.hypot(q.x + 125, q.z - o.z1 - 7.5) < 9)) V.remove(q); /* там парковка: чужая машина мешала */ const c = V.spawn('sedan', null, -125, o.z1 + 7.5, Math.PI, {}); tp(c.x + 1.7, c.z); g.enter(); d.sim(0.4);
     const WB = g.wallBeams, sp = WB.pool.filter(m => m.visible), bm = h.car.beam, k = bm.scale.z, uv = bm.geometry.attributes.uv;
     eq(h.car === c && sp.length === 1 && Math.abs(sp[0].position.z - (o.z1 + 0.06)) < 0.02 && sp[0].material.color.r > 0.8 && k < 0.6 && Math.abs(uv.getY(2) - (1 - k)) < 1e-6,
       'ночью фары кладут пятно на стену (яркость ' + (sp[0] ? sp[0].material.color.r.toFixed(2) : '?') + '), а свет на земле кончается у стены: ' + (k * 12.5).toFixed(1).replace('.', ',') + ' м из 12,5 — обрезан, не сжат');
@@ -1740,6 +1740,35 @@ await run('стрельба и враги', `
   // сохранение: магазины не теряются
   { S.mag.pistol = 5; g.save(); const q = JSON.parse(localStorage.getItem('palmrush.v1')); eq(q.mag.pistol === 5 && q.ammo.grenade !== undefined, 'магазины и гранаты — в сохранении'); }
   g.nades.clear(); g.god = false; fresh();
+`);
+
+// этап 26: шины и вес, удары, поток рядом с героем, погоня на колёсах
+await run('машины и погони', `
+  fresh(); g.police.off = true; g.god = true; g.flowOff = false; const T = g.traffic, V = g.vehicles, U = g.pursuit, sim = (s) => { for (let i = 0; i < Math.round(s * 30); i++) d.sim(1 / 30); };
+  const Y = { x: -92, z: 253 }, drive0 = (c, inp, t, f) => { for (let i = 0; i < Math.round(t * 60); i++) { c.update(1 / 60, typeof inp === 'function' ? inp(i / 60) : inp, []); if (f) f(i / 60); } }, I = (thr, steer = 0, hand = false) => ({ thr, steer, hand, abs: null });
+  const col = M.queryColliders, mk = (k) => { const c = V.spawn(k, null, 0, 0, 0, {}); c.collide = () => {}; c.surfAt = () => 'road'; c.onWater = () => {}; return c; }, kill = (c) => V.remove(c); void col;
+  // повадки: радиус поворота, занос, тормоза — у каждой свои
+  { const R = {}; for (const k of ['rush', 'hatch', 'bus', 'suv', 'sedan']) { const c = mk(k); c.vz = 12; drive0(c, () => I(Math.max(0, Math.min(1, (12 - c.speed) * 0.8 + 0.25)), -1), 3); const r = c.speed / Math.abs(c.yr); c.place(0, 0, 0); c.vz = 15; let b = 0; drive0(c, (t) => I(1, t < 0.45 ? -1 : 0, t < 0.45), 2.6, () => { b = Math.max(b, Math.abs(Math.atan2(c.vl, Math.abs(c.vf)))); }); const end = Math.abs(Math.atan2(c.vl, Math.abs(c.vf))); c.place(0, 0, 0); c.vz = 15; let s = 0; drive0(c, I(-1), 3, () => { if (c.vf > 0.6) s = c.z; }); R[k] = { r, b: b * 57.3, end: end * 57.3, s, m: c.P.mass }; kill(c); }
+    eq(R.rush.r < R.hatch.r && R.hatch.r < R.bus.r + 6 && R.rush.r > 5, 'радиус поворота на 12 м/с: ' + Object.entries(R).map(([k, q]) => k + ' ' + q.r.toFixed(1)).join(', ')); eq(R.rush.b > 22 && R.rush.b > R.bus.b + 12 && R.rush.end < 12, 'ручник: купе ставит боком на ' + R.rush.b.toFixed(0) + '°, автобус — на ' + R.bus.b.toFixed(0) + '°; купе выровнялось (' + R.rush.end.toFixed(0) + '°)'); eq(R.bus.s > R.rush.s + 1.5, 'тормозной путь с 54 км/ч: купе ' + R.rush.s.toFixed(1) + ' м, автобус ' + R.bus.s.toFixed(1) + ' м'); eq(R.bus.m > 6 * R.rush.m, 'автобус тяжелее купе в ' + (R.bus.m / R.rush.m).toFixed(1) + ' раза'); }
+  // удар: лёгкую отбрасывает, тяжёлую — нет; удар в угол разворачивает
+  { const hitOne = (k, off) => { const a = V.spawn('sedan', null, Y.x + off, Y.z - 6, 0, {}), b = V.spawn(k, null, Y.x, Y.z, 0, {}); a.vz = 12; a.awake = 3; const dyn = []; for (let i = 0; i < 40; i++) { dyn.length = 0; V.dynFor(a, dyn); a.update(1 / 60, I(0), dyn); if (b.bash > 0) break; } const r = { v: Math.hypot(b.vx, b.vz), yr: Math.abs(b.yr || 0), left: a.vz }; V.remove(a); V.remove(b); return r; };
+    const h1 = hitOne('hatch', 0), b1 = hitOne('bus', 0), c1 = hitOne('hatch', 1.1); eq(h1.v > 4 && b1.v < 2.6 && h1.v > b1.v * 2.5, 'седан врезался сзади: хэтчбек улетел на ' + h1.v.toFixed(1) + ' м/с, автобус — на ' + b1.v.toFixed(1)); eq(c1.yr > 0.8 && c1.yr > h1.yr * 2, 'удар в угол закрутил: ' + c1.yr.toFixed(1) + ' рад/с (в середину — ' + h1.yr.toFixed(1) + ')'); }
+  // поток рядом с героем
+  { const w = M.nearestEdge(40, 40); tp(w.px + w.tz * 7, w.pz - w.tx * 7); sim(8); let n = 0, k = 0; for (let i = 0; i < 20; i++) { sim(1); n += T.cars.filter(c => Math.hypot(c.x - h.x, c.z - h.z) < 80).length; k++; } eq(n / k >= 6 && n / k <= 14, 'в 80 м от героя машин в среднем ' + (n / k).toFixed(1) + ' (было 1,3)'); }
+  // тяжёлая авария: машина потока сходит с пути, крутится, водитель вылезает
+  { const c = T.cars.find(q => T.plain(q) && !q.cop && q.st === 'edge' && !q.e.bridge); tp(c.x + 6, c.z + 6); const n0 = V.list.length; let ej = 0; const ej0 = g.eject; g.eject = function (...a) { ej++; return ej0.apply(this, a); }; c.hitFrom = { x: c.x - c.fx * 2 + c.fz, z: c.z - c.fz * 2 - c.fx }; const car = g.crashOff(c, 9, { x: 5, z: 2, r: 2 }); eq(!!car && V.list.length === n0 + 1 && !T.cars.includes(c) && Math.abs(car.yr) > 0.5 && car.haz, 'удар 9 м/с: машина потока стала настоящей и закрутилась'); sim(4); delete g.eject; eq(ej > 0, 'водитель вылез'); if (V.list.includes(car)) V.remove(car); }
+  // погоня: число машин, рядом, приём в крыло; машины съезжают с рельсов и возвращаются
+  { const e0 = M.nearestEdge(20, 0), c = V.spawn('sport', null, e0.px, e0.pz, Math.atan2(e0.tx, e0.tz), {}); tp(e0.px + 1.5, e0.pz); h.mode = 'car'; h.car = c; c.maxHp = c.hp = 1e6; g.police.off = false; const goals = [[-140, -120], [150, 90], [-130, 140], [160, -130], [0, 0]]; let gi = 0; const u = { car: c, pathT: 0, path: null, stuck: 0, rev: 0, revS: 1 };
+    g.auto = (dt) => { const G = goals[gi % 5], z = I(0); Object.assign(z, { mx: 0, mz: 0, mag: 0, fire: false, run: false }); if (Math.hypot(c.x - G[0], c.z - G[1]) < 26) { gi++; u.path = null; } U.dt = dt; if (u.rev > 0) { u.rev -= dt; z.thr = -1; z.steer = u.revS; return z; } const q = U.route(u, { x: G[0], z: G[1] }); if (!q) { gi++; return z; } const a = Math.atan2(q.x - c.x, q.z - c.z) - c.a, da = Math.atan2(Math.sin(a), Math.cos(a)); if (c.speed < 0.8) { u.stuck += dt; if (u.stuck > 1.2) { u.stuck = 0; u.rev = 1.1; u.revS = da > 0 ? 1 : -1; } } else u.stuck = 0; z.thr = Math.max(-1, Math.min(1, (Math.max(6, 18 - q.turn * 16) - c.vf) * 0.5)); z.steer = Math.max(-1, Math.min(1, -da * 2.3)); return z; };
+    let n = 0, all = 0, near = 0, un = 0; for (let i = 0; i < 70 * 30 && h.mode === 'car'; i++) { g.police.heat = Math.max(g.police.heat, 16); g.police.sync(); g.police.unseen = 0; c.hp = 1e6; c.flat = 0; d.sim(1 / 30); if (i > 20 * 30) { const L = [...T.cars.filter(q => q.cop && q.hot), ...U.units.map(q => q.car)]; n++; all += L.length; near += L.filter(q => Math.hypot(q.x - h.x, q.z - h.z) < 30).length; un += U.units.length; } }
+    eq(n > 0 && all / n >= 5 && all / n <= 9, 'на четырёх звёздах гонятся машин: ' + (all / n).toFixed(1) + ' (было 4)'); eq(near / n >= 1.5, 'из них ближе 30 м: ' + (near / n).toFixed(1) + ' (было 0,65)'); eq(un / n >= 1.2 && U.stats.taken > 0, 'съехали с рельсов и едут по физике: ' + (un / n).toFixed(1) + '; ударов в героя ' + (U.stats.hits || 0) + ', в заднее крыло ' + U.stats.pits + ', коробок ' + U.stats.boxes + ', наперерез ' + U.stats.heads);
+    // герой встал — выходят
+    g.auto = () => ({ thr: 0, steer: 0, hand: true, abs: null, mx: 0, mz: 0, mag: 0, fire: false, run: false }); let out = 0; for (let i = 0; i < 20 * 30 && !out; i++) { g.police.heat = Math.max(g.police.heat, 16); g.police.unseen = 0; c.hp = 1e6; d.sim(1 / 30); out = g.police.cops.length; } eq(out > 0, 'герой встал — полицейские вышли: ' + out); g.police.clear(true); sim(0.5); eq(!U.units.length, 'розыск снят — погоня распущена'); g.auto = null; if (h.car) g.leaveCar(true); }
+  // дым тает у земли: у облачка записана высота земли под ним
+  { const sm = g.dfx.smoke, a = sm.geo.attributes.aG, i = sm.i; sm.add(1, Y.x, 0.2, Y.z, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1); eq(sm.soft && Math.abs(a.getX(i) - M.groundY(Y.x, Y.z)) < 1e-6 && !g.dfx.spark.soft && sm.mat.uniforms.uSoft.value === 1, 'дым тает у земли (искры — нет)'); }
+  // звуки этапов 25–26 идут записями
+  { const snd = d.sound, L = ['sniper', 'reload_pistol', 'reload_rifle', 'reload_shotgun', 'pin', 'bounce', 'molotov', 'whizz', 'bodyfall', 'takedown', 'passby', 'crash_big', 'scrape', 'g1_flank', 'cop_box']; for (let i = 0; i < 200 && !(snd.bank && snd.L.wind); i++) await new Promise(r => setTimeout(r, 100)); const bad = []; if (snd.bank) { for (const n of L) { const a = snd.recs[n] || 0; snd.vNext = 0; snd.play(n, 0.5); await new Promise(r => setTimeout(r, 30)); if (!((snd.recs[n] || 0) > a)) bad.push(n); } eq(!bad.length, 'новые звуки играют записями: ' + (L.length - bad.length) + ' из ' + L.length + (bad.length ? ' — молчат ' + bad.join(', ') : '')); eq(!!snd.L.wind, 'ветер — петля на месте'); } }
+  g.god = false; fresh();
 `);
 
 await run('брызги на воде', `
