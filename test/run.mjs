@@ -1710,7 +1710,7 @@ await run('стрельба и враги', `
   fresh(); g.police.off = true; g.god = true; const P = d.people, T = g.tac, NT = d.NADE, W = d.WEAPONS, sim = (s) => { for (let i = 0; i < Math.round(s * 30); i++) d.sim(1 / 30); };
   for (let i = 0; i < 300 && !P.folk; i++) await new Promise(r => setTimeout(r, 100));
   // магазин: 12 в пистолете, пустой — меняет сам, R — раньше времени; запас не пропадает
-  { const e0 = M.nearestEdge(-60, -60); g._pt = { x: e0.px, z: e0.pz }; tp(e0.px, e0.pz); d.sim(0.3); S.mag = {}; S.guns.pistol = 1; S.ammo.pistol = 40; g.cycle(1, 'pistol'); eq(h.magOf(S) === 12, 'в магазине пистолета 12 из 40');
+  { g._pt = { x: -92, z: 253 }; /* двор порта: пусто и машины потока не ездят */ tp(g._pt.x, g._pt.z); d.sim(0.3); S.mag = {}; S.guns.pistol = 1; S.ammo.pistol = 40; g.cycle(1, 'pistol'); eq(h.magOf(S) === 12, 'в магазине пистолета 12 из 40');
     for (let i = 0; i < 12; i++) { h.cool = 0; g.attack({ x: 0, z: 1 }); } eq(S.ammo.pistol === 28 && S.mag.pistol === 0, 'двенадцать выстрелов: в магазине 0, всего 28'); sim(0.4); eq(!!h.rel && h.p.rel !== null, 'пустой магазин — перезаряжает сам');
     h.cool = 0; const a0 = S.ammo.pistol; g.attack({ x: 0, z: 1 }); eq(S.ammo.pistol === a0, 'пока перезаряжает — не стреляет'); sim(1.5); eq(!h.rel && S.mag.pistol === 12 && S.ammo.pistol === 28, 'через 1,3 с в магазине снова 12, всего 28');
     for (let i = 0; i < 3; i++) { h.cool = 0; g.attack({ x: 0, z: 1 }); } g.reloadKey(); eq(!!h.rel, 'R — перезарядка раньше времени'); S.guns.smg = 1; S.ammo.smg = 60; g.cycle(1, 'smg'); eq(!h.rel && h.magOf(S) === 30, 'сменил оружие — перезарядка прервана'); g.cycle(1, 'pistol'); eq(S.mag.pistol === 9, 'и магазин остался неполным: ' + S.mag.pistol);
