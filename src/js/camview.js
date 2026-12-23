@@ -34,7 +34,7 @@ const _e = new THREE.Vector3(), _t = new THREE.Vector3(), _sc = new THREE.Vector
 export class CamView {
   constructor(engine, world, traffic, signals) {
     this.e = engine; this.world = world; this.traffic = traffic; this.signals = signals;
-    this.yaw = CAM.yaw; this.pitch = 0; this.manT = 1e9; this.locked = false; this.kick = 0; this.snap = true; this.camD = 1; this.q = []; this.mode = 'iso'; this.out = { x: 0, z: 0, r: 0, pr: 0, cone: null }; this.cone = { x: 0, z: 0, fx: 0, fz: 1, cos2: 0.3, near2: 324 }; // kick — отдача (этап 14)
+    this.yaw = CAM.yaw; this.pitch = 0; this.manT = 1e9; this.locked = false; this.kick = 0; this.snap = true; this.camD = 1; this.ads = 0; this.scope = false; this.fovK = 1; this.q = []; this.mode = 'iso'; this.out = { x: 0, z: 0, r: 0, pr: 0, cone: null }; this.cone = { x: 0, z: 0, fx: 0, fz: 1, cos2: 0.3, near2: 324 }; // kick — отдача (этап 14)
   }
   // какой вид сейчас: выбранный в настройках — в игре; в меню, в зале налёта (он задуман сверху) и для проверок с camAt — классика
   pick(st, game) {
@@ -145,7 +145,10 @@ export class CamView {
       // тень (этап 13.3): коробка тени — квадрат вокруг точки впереди; солнце видит её по диагонали, поэтому 120 м давали 188 м на 188 —
       // с домами позади камеры и далеко по бокам. Теперь сторона — 0,3 дальности (90 м на высокой графике), середина — на 0,15 дальности впереди
       const ss = Math.max(60, far * CAMV.shadow.k); _sc.set(px + Fx * far * CAMV.shadow.ahead, py, pz + Fz * far * CAMV.shadow.ahead);
-      e.lookPersp(_e, _t, UP, P.fov + (P.fovK || 0) * sf, _sc, ss); this.basis(yaw, 0.25);
+      // прицеливание (этап 25): правая кнопка — камера чуть ближе; у снайперской винтовки — взгляд через прицел, прямо от глаз
+      { const W = foot && h.armed && !h.rel && !h.jmp && !h.dodge && !h.fly && !h.rise && !h.down && game.input.mouse.right && !game.cine ? h.gun : null; this.ads += ((W ? 1 : 0) - this.ads) * (1 - Math.exp(-dt * 13)); if (this.ads < 0.004) this.ads = 0;
+        this.scope = !!W && !!W.zoom && this.ads > 0.55; this.fovK = 1 - 0.2 * this.ads; if (this.scope) { this.fovK = 1 / W.zoom; const sw = game.time, wx = Math.sin(sw * 0.9) * 0.0016, wy = Math.sin(sw * 1.7) * 0.0012, cy2 = Math.cos(yaw + wx), sy2 = Math.sin(yaw + wx); _e.set(h.x - sy2 * 0.4, py + 1.66 - h.duck, h.z - cy2 * 0.4); _t.set(_e.x - sy2 * cth * 40, _e.y - Math.sin(th + wy) * 40, _e.z - cy2 * cth * 40); } }
+      e.lookPersp(_e, _t, UP, (P.fov + (P.fovK || 0) * sf) * this.fovK, _sc, ss); this.basis(yaw, 0.25);
       O.x = px + Fx * 40; O.z = pz + Fz * 40; O.r = SPR.persp * far; O.pr = 72;
       // мелочи улиц — только перед камерой: в угле обзора по ширине (с запасом 12°) и всё в 18 м вокруг камеры (их тени)
       { const K = this.cone, ha = Math.atan(Math.tan(e.persp.fov * DEG / 2) * e.aspect) + 0.21; K.x = e.camera.position.x; K.z = e.camera.position.z; K.fx = Fx; K.fz = Fz; K.cos2 = Math.cos(Math.min(1.45, ha)) ** 2; O.cone = K; }

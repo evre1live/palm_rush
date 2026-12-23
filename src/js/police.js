@@ -7,7 +7,7 @@
 // прохожий снимает героя на камеру (filmed), розыск не тает.
 import { nearestEdge, surface, groundY, pushOut, rayHit, CURB } from './map.js';
 import { randomLook } from './people.js';
-import { turn, throwBy, slideStep, separate } from './peds.js';
+import { turn, throwBy, slideStep, separate, dieFrom } from './peds.js';
 import { rng } from './geom.js';
 
 // heat — сколько «жара» нужно на звезду; evade — сколько секунд не попадаться на глаза; cars — сколько патрульных машин гонится
@@ -102,14 +102,14 @@ export class Police {
     let p = o.w ? o.w.p : this.people.add({ x, z, a, y: groundY(x, z), look: look || randomLook(this.R, { cop: true }), seed: this.R.int(1, 1e9) });
     if (!p) return null;
     if (o.w) o.w.held = true;
-    const ag = { p, w: o.w || null, car: o.car || null, st: o.post ? 'post' : 'chase', post: o.post || null, swat: !!o.swat, t: 0, hp: o.swat ? SWAT.hp : COP_HP, cool: 0.6 + this.R() * 0.8, stuck: 0, side: this.R() < 0.5 ? 1 : -1, det: 0, cop: true, id: this.cops.length + 1, sw: 0, sx: null, sz: null };
+    const ag = { p, w: o.w || null, car: o.car || null, st: o.post ? 'post' : 'chase', post: o.post || null, swat: !!o.swat, t: 0, hp: o.swat ? SWAT.hp : COP_HP, hp0: o.swat ? SWAT.hp : COP_HP, los: false, cool: 0.6 + this.R() * 0.8, stuck: 0, side: this.R() < 0.5 ? 1 : -1, det: 0, cop: true, id: this.cops.length + 1, sw: 0, sx: null, sz: null };
     p.agent = ag; p.act = null; p.static = false; p.moving = true; p.vis = true;
     this.cops.push(ag);
     return ag;
   }
   dismiss(ag) {
     const i = this.cops.indexOf(ag); if (i >= 0) this.cops.splice(i, 1);
-    const p = ag.p; p.act = null; p.gun = 0; p.wpn = null;
+    const p = ag.p; if (this.hooks.tacOff) this.hooks.tacOff(ag); p.duck = 0; p.act = null; p.gun = 0; p.wpn = null;
     if (ag.w) { const w = ag.w; if (ag.st === 'down') { w.st = 'down'; w.t = Math.max(w.t, 9); } else { w.st = 'return'; w.t = 0; w.rs = this.peds.project(w.path, p.x, p.z); } w.held = false; p.agent = w; }
     else this.people.remove(p);
     if (ag.car) { ag.car.out = Math.max(0, (ag.car.out || 0) - 1); if (!ag.car.out) ag.car.halt = false; }
@@ -117,10 +117,10 @@ export class Police {
   // герой пересел в другую машину, пока его не видят: приметы не те — видят хуже, розыск тает быстрее (этап 9)
   swap() { if (!this.stars || this.seen || this.unseen < 1.5) return false; this.desc = 0; this.unseen += EVADE.swapBonus; this.stats9.swaps++; return true; }
   // урон полицейскому; true — убит
-  hurt(ag, dmg, fx, fz, head = false) {
+  hurt(ag, dmg, fx, fz, head = false, cause = 'shot') {
     if (ag.st === 'down') return false;
     ag.hp -= dmg;
-    if (ag.hp <= 0) { ag.st = 'down'; ag.t = 0; const p = ag.p; p.moving = false; p.act = null; p.gun = 0; p.wpn = null; p.a = Math.atan2(fx - p.x, fz - p.z); if (ag.car) { ag.car.out = Math.max(0, (ag.car.out || 0) - 1); if (!ag.car.out) ag.car.halt = false; ag.car = null; } return true; }
+    if (ag.hp <= 0) { dieFrom(this.people, ag.p, fx, fz, cause, head); if (this.hooks.tacOff) this.hooks.tacOff(ag); ag.p.duck = 0; ag.st = 'down'; ag.t = 0; const p = ag.p; p.moving = false; p.act = null; p.gun = 0; p.wpn = null; p.a = Math.atan2(fx - p.x, fz - p.z); if (ag.car) { ag.car.out = Math.max(0, (ag.car.out || 0) - 1); if (!ag.car.out) ag.car.halt = false; ag.car = null; } return true; }
     if (!ag.car) this.people.hitOnce(ag.p, head);
     return false;
   }
@@ -132,6 +132,11 @@ export class Police {
     p.a = turn(p.a, Math.atan2(dx, dz), dt * 10); p.speed = v; p.moving = true; p.y = groundY(p.x, p.z);
     if (v > 3.5 && this.hooks.bump && this.hooks.bump(p, dx / l * v, dz / l * v)) this.stats9.smashed++; // бегом через рынок — ящики вдребезги
     return Math.hypot(p.x - ox, p.z - oz) < v * dt * 0.35;
+  }
+  // бегом к точке с обходом стен (к укрытию)
+  goTo(ag, x, z, v, dt) {
+    let tx = x - ag.p.x, tz = z - ag.p.z; if (ag.det > 0) { ag.det -= dt; const l = Math.hypot(tx, tz) || 1, ex = -tz / l * ag.side, ez = tx / l * ag.side; tx = ex * 0.85 + tx / l * 0.3; tz = ez * 0.85 + tz / l * 0.3; }
+    if (this.step(ag, tx, tz, v, dt)) { ag.stuck += dt; if (ag.stuck > 0.25) { ag.stuck = 0; ag.det = 0.9; ag.side = this.R() < 0.35 ? -ag.side : ag.side; } } else ag.stuck = Math.max(0, ag.stuck - dt * 0.5);
   }
   // hero: { x, z, foot, speed, car, armed, down }
   update(dt, hero) {
@@ -176,7 +181,7 @@ export class Police {
     let seen = false, near = 1e9; const gun0 = WANTED.gun[st], see = (this.cover ? EVADE.coverSee : 1) * (this.desc ? 1 : EVADE.descSee); // в укрытии и с новыми приметами видят хуже
     const car = hero.mode === 'car' ? hero.car : null;
     for (const ag of [...this.cops]) {
-      const p = ag.p; ag.t += dt; ag.cool -= dt;
+      const p = ag.p; ag.t += dt; ag.cool -= dt; if (ag.held) continue; // в захвате (этап 25)
       if (ag.st === 'down') { p.moving = false; slideStep(ag, p, dt); p.fall = Math.min(1, p.fall + dt * 3); p.y = groundY(p.x, p.z); if (ag.t > 11) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5); if (ag.t > 13) { p.fall = 0; p.sink = 0; this.dismiss(ag); } continue; }
       // под колёсами машины героя (0.24.0; раньше машина проходила сквозь пешего полицейского): как у прохожих и врагов
       if (car && car.speed > 2.2 && !(ag.carCd > this.time)) {
@@ -185,14 +190,14 @@ export class Police {
           const fx = Math.sin(car.a), fz = Math.cos(car.a), ahead = rx * fx + rz * fz, side = rx * fz - rz * fx;
           if (Math.abs(side) < car.wid / 2 + 0.25 && ahead > -car.len / 2 && ahead < car.len / 2 + 0.35 && (car.air || 0) < 0.6) {
             const v = car.speed, sg = side >= 0 ? 1 : -1; p.x += fz * sg * 0.9 + fx * 0.5; p.z += -fx * sg * 0.9 + fz * 0.5; pushOut(p, 0.3); p.hop = Math.min(0.95, 0.55 + v * 0.02); ag.carCd = this.time + 1.2;
-            const killed = this.hurt(ag, v > 7.5 ? 100 : (v - 1.5) * 7, car.x, car.z);
+            const killed = this.hurt(ag, v > 7.5 ? 100 : (v - 1.5) * 7, car.x, car.z, false, 'car');
             if (killed) throwBy(ag, p, fx, fz, sg, v);
             if (this.hooks.copRun) this.hooks.copRun(ag, v, killed);
             if (killed) continue;
           }
         }
       }
-      const dx = hero.x - p.x, dz = hero.z - p.z, d = Math.hypot(dx, dz), los = d < 60 && rayHit(p.x, p.z, hero.x, hero.z, true) >= 1, gun = ag.swat ? 'smg' : gun0;
+      const dx = hero.x - p.x, dz = hero.z - p.z, d = Math.hypot(dx, dz), los = d < 60 && rayHit(p.x, p.z, hero.x, hero.z, true) >= 1, gun = ag.swat ? 'smg' : gun0; ag.los = los && d < 48 * see;
       if (los && d < 48 * see) { seen = true; this.lastSeen.x = hero.x; this.lastSeen.z = hero.z; ag.sx = null; ag.ti = null; ag.tEnd = null; }
       near = Math.min(near, d);
       if (st === 0 || hero.down || d > (ag.post ? 600 : 85)) { this.dismiss(ag); continue; } // пост на дальнем конце длинного моста ждёт и за полкилометра
@@ -208,6 +213,10 @@ export class Police {
       const armed = !!gun && (st >= 3 || hero.armed || !hero.foot || hero.speed > 3.6); // на двух звёздах в безоружного, который не бежит, не стреляют — вяжут
       // стрельба: на двух звёздах и выше, если видит и недалеко
       const range = gun === 'smg' ? 20 : 16;
+      // перестрелка (этап 25): с вооружённым или на трёх звёздах полицейские стреляют из-за машин и углов, обходят и отходят ранеными; спецназ — тоже
+      if (armed && this.hooks.tac && (st >= 3 || hero.armed) && (hero.foot || hero.speed < 3)) {
+        if (this.hooks.tac(ag, hero, dt, { d, los, range, wpn: gun === 'smg' ? 'smg' : 'pistol', home: null, R: 0, step: (x, z, v) => this.step(ag, x, z, v, dt), go: (x, z, v) => this.goTo(ag, x, z, v, dt), fire: (f) => { ag.cool = gun === 'smg' ? 0.15 + (this.R() < 0.16 ? 0.7 : 0) : 0.42 + this.R() * 0.3; p.a = f; p.actT = 0; p.kick = 1; if (this.hooks.copFire) this.hooks.copFire(ag, gun); } })) continue;
+      } else if (ag.tac) this.hooks.tacOff(ag);
       if (armed && los && d < range && d > 1.6) {
         p.act = 'aim'; p.gun = 1; p.wpn = gun === 'smg' ? 'smg' : 'pistol'; if (p.actT < 0.5) p.actT = 0.5;
         if (d < range * 0.55) { p.moving = false; p.a = turn(p.a, Math.atan2(dx, dz), dt * 9); } else this.step(ag, dx, dz, 3.0, dt);

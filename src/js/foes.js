@@ -2,7 +2,7 @@
 // и маленький «ум»: спокоен — стоит у своего места (или идёт к нему) и поглядывает на героя; зол — стреляет
 // или бьёт; убит — лежит. Кого и когда злить, решают хозяева: залы (halls.js) и банды (gangs.js).
 import { rayHit, groundY, surface, pushOut } from './map.js';
-import { turn, throwBy, slideStep, separate } from './peds.js';
+import { turn, throwBy, slideStep, separate, dieFrom } from './peds.js';
 import { MELEE_HIT } from './people.js';
 import { rng } from './geom.js';
 
@@ -31,7 +31,7 @@ export class Foes {
     if (a.st === 'down') return false;
     a.hp -= dmg;
     if (a.hp <= 0) {
-      const p = a.p; a.st = 'down'; a.t = 0; a.hostile = false; p.moving = false; p.act = null; p.gun = 0; p.wpn = null; p.a = Math.atan2(fx - p.x, fz - p.z);
+      const p = a.p; dieFrom(this.g.people, p, fx, fz, cause, head); this.g.tac && this.g.tac.drop(a); p.duck = 0; a.st = 'down'; a.t = 0; a.hostile = false; p.moving = false; p.act = null; p.gun = 0; p.wpn = null; p.a = Math.atan2(fx - p.x, fz - p.z);
       if (a.o.onDown) a.o.onDown(a, cause); return true;
     }
     if (cause !== 'car') this.g.people.hitOnce(a.p, head);
@@ -39,7 +39,7 @@ export class Foes {
     return false;
   }
   // снова на ногах (банда через время возвращает своих)
-  revive(a) { const p = a.p; a.st = 'idle'; a.t = 0; a.slide = null; a.hp = a.hp0; a.hostile = false; a.watch = false; p.fall = 0; p.sink = 0; p.vis = true; p.act = null; p.gun = 0; p.wpn = null; p.x = a.home.x; p.z = a.home.z; p.a = a.home.a; p.y = groundY(p.x, p.z); p.dirty = true; }
+  revive(a) { const p = a.p; a.st = 'idle'; a.backed = false; a.held = false; p.dead = false; p.duck = 0; p.rag = null; a.t = 0; a.slide = null; a.hp = a.hp0; a.hostile = false; a.watch = false; p.fall = 0; p.sink = 0; p.vis = true; p.act = null; p.gun = 0; p.wpn = null; p.x = a.home.x; p.z = a.home.z; p.a = a.home.a; p.y = groundY(p.x, p.z); p.dirty = true; }
   // ближайший живой в радиусе r
   near(x, z, r, f = null) { let best = null, bd = r; for (const a of this.list) { if (a.st === 'down' || (f && !f(a))) continue; const d = Math.hypot(a.p.x - x, a.p.z - z); if (d < bd) { bd = d; best = a; } } return best; }
   step(a, dx, dz, v, dt) {
@@ -65,6 +65,7 @@ export class Foes {
       while (n < 2) { let best = null; for (const a of M) if (!a.tok && (!best || a.md + (a.wait > 0 ? 5 : 0) < best.md + (best.wait > 0 ? 5 : 0))) best = a; if (!best) break; best.tok = true; best.tokT = 3.5; n++; } }
     for (const a of this.list) {
       const p = a.p; a.t += dt; a.cool -= dt;
+      if (a.held) continue; // в захвате (этап 25)
       if (a.st === 'down') { p.moving = false; slideStep(a, p, dt); p.fall = Math.min(1, p.fall + dt * 3); if (a.t > 12) p.sink = Math.min(0.7, (p.sink || 0) + dt * 0.5); if (a.t > 13.5) p.vis = false; continue; }
       // под колёсами машины героя
       if (car && car.speed > 2.2) {
@@ -78,7 +79,7 @@ export class Foes {
         }
       }
       const dx = h.x - p.x, dz = h.z - p.z, d = Math.hypot(dx, dz), W = FOE_W[a.gun] || FOE_W.fist;
-      if (!a.hostile || h.down) {
+      if (!a.hostile || h.down) { if (a.tac) g.tac.drop(a);
         if (p.act === 'aim' || p.act === 'punch') { p.act = null; p.gun = 0; }
         p.wpn = a.gun === 'bat' ? 'bat' : null; a.st = 'idle'; // бита и в спокойствии в руке — видно, что за народ
         const hx = a.home.x - p.x, hz = a.home.z - p.z, hd = Math.hypot(hx, hz);
@@ -92,6 +93,8 @@ export class Foes {
       if (los) { a.lx = h.x; a.lz = h.z; a.seenT = 0; } else a.seenT += dt;
       if (W.gun) {
         const range = a.range || W.range;
+        // укрытие, перебежки, обход (этап 25); пистолет из укрытия бьёт короткими сериями
+        if (g.tac.step(a, h, dt, { d, los, range, wpn: a.gun, home: a.stay ? a.home : null, R: a.stay ? 5 : 0, step: (x, z, v) => this.step(a, x, z, v, dt), go: (x, z, v) => this.go(a, x, z, v, dt), fire: (f) => { if (W.burst && ++a.shots >= W.burst) { a.shots = 0; a.cool = 0.5 + this.R() * 0.4; } else a.cool = W.burst ? W.cool[0] + this.R() * (W.cool[1] - W.cool[0]) : 0.4 + this.R() * 0.3; p.a = f; p.actT = 0; p.kick = 1; g.foeFire(a); } })) continue;
         if (los && d < range && d > 1.4) {
           p.act = 'aim'; p.gun = 1; p.wpn = a.gun; if (p.actT < 0.5) p.actT = 0.5;
           if (!a.stay && d > range * 0.78) this.step(a, dx, dz, 2.6, dt); else { p.moving = false; p.a = turn(p.a, Math.atan2(dx, dz), dt * 9); }

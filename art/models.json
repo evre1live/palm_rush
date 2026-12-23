@@ -955,6 +955,20 @@
    "slab": false,
    "whole": true,
    "note": "этап 24: оружие в руках вместо брусков из кода"
+  },
+  {
+   "id": "wp-sniper",
+   "group": "prop",
+   "lead": "gun",
+   "name": "Снайперская винтовка",
+   "prompt": "a fictional bolt-action sniper rifle, very long slim barrel with a muzzle brake, large telescopic scope on top, warm walnut stock with a cheek rest and a pistol grip, small box magazine, dark blued steel",
+   "l": 1.28,
+   "faces": 3500,
+   "textureQuality": "standard",
+   "tex": 512,
+   "slab": false,
+   "whole": true,
+   "note": "этап 25"
   }
  ]
 }

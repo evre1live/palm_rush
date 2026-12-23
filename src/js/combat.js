@@ -8,16 +8,21 @@ import { CAM } from './config.js';
 import { Chunks } from './wreck.js';
 
 // melee — рукопашное; dmg — урон; rate — секунд между ударами или выстрелами; range — дальность, м; spread — разброс, рад;
-// pellets — дробин за выстрел; auto — очередь, пока держишь; gun — как держат (1 — одной рукой, 2 — двумя); clip — сколько патронов дают при покупке
+// pellets — дробин за выстрел; auto — очередь, пока держишь; gun — как держат (1 — одной рукой, 2 — двумя); clip — сколько патронов дают при покупке;
+// mag — патронов в магазине, rel — сколько секунд перезаряжать (этап 25); thrown — бросают (граната, коктейль Молотова); zoom — прицел: во сколько раз ближе
 export const WEAPONS = {
   fist: { id: 'fist', name: 'Кулаки', melee: true, dmg: 12, rate: 0.42, range: 1.45, snd: 'punch' },
   bat: { id: 'bat', name: 'Бита', melee: true, dmg: 30, rate: 0.6, range: 1.9, snd: 'punch', price: 90 },
-  pistol: { id: 'pistol', name: 'Пистолет', dmg: 24, rate: 0.34, range: 30, spread: 0.03, gun: 1, snd: 'shot', price: 280, clip: 34, ammoPrice: 60, noise: 38 },
-  smg: { id: 'smg', name: 'Узи', dmg: 13, rate: 0.085, range: 26, spread: 0.085, gun: 1, snd: 'smg', auto: true, price: 900, clip: 90, ammoPrice: 140, noise: 42 },
-  shotgun: { id: 'shotgun', name: 'Дробовик', dmg: 13, pellets: 7, rate: 0.95, range: 15, spread: 0.2, gun: 2, snd: 'shotgun', price: 700, clip: 16, ammoPrice: 110, noise: 48 },
-  rifle: { id: 'rifle', name: 'Винтовка', dmg: 30, rate: 0.12, range: 40, spread: 0.045, gun: 2, snd: 'rifle', auto: true, price: 2400, clip: 90, ammoPrice: 260, noise: 50 },
+  pistol: { id: 'pistol', name: 'Пистолет', dmg: 24, rate: 0.34, range: 30, spread: 0.03, gun: 1, snd: 'shot', price: 280, clip: 34, ammoPrice: 60, mag: 12, rel: 1.3, noise: 38 },
+  smg: { id: 'smg', name: 'Узи', dmg: 13, rate: 0.085, range: 26, spread: 0.085, gun: 1, snd: 'smg', auto: true, price: 900, clip: 90, ammoPrice: 140, mag: 30, rel: 1.6, noise: 42 },
+  shotgun: { id: 'shotgun', name: 'Дробовик', dmg: 13, pellets: 7, rate: 0.95, range: 15, spread: 0.2, gun: 2, snd: 'shotgun', price: 700, clip: 16, ammoPrice: 110, mag: 6, rel: 2.2, noise: 48 },
+  rifle: { id: 'rifle', name: 'Винтовка', dmg: 30, rate: 0.12, range: 40, spread: 0.045, gun: 2, snd: 'rifle', auto: true, price: 2400, clip: 90, ammoPrice: 260, mag: 30, rel: 1.9, noise: 50 },
+  sniper: { id: 'sniper', name: 'Снайперская винтовка', dmg: 110, rate: 1.35, range: 130, spread: 0.004, gun: 2, snd: 'sniper', price: 3600, clip: 15, ammoPrice: 300, mag: 5, rel: 2.5, noise: 64, zoom: 4.2 },
+  grenade: { id: 'grenade', name: 'Граната', thrown: true, dmg: 130, rate: 0.95, range: 26, price: 240, clip: 3, ammoPrice: 240 },
+  molotov: { id: 'molotov', name: 'Коктейль Молотова', thrown: true, dmg: 20, rate: 0.95, range: 22, price: 150, clip: 3, ammoPrice: 150 },
 };
-export const WORDER = ['fist', 'bat', 'pistol', 'smg', 'shotgun', 'rifle'];
+export const WORDER = ['fist', 'bat', 'pistol', 'smg', 'shotgun', 'rifle', 'sniper', 'grenade', 'molotov'];
+export const THROWN = ['grenade', 'molotov'];
 export const ARMOR_PRICE = 300;
 
 // луч (ox, oz) + t·(dx, dz) против круга: расстояние до входа или −1
@@ -143,8 +148,8 @@ export class Fx {
   }
   // искры и пыль в месте попадания: hard — по железу и камню
   impact(x, y, z, nx, nz, hard = true) {
-    const h = 1.4 * U.uHdr.value, n = hard ? 5 : 3;
-    for (let i = 0; i < n; i++) this.fire.add(this.t, x, y, z, nx * (1 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.5, 0.6 + Math.random() * 2.4, nz * (1 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.5, 0.16 + Math.random() * 0.22, 0.16, 0.04, 1.0 * h, (hard ? 0.72 : 0.9) * h, (hard ? 0.3 : 0.75) * h, 1);
+    const h = 1.4 * U.uHdr.value, n = hard ? 6 : 3;
+    for (let i = 0; i < n; i++) this.fire.add(this.t, x, y, z, nx * (1 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.5, 0.6 + Math.random() * 2.4, nz * (1 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.5, 0.16 + Math.random() * 0.22, 0.09, 0.02, 1.0 * h, (hard ? 0.72 : 0.9) * h, (hard ? 0.3 : 0.75) * h, 1);
     this.smoke.add(this.t, x, y, z, nx * 0.5, 0.5, nz * 0.5, 0.45, 0.25, 0.9, 0.86, 0.82, 0.86, hard ? 0.3 : 0.2);
   }
   // звёздочки удара (кулак, бита, капот по человеку)
@@ -158,7 +163,7 @@ export class Fx {
     this.fire.add(this.t, x + (Math.random() - 0.5) * 0.9, y, z + (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.5, 1.6 + Math.random() * 1.2, (Math.random() - 0.5) * 0.5, 0.4 + Math.random() * 0.3, 0.9 * k, 0.3, 1.0 * h, 0.5 * h, 0.12 * h, 0.85);
     this.smoke.add(this.t, x + (Math.random() - 0.5) * 0.7, y + 0.5, z + (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.5, 1.6 + Math.random(), (Math.random() - 0.5) * 0.5, 1.4 + Math.random() * 0.8, 0.6, 2.4, 0.2, 0.18, 0.22, 0.5);
   }
-  boom(x, z, k = 1) {
+  boom(x, z, k = 1, debris = true) {
     const y = groundY(x, z) + 0.6, h = 1.6 * U.uHdr.value;
     for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, r = Math.random() * 1.6 * k, v = 1 + Math.random() * 4; this.fire.add(this.t, x + Math.cos(a) * r, y + Math.random() * 1.2, z + Math.sin(a) * r, Math.cos(a) * v, 1.5 + Math.random() * 4, Math.sin(a) * v, 0.45 + Math.random() * 0.5, 2.2 * k, 4.6 * k, 1.0 * h, (0.45 + Math.random() * 0.35) * h, 0.1 * h, 0.9); }
     for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, v = 4 + Math.random() * 9; this.fire.add(this.t, x, y, z, Math.cos(a) * v, 3 + Math.random() * 8, Math.sin(a) * v, 0.5 + Math.random() * 0.6, 0.3, 0.06, 1.0 * h, 0.8 * h, 0.3 * h, 1); }
@@ -166,8 +171,8 @@ export class Fx {
     this.shake = Math.max(this.shake, 1.1 * k);
     this.spot(x, z, 4.6 * k, 0x140c12, 0.78, 90);
     // обломки: куски кузова разлетаются (первые горят на лету), колёса катятся прочь; по земле расходится ударная волна
-    for (let i = Math.round(15 * this.q); i > 0; i--) { const a = Math.random() * 6.28, v = 4 + Math.random() * 9; this.chunks.add(0, { x: x + Math.cos(a) * 0.8, y: y + 0.4 + Math.random(), z: z + Math.sin(a) * 0.8, vx: Math.cos(a) * v, vy: 5 + Math.random() * 9, vz: Math.sin(a) * v, sx: 0.14 + Math.random() * 0.34, sy: 0.05 + Math.random() * 0.12, sz: 0.14 + Math.random() * 0.4, col: i % 3 ? 0x2a2428 : 0x4a3a36, life: 4.5 + Math.random() * 3, spin: 12, trail: i <= 5 ? 1.3 : 0 }); }
-    for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, v = 5 + Math.random() * 5; this.chunks.add(1, { x: x + Math.cos(a), y: y + 0.3, z: z + Math.sin(a), vx: Math.cos(a) * v, vy: 4 + Math.random() * 4, vz: Math.sin(a) * v, sx: 0.64, sy: 0.24, sz: 0.64, col: 0x1c1a1e, life: 8, spin: 7, bounce: 0.5 }); }
+    if (debris) for (let i = Math.round(15 * this.q); i > 0; i--) { const a = Math.random() * 6.28, v = 4 + Math.random() * 9; this.chunks.add(0, { x: x + Math.cos(a) * 0.8, y: y + 0.4 + Math.random(), z: z + Math.sin(a) * 0.8, vx: Math.cos(a) * v, vy: 5 + Math.random() * 9, vz: Math.sin(a) * v, sx: 0.14 + Math.random() * 0.34, sy: 0.05 + Math.random() * 0.12, sz: 0.14 + Math.random() * 0.4, col: i % 3 ? 0x2a2428 : 0x4a3a36, life: 4.5 + Math.random() * 3, spin: 12, trail: i <= 5 ? 1.3 : 0 }); }
+    if (debris) for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, v = 5 + Math.random() * 5; this.chunks.add(1, { x: x + Math.cos(a), y: y + 0.3, z: z + Math.sin(a), vx: Math.cos(a) * v, vy: 4 + Math.random() * 4, vz: Math.sin(a) * v, sx: 0.64, sy: 0.24, sz: 0.64, col: 0x1c1a1e, life: 8, spin: 7, bounce: 0.5 }); }
     { const r = this.rings[this.ri = (this.ri + 1) % this.rings.length]; r.t = 0; r.k = k; r.m.position.set(x, groundY(x, z) + 0.14, z); r.m.visible = true; }
     this.glow(x, z, 10 * k, 0.14 + 0.5 * U.uNight.value, 0.35); // днём отсвет едва заметен, вечером вспышка освещает улицу
   }
@@ -198,6 +203,9 @@ const ICONS = {
   smg: ['#ff8a3c', '#2a1a22', (g) => { g.fillRect(10, 22, 40, 9); g.fillRect(16, 30, 9, 16); g.fillRect(30, 30, 7, 20); g.fillRect(48, 24, 8, 4); }],
   shotgun: ['#ff8a3c', '#2a1a22', (g) => { g.fillRect(8, 24, 48, 6); g.fillRect(8, 30, 14, 10); g.fillRect(28, 31, 16, 5); }],
   rifle: ['#ff8a3c', '#2a1a22', (g) => { g.fillRect(6, 24, 52, 6); g.fillRect(8, 29, 14, 9); g.fillRect(30, 30, 7, 16); g.fillRect(24, 18, 12, 5); }],
+  sniper: ['#ff8a3c', '#2a1a22', (g) => { g.fillRect(4, 27, 56, 4); g.fillRect(7, 28, 16, 10); g.fillRect(23, 29, 18, 5); g.fillRect(20, 16, 22, 6); g.fillRect(25, 21, 3, 7); g.fillRect(35, 21, 3, 7); g.fillRect(28, 33, 6, 8); }],
+  grenade: ['#4f9a4a', '#16261a', (g) => { g.beginPath(); g.ellipse(32, 38, 12, 14, 0, 0, 7); g.fill(); g.fillRect(27, 15, 10, 10); g.fillRect(36, 15, 9, 4); g.fillRect(42, 17, 4, 15); g.lineWidth = 3; g.strokeStyle = '#16261a'; g.beginPath(); g.arc(22, 18, 5, 0, 7); g.stroke(); }],
+  molotov: ['#e8542c', '#2a1420', (g) => { g.beginPath(); g.roundRect(23, 28, 18, 24, 4); g.fill(); g.fillRect(28, 17, 8, 13); g.fillStyle = '#ffd84a'; g.beginPath(); g.moveTo(32, 5); g.quadraticCurveTo(42, 13, 36, 20); g.lineTo(28, 20); g.quadraticCurveTo(24, 13, 32, 5); g.fill(); }],
   bat: ['#ff8a3c', '#2a1a22', (g) => { g.save(); g.translate(32, 32); g.rotate(-0.7); g.fillRect(-24, -3, 30, 6); g.fillRect(4, -5, 22, 10); g.restore(); }],
   bribe: ['#3f5fd0', '#ffd84a', (g) => { star(g, 32, 33, 17, 7.5); g.fill(); }],
   case: ['#c9853c', '#3a2414', (g) => { g.fillRect(13, 24, 38, 24); g.clearRect(27, 34, 10, 5); g.lineWidth = 4; g.strokeStyle = '#3a2414'; g.strokeRect(25, 16, 14, 9); }],

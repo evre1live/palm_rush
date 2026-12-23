@@ -44,7 +44,8 @@ const TRIPO = {
 const FROM_LIB = process.env.MOCAP_LIB ? {
   relax: 'standing_relax', look: 'look_around', sit: 'u_sit', sit_talk: 'u_sit_talk', fold: 'u_fold', talk: 'u_talk', call: 'u_call',
   yes: 'u_yes', no: 'u_no', clap: 'clap', cheer: 'cheer', dance1: 'dance_01', dance2: 'dance_02', sad: 'frustrated_01',
-  crouch: 'u_crouch' // этап 14: присел в укрытии (есть ещё u_kneel и u_throw — пока не нужны)
+  crouch: 'u_crouch', // этап 14: присел в укрытии (есть ещё u_kneel)
+  throw: 'u_throw' // этап 25: бросок гранаты
 } : {};
 const NAMES = {
   hips: /Hips$/, spine: /Spine$/, spine1: /Spine1$/, spine2: /Spine2$/, neck: /Neck$/, head: /Head$/,

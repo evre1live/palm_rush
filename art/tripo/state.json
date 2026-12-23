@@ -573,6 +573,16 @@
       ],
       "concept": "e3e9209e-b19e-4997-b1a6-7c426b7cc9e9",
       "model": "7fc5481f-25ee-4b7a-befb-b71babc4b12f"
+    },
+    "wp-sniper": {
+      "concepts": [
+        {
+          "task": "092f403d-9d67-4747-a156-f9050c2c2ae1",
+          "file": "art/tripo/raw/wp-sniper-concept1.jpg"
+        }
+      ],
+      "concept": "092f403d-9d67-4747-a156-f9050c2c2ae1",
+      "model": "5b408f08-b032-4903-a85b-48b9e14295c4"
     }
   },
   "ledger": [
@@ -1589,6 +1599,20 @@
       "label": "wp-pistol модель",
       "type": "image_to_model",
       "task": "e92e331f-0acd-45f9-9e54-e5c57a464cfe",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-23T12:43:45.319Z",
+      "label": "wp-sniper образец",
+      "type": "text_to_image",
+      "task": "092f403d-9d67-4747-a156-f9050c2c2ae1",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-23T12:45:21.748Z",
+      "label": "wp-sniper модель",
+      "type": "image_to_model",
+      "task": "5b408f08-b032-4903-a85b-48b9e14295c4",
       "credits": 30
     }
   ]

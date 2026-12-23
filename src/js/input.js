@@ -20,7 +20,7 @@ export class Input {
       if (e.target && e.target.closest && e.target.closest('textarea,input[type=text]')) return; // код сохранения печатают — это не управление
       this.keys.add(k);
       const a = this.codeAct.get(k); if (a && EVENTS.has(a)) this.fireEv(a); // свои клавиши (этап 11.2): Esc и Enter — запасные у паузы и посадки
-      { const m = /^(?:Digit|Numpad)([1-6])$/.exec(k); if (m) { this.slot = +m[1]; this.fireEv('slot'); } }
+      { const m = /^(?:Digit|Numpad)([1-9])$/.exec(k); if (m) { this.slot = +m[1]; this.fireEv('slot'); } }
       if (k === 'Tab' || a === 'up' || a === 'down' || a === 'left' || a === 'right' || a === 'act' || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k)) e.preventDefault();
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
@@ -113,7 +113,7 @@ export class Input {
       if (l > 0.25) { this.abs = { x: Rr.x * ax / l + F.x * -ay / l, z: Rr.z * ax / l + F.z * -ay / l, mag: Math.min(1, l) }; sx = ax / l; sy = -ay / l; mag = Math.min(1, l); }
       const press = (i, ev) => { const p = gp.buttons[i] && gp.buttons[i].pressed; if (p && !this['_g' + i]) this.fireEv(ev); this['_g' + i] = p; };
       press(3, 'enter'); press(0, 'use'); press(9, 'pause'); press(4, 'prev'); press(5, 'next');
-      press(8, 'map'); press(14, 'prev'); press(15, 'next'); press(12, 'replay'); press(13, 'retry'); press(11, 'horn'); press(1, 'dodge'); // этап 11.2: Back — карта, крестовина — оружие и повторы, R3 — сигнал; этап 14: B пешком — отскок
+      press(8, 'map'); press(14, 'prev'); press(15, 'next'); press(12, this.inCar ? 'replay' : 'throw'); press(13, 'retry'); press(11, this.inCar ? 'horn' : 'radio'); /* пешком: крестовина вверх — бросок, R3 — перезарядка (этап 25) */ press(1, 'dodge'); // этап 11.2: Back — карта, крестовина — оружие и повторы, R3 — сигнал; этап 14: B пешком — отскок
       { const on = lt > 0.5 && !this.inCar; if (on && !this._lt) this.fireEv('cover'); this._lt = on; } // этап 14.3: LT пешком — укрытие
       padWheel = !!((gp.buttons[4] && gp.buttons[4].pressed) || (gp.buttons[5] && gp.buttons[5].pressed));
       this.pad = gp.id || 'pad';

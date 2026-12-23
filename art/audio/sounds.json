@@ -971,6 +971,212 @@
     "5IQRUIk3EaErBimMrkqU",
     "9g4MhKCbyXLvSFYLrMSB"
    ]
+  },
+  {
+   "name": "reload_pistol",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "EKTcWD1tkWxyeUV6VtMy",
+    "RiqA6rEzOFSPM22NMeEi"
+   ],
+   "lufs": -21,
+   "maxDur": 1.35
+  },
+  {
+   "name": "reload_rifle",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "1EHfhLJ4j2jCZ3ERhD11",
+    "p1IDsMhoqP6bXPdurPgx"
+   ],
+   "lufs": -20,
+   "maxDur": 1.95
+  },
+  {
+   "name": "reload_shotgun",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "NkRvauQYUM6eh2elmioL",
+    "rj0Cu3yT3q1EjXk1ia9P"
+   ],
+   "lufs": -20,
+   "maxDur": 2.3
+  },
+  {
+   "name": "sniper",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "ShW0qud4FwXZGPHc4aQ7",
+    "E89F7R2e4M7ORC3LkCxx"
+   ],
+   "lufs": -13,
+   "maxDur": 2.4,
+   "fade": 0.5
+  },
+  {
+   "name": "pin",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "TtaDGSeKkBPs5G58I7sI",
+    "EExlWVa3y8BXoxAJspXp"
+   ],
+   "lufs": -21,
+   "maxDur": 0.95
+  },
+  {
+   "name": "bounce",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "vvFy6pbgZixaPZw4bwzF",
+    "jMeJtxCt0FCqIG8D6BVn"
+   ],
+   "lufs": -22,
+   "maxDur": 0.5
+  },
+  {
+   "name": "molotov",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "Uzsby1f9ckm4Yl5cuGJb",
+    "rnMwBRaUBevhazCP8rVd"
+   ],
+   "lufs": -15,
+   "maxDur": 1.8,
+   "fade": 0.4
+  },
+  {
+   "name": "whizz",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "czmqbu96Cr7qxty5vW9Q",
+    "Nz87ihGz2sEUWjM4fwSd"
+   ],
+   "lufs": -19,
+   "maxDur": 0.45
+  },
+  {
+   "name": "bodyfall",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "WXVtTq0by1dkJ7PSOmxz",
+    "8nyRwCbiLpBwgGAqvtRB"
+   ],
+   "lufs": -20,
+   "maxDur": 0.8
+  },
+  {
+   "name": "takedown",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "yqr9tEsCHygTF5Z7v12W",
+    "MwIDKEgKlVjxDRgCsnV6"
+   ],
+   "lufs": -20,
+   "maxDur": 1.3
+  },
+  {
+   "name": "g1_flank",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "qJ2odeIiqMbP4dIKhhFH"
+   ],
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Кобры»: «Обходи его слева!» (Egor)"
+  },
+  {
+   "name": "g1_hurt",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "8hfiWqsOd6f3buKbqBiF"
+   ],
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Кобры»: «Меня зацепило! Прикрой!»"
+  },
+  {
+   "name": "g1_fire",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "q3xcFneasCDtQxWP0fGi"
+   ],
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Кобры»: «Лови коктейль!»"
+  },
+  {
+   "name": "g1_call",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "BWEyTM4x075tjNoja5nx"
+   ],
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Кобры»: «Все сюда! Он здесь!»"
+  },
+  {
+   "name": "g2_flank",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "rdNTdwXvsfmfJIghFYMB"
+   ],
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Акулы»: «Заходи сбоку!» (Andrey Permikin)"
+  },
+  {
+   "name": "g2_hurt",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "3EjdSck5Z5oj7VSoaUuA"
+   ],
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Акулы»: «Я ранен! Отхожу!»"
+  },
+  {
+   "name": "g2_fire",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "s8QxpNrbGb51UPXBk0mM"
+   ],
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Акулы»: «Сейчас припечёт!»"
+  },
+  {
+   "name": "g2_call",
+   "flow": "RcT2CJtAGci6z5rFIZIJ",
+   "gens": [
+    "WBcbONbIEQMEgfn3Gvos"
+   ],
+   "lufs": -17,
+   "fx": "street",
+   "trim": -46,
+   "tail": 0.09,
+   "fade": 0.05,
+   "note": "«Акулы»: «Подмогу сюда, живо!»"
   }
  ],
  "voice": {
@@ -1561,6 +1767,11 @@
   "stage18": {
    "music": 1561,
    "note": "три темы погони по 64 с (по 480) и три коротких сигнала (38, 38, 45), eleven_music_v2_5, по одному дублю; холст «PALM RUSH — музыка погони (этап 18)» (WX2HDCgwcK0xsdIDrST4)"
+  },
+  "stage25": {
+   "sfx": 46,
+   "tts": 113,
+   "note": "холст «PALM RUSH — бой (этап 25)»; цена из ответа запуска"
   }
  }
 }

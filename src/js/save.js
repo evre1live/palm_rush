@@ -3,7 +3,7 @@ import { MISSIONS, OLD8 } from './story.js';
 const KEY = 'palmrush.v1';
 const fresh = () => ({
   v: 1, money: 60, health: 100, armor: 0,
-  guns: { fist: 1 }, ammo: { pistol: 0, smg: 0, shotgun: 0, rifle: 0 }, cur: 'fist',
+  guns: { fist: 1 }, ammo: { pistol: 0, smg: 0, shotgun: 0, rifle: 0, sniper: 0, grenade: 0, molotov: 0 }, mag: {}, cur: 'fist', // mag — сколько патронов в магазине (этап 25)
   mission: 0,            // сколько заданий сюжета пройдено
   story: MISSIONS.length, // сколько дел было в сюжете, когда игру сохранили (этап 8: восемь; этап 10: двадцать)
   hq: false,             // куплен ли гараж «Палм Раш»
@@ -36,7 +36,7 @@ export function load() {
     const f = fresh();
     Object.assign(S, f, d); S.set = { ...f.set, ...(d.set || {}) }; S.set.tips = { ...((d.set && d.set.tips) || {}) }; for (const k of ['keys', 'tb']) S.set[k] = d.set && d.set[k] && typeof d.set[k] === 'object' ? { ...d.set[k] } : {}; if (!d.set || d.set.lang === undefined) S.set.lang = 'ru'; // сохранение до этапа 11.3: играли по-русски — так и остаётся
     // прежние сохранения: новые поля — со значениями по умолчанию (до этапа 10 строка ниже стояла в комментарии и не работала)
-    S.stats = { ...f.stats, ...(d.stats || {}) }; S.ammo = { ...f.ammo, ...(d.ammo || {}) }; S.guns = { fist: 1, ...(d.guns || {}) };
+    S.stats = { ...f.stats, ...(d.stats || {}) }; S.ammo = { ...f.ammo, ...(d.ammo || {}) }; S.guns = { fist: 1, ...(d.guns || {}) }; S.mag = { ...(d.mag || {}) };
     S.jobs = { ...f.jobs, ...(d.jobs || {}) }; S.garage = { ...f.garage, ...(d.garage || {}), up: { ...f.garage.up, ...((d.garage && d.garage.up) || {}) } }; S.style = { ...f.style, ...(d.style || {}) };
     for (const k of ['robbed', 'robOk', 'jumps', 'flam', 'seen', 'races', 'list', 'biz', 'ach']) S[k] = { ...(d[k] || {}) };
     if (!d.robOk) for (const id in S.robbed) S.robOk[id] = 1; // до этапа 10.3 удачи не отмечались: засчитываем всё, где был налёт

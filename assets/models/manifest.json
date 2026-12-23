@@ -1334,6 +1334,35 @@
    "door": 0.0,
    "name": "Винтовка"
   },
+  "wp-sniper": {
+   "id": "wp-sniper",
+   "group": "prop",
+   "kind": "prop",
+   "tris": 3388,
+   "verts": 2982,
+   "bin": 59136,
+   "tex": 512,
+   "webp": 31736,
+   "webpS": 13460,
+   "box": [
+    -0.08,
+    -0.64,
+    0.08,
+    0.64
+   ],
+   "wall": [
+    -0.07,
+    -0.64,
+    0.07,
+    0.64
+   ],
+   "H": 0.46,
+   "roofY": 0.34,
+   "cWall": "dc9682",
+   "cRoof": "534743",
+   "door": 0.0,
+   "name": "Снайперская винтовка"
+  },
   "taxi-palma": {
    "id": "taxi-palma",
    "group": "taxi",

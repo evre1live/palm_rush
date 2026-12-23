@@ -23,6 +23,8 @@ export const VAULT = { reach: 1.1, reachRun: 1.9, max: 3.5, H: { rail: 1.0, crat
 // подъём с земли: сколько лежит и сколько встаёт, с
 export const RISE = { lie: 0.35, up: 0.85 };
 export const GUN_Y = 1.36; // высота ствола у плеча
+// присел (этап 25): на сколько ниже таз, стоя на месте и на ходу, м; скорость, м/с
+export const DUCK = { still: 0.44, move: 0.34, v: 1.6, k: 9 };
 
 export class Player {
   constructor(people) {
@@ -39,34 +41,55 @@ export class Player {
     this.swim = false; this.edgeT = 0; this.climbT = 0; this.boat = null; // в воде; сколько упирается в край; лодка, которой правит
     this.fly = null; this.dodge = null; this.dodgeCd = 0; // этап 14: отлетает от взрыва или машины; отскок в сторону
     this.jmp = null; this.rise = null; this.jumpCd = 0; this.fastT = 0; this.vaultFind = null; // этап 24: прыжок или перелезание; встаёт с земли
-    this.cover = null; this.peek = false; this.rollOk = false; this.coverFind = null; // этап 14.3: укрытие; перекат клипом, если он пришёл
+    this.cover = null; this.peek = false; this.rollOk = false; this.coverFind = null; this.crouch = false; this.duck = 0; this.rel = null; this.take = null; /* этап 25: присел, перезарядка, захват со спины */ // этап 14.3: укрытие; перекат клипом, если он пришёл
   }
   get foot() { return this.mode !== 'car' && this.mode !== 'boat'; }
   get down() { return this.mode === 'down'; }
-  get armed() { const W = WEAPONS[this.weapon]; return !!W && !W.melee; }
+  get armed() { const W = WEAPONS[this.weapon]; return !!W && !W.melee && !W.thrown; }
+  get thrown() { const W = WEAPONS[this.weapon]; return !!W && !!W.thrown; }
+  get gunY() { return GUN_Y - this.duck; } // присел — ствол ниже
   get gun() { return WEAPONS[this.weapon] || WEAPONS.fist; }
   place(x, z, a = 0) { this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.speed = 0; this.sync(); }
   sync() { const p = this.p; if (this.swim) return this.swimPose(0); p.x = this.x; p.z = this.z; p.a = this.a; p.y = floorY(this.x, this.z); }
   // сменить оружие: dir — +1 / −1 по кругу из того, что есть; id — прямо
   cycle(S, dir = 1, id = null) {
-    const have = WORDER.filter(w => S.guns[w] && (WEAPONS[w].melee || S.ammo[w] > 0));
+    const have = WORDER.filter(w => S.guns[w] && (WEAPONS[w].melee || S.ammo[w] > 0)), was = this.weapon;
     if (id) { if (have.includes(id)) this.weapon = id; } else { const i = have.indexOf(this.weapon); this.weapon = have[(i + dir + have.length) % have.length] || 'fist'; }
-    S.cur = this.weapon; this.cool = Math.max(this.cool, 0.2);
+    if (this.weapon !== was) this.stopReload(); S.cur = this.weapon; this.cool = Math.max(this.cool, 0.2);
     return this.weapon;
   }
+  // ---------- магазин и перезарядка (этап 25) ----------
+  // сколько патронов в магазине оружия id; S.ammo — всего, вместе с магазином
+  magOf(S, id = this.weapon) { const W = WEAPONS[id]; if (!W || !W.mag) return 0; const M = S.mag || (S.mag = {}), a = S.ammo[id] || 0; if (M[id] === undefined || M[id] > W.mag) M[id] = W.mag; return (M[id] = Math.max(0, Math.min(M[id], a))); }
+  // начать перезарядку; false — незачем, нечем или руки заняты
+  startReload(S) {
+    const W = this.gun; if (!W.mag || this.rel || this.down || this.swim || this.fly || this.rise || this.jmp || this.take) return false;
+    const m = this.magOf(S); if (m >= W.mag || (S.ammo[W.id] || 0) <= m) return false;
+    this.rel = { id: W.id, t: 0, T: W.rel }; this.events.push({ t: 'reload', id: W.id }); return true;
+  }
+  stopReload() { this.rel = null; this.p.rel = null; }
+  reloadStep(dt, S) {
+    const r = this.rel; if (!r) { this.p.rel = null; return; }
+    if (this.weapon !== r.id || this.down || this.swim) return this.stopReload();
+    r.t += dt; this.p.rel = Math.min(1, r.t / r.T); if (r.t < r.T) return;
+    const W = WEAPONS[r.id]; (S.mag || (S.mag = {}))[r.id] = Math.min(W.mag, S.ammo[r.id] || 0); this.stopReload(); this.events.push({ t: 'loaded', id: r.id });
+  }
+  // приседает и встаёт плавно; want — присел ли, moving — идёт ли
+  duckStep(dt, want, moving) { const g = want ? (moving ? DUCK.move : DUCK.still) : 0; this.duck += (g - this.duck) * (1 - Math.exp(-dt * DUCK.k)); if (this.duck < 0.004 && !g) this.duck = 0; this.p.duck = this.duck; }
   // пешком: inp — управление (mx, mz, mag, run, fire); aim — { x, z } куда целиться (или null: по ходу)
   walk(dt, inp, aim) {
     if (this.swim) return this.swimStep(dt, inp);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.jumpCd = Math.max(0, this.jumpCd - dt);
+    if (this.fly || this.rise || this.jmp || this.dodge) { this.duckStep(dt, false, false); this.crouch = this.crouch && !!this.dodge; }
     if (this.fly) return this.flyStep(dt);
     if (this.rise) return this.riseStep(dt);
     if (this.jmp) return this.jumpStep(dt, inp);
     if (this.dodge) return this.dodgeStep(dt);
     if (this.cover && this.coverStep(dt, inp, aim)) return;
-    const p = this.p;
+    const p = this.p; if (this.crouch && (inp.run || WATER_Y - floorY(this.x, this.z) > 0.25)) this.crouch = false; // побежал — встал
     let tx = 0, tz = 0, sp = 0;
-    if (inp.mag > 0.1) { const l = Math.hypot(inp.mx, inp.mz) || 1; tx = inp.mx / l; tz = inp.mz / l; sp = (inp.run ? RUNV : WALK) * Math.min(1, inp.mag * 1.15); if (this.aimHold > 0 && this.armed) sp = Math.min(sp, 3.4); }
+    if (inp.mag > 0.1) { const l = Math.hypot(inp.mx, inp.mz) || 1; tx = inp.mx / l; tz = inp.mz / l; sp = (inp.run ? RUNV : WALK) * Math.min(1, inp.mag * 1.15); if (this.aimHold > 0 && this.armed) sp = Math.min(sp, 3.4); if (this.crouch) sp = Math.min(sp, DUCK.v); if (this.rel) sp = Math.min(sp, 4.2); }
     { const dep = WATER_Y - floorY(this.x, this.z); if (dep > 0) sp *= 1 - Math.min(0.45, dep * 1.3); } // бредёт по воде — медленнее
     // разгон и торможение (этап 24): тело набирает ход за треть секунды, тормозит чуть быстрее, назад на бегу — упор и разворот
     { const wx = tx * sp - this.vx, wz = tz * sp - this.vz, dl = Math.hypot(wx, wz), v = Math.hypot(this.vx, this.vz);
@@ -88,7 +111,7 @@ export class Player {
     if (this.aimHold > 0 && aim) this.a = turn(this.a, Math.atan2(aim.x, aim.z), dt * 16);
     else if (sp > 0.2) this.a = turn(this.a, Math.atan2(tx * sp + this.vx * 0.6, tz * sp + this.vz * 0.6), dt * (mv > 3.8 ? STEP.turnRun : STEP.turn));
     p.el = this.aimHold > 0 && aim && aim.y && this.armed ? Math.max(-0.9, Math.min(0.9, Math.atan(aim.y))) : 0; // ствол смотрит вверх или вниз — туда, куда целится
-    this.still = mv < 0.3 ? this.still + dt : 0;
+    this.still = mv < 0.3 ? this.still + dt : 0; this.duckStep(dt, this.crouch, mv > 0.35);
     p.x = this.x; p.z = this.z; p.a = this.a; p.y = floorY(this.x, this.z); p.moving = mv > 0.35; p.speed = mv;
     // ходьба с оружием (этап 14): ноги идут по ходу, верх тела смотрит в прицел; назад — пятится, лицом к цели
     p.twist = 0; p.back = false;
@@ -99,7 +122,7 @@ export class Player {
     this.aimHold = Math.max(0, this.aimHold - dt); this.cool = Math.max(0, this.cool - dt);
     const W = this.gun;
     p.wpn = W.id === 'fist' ? null : W.id; // что в руке: оружие видно всегда, а не только под прицелом
-    if (this.aimHold > 0 && !W.melee) { if (p.act !== 'aim') { p.act = 'aim'; p.actT = 1; } p.gun = W.gun; }
+    if (this.aimHold > 0 && !W.melee && !W.thrown) { if (p.act !== 'aim') { p.act = 'aim'; p.actT = 1; } p.gun = W.gun; }
     else if (p.act === 'aim') { p.act = null; p.gun = 0; }
     if (p.act === 'punch' && p.actT > 0.34) p.act = null;
   }
@@ -179,11 +202,11 @@ export class Player {
     this.events.push({ t: 'cover' }); this.coverPose(false); return true;
   }
   leaveCover() { if (!this.cover) return; this.cover = null; this.peek = false; const p = this.p; if (p.pose === 'crouch') p.pose = null; }
-  coverPose(moving) { const p = this.p; p.x = this.x; p.z = this.z; p.y = floorY(this.x, this.z); p.a = this.a; p.moving = moving; p.speed = moving ? COVER.v : 0; p.twist = 0; p.back = false; p.pose = this.peek ? null : 'crouch'; }
+  coverPose(moving) { const p = this.p; p.x = this.x; p.z = this.z; p.y = floorY(this.x, this.z); p.a = this.a; p.moving = moving; p.speed = moving ? COVER.v : 0; p.twist = 0; p.back = false; p.pose = this.peek ? null : 'crouch'; p.duck = this.duck; }
   // шаг в укрытии: вдоль края — гусиным шагом (до края укрытия, дальше не идёт), от укрытия — выход; прицел — встаёт и стреляет.
   // Возвращает false, если укрытия больше нет (тогда идёт обычный шаг)
   coverStep(dt, inp, aim) {
-    const c = this.cover; c.t += dt;
+    const c = this.cover; c.t += dt; this.crouch = false; this.duck *= Math.exp(-dt * DUCK.k); if (this.duck < 0.004) this.duck = 0;
     let mx = 0, mz = 0; if (inp.mag > 0.1) { const l = Math.hypot(inp.mx, inp.mz) || 1; mx = inp.mx / l; mz = inp.mz / l; }
     if (inp.run || (inp.mag > 0.5 && mx * c.nx + mz * c.nz > COVER.out)) { this.leaveCover(); return false; } // побежал или пошёл прочь — вышел
     const tx = -c.nz, tz = c.nx, along = (mx * tx + mz * tz) * Math.min(1, inp.mag * 1.2);
@@ -195,7 +218,7 @@ export class Player {
     // машина-укрытие уехала или укрытия рядом больше нет — выходит
     if (this.coverFind && c.t > 0.25 && !this.coverFind(this.x, this.z, COVER.gap + 0.4)) { this.leaveCover(); return false; }
     const moving = Math.hypot(this.vx, this.vz) > 0.3; this.speed = moving ? COVER.v : 0;
-    this.peek = this.aimHold > 0 && this.armed;
+    this.peek = this.aimHold > 0 && this.armed && !this.rel; // перезаряжает — за укрытием (этап 25)
     if (this.peek && aim) this.a = turn(this.a, Math.atan2(aim.x, aim.z), dt * 16);
     else this.a = turn(this.a, Math.atan2(-c.nx, -c.nz), dt * 10); // лицом к укрытию — смотрит поверх
     this.coverPose(moving); const p = this.p;
@@ -251,7 +274,7 @@ export class Player {
     this.t += dt;
   }
   // точка дульного среза и линия прицела
-  muzzle(out = {}) { const s = Math.sin(this.a), c = Math.cos(this.a); out.x = this.x + s * 0.55 - c * 0.07; out.z = this.z + c * 0.55 + s * 0.07; out.y = this.p.y + GUN_Y; return out; }
+  muzzle(out = {}) { const s = Math.sin(this.a), c = Math.cos(this.a); out.x = this.x + s * 0.55 - c * 0.07; out.z = this.z + c * 0.55 + s * 0.07; out.y = this.p.y + this.gunY; return out; }
   // от этой точки до конца ствола, м (этап 24): вспышка — у дула, а не у ладони
   get barrel() { const H = HOLD[this.weapon]; return H ? H.len + H.aim.at[2] - 0.52 : 0.25; }
   // урон герою: сначала по бронежилету
@@ -262,7 +285,7 @@ export class Player {
     return d;
   }
   // герой падает (убит или схвачен)
-  drop() { this.mode = 'down'; this.t = 0; this.jmp = null; this.rise = null; const p = this.p; p.air = null; p.duck = 0; p.moving = false; p.act = null; p.gun = 0; p.wpn = null; p.vis = true; }
+  drop() { this.mode = 'down'; this.t = 0; this.stopReload(); this.crouch = false; this.duck = 0; this.take = null; this.jmp = null; this.rise = null; const p = this.p; p.air = null; p.duck = 0; p.moving = false; p.act = null; p.gun = 0; p.wpn = null; p.vis = true; }
   // видно ли героя из точки
   visibleFrom(x, z) { return rayHit(x, z, this.x, this.z, true) >= 1; }
 }

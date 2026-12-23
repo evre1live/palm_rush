@@ -471,7 +471,7 @@ export class Halls {
     H.people = [];
     for (const s of H.staff0) { const p = g.people.add({ x: s.x, z: s.z, a: s.a, y: FLOOR, look: s.look, seed: 77 + H.people.length }); if (p) { p.static = true; p.role = s.role; p.home = { x: s.x, z: s.z, a: s.a }; p.dirty = true; H.people.push(p); } }
     H.guards = []; H.guardSaid = false;
-    if (g.foes) for (const p of H.people) if (p.role === 'guard') { const a = g.foes.add(p, { kind: 'guard', team: 'hall:' + H.id, hp: GUARD.hp, gun: 'pistol', stay: true, range: GUARD.range, onDown: (q) => g.guardDown(q) }); a.floorY = true; p.acts = ['fold', 'look', 'relax']; H.guards.push(a); }
+    if (g.foes) for (const p of H.people) if (p.role === 'guard') { const a = g.foes.add(p, { kind: 'guard', team: 'hall:' + H.id, hp: GUARD.hp, gun: 'pistol', stay: true, range: GUARD.range, onDown: (q, cause) => g.guardDown(q, cause) }); a.floorY = true; p.acts = ['fold', 'look', 'relax']; H.guards.push(a); }
     this.alarmOn = false; this.busy = null;
     return H;
   }

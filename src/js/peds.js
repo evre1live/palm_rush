@@ -27,11 +27,16 @@ export function separate(L, h, dt, gap = 0.95, gapH = 0.95) {
   }
 }
 export function throwBy(w, p, fx, fz, sg, v) {
+  if (p.rag) { const vr = Math.min(11, v * 0.75); p.rag.push((fx * 0.9 + fz * sg * 0.35) * vr, 1.6 + v * 0.16, (fz * 0.9 - fx * sg * 0.35) * vr); return; } // по физике (этап 25): через капот и вбок
   const vp = Math.min(9, v * 0.6); w.slide = { vx: (fx * 0.85 + fz * sg * 0.5) * vp, vz: (fz * 0.85 - fx * sg * 0.5) * vp }; // вперёд и в сторону — с пути машины
 }
 const _sl = { x: 0, z: 0 };
+// убит: тело летит по физике от того, кто бил (этап 25); сила — по виду оружия (people.killV ставит игра)
+export function dieFrom(people, p, fx, fz, cause, head) {
+  const dx = p.x - fx, dz = p.z - fz, l = Math.hypot(dx, dz) || 1, v = cause === 'car' || cause === 'boom' ? 0.3 : cause === 'choke' ? 0.2 : people.killV || 2.4; people.die(p, dx / l * v, cause === 'choke' ? 0 : 0.5 + v * 0.16, dz / l * v, head);
+}
 export function slideStep(w, p, dt) {
-  const S = w.slide; if (!S) return;
+  const S = w.slide; if (!S || p.rag) return;
   const sp = Math.hypot(S.vx, S.vz); if (sp < 0.15) { w.slide = null; return; }
   const k = Math.max(0, sp - 9 * dt) / sp; S.vx *= k; S.vz *= k; // трение о землю: ~9 м/с²
   _sl.x = p.x + S.vx * dt; _sl.z = p.z + S.vz * dt; pushOut(_sl, 0.3);
@@ -178,7 +183,7 @@ export class Peds {
     w.hp -= dmg;
     if (w.hp <= 0) {
       if (w.st === 'call' || w.st === 'calling') this.events.push({ t: 'nocall', w });
-      w.st = 'down'; w.t = 0; w.p.moving = false; w.p.act = null; w.p.static = false; w.p.wpn = null; w.p.a = Math.atan2(fx - w.p.x, fz - w.p.z); // падает на спину, ногами к обидчику
+      dieFrom(this.people, w.p, fx, fz, cause, head); w.p.duck = 0; w.st = 'down'; w.t = 0; w.p.moving = false; w.p.act = null; w.p.static = false; w.p.wpn = null; w.p.a = Math.atan2(fx - w.p.x, fz - w.p.z); // падает на спину, ногами к обидчику
       this.events.push({ t: 'dead', w, x: w.p.x, z: w.p.z, cash: w.mugged ? 0 : w.cash, cop: w.cop, cause });
       return true;
     }

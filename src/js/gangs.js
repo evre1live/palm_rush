@@ -59,7 +59,7 @@ export class Gangs {
         p.acts = lead ? ['fold', 'talk', 'look'] : ['talk', 'relax', 'look', 'fold'];
         const gun = lead ? 'pistol' : k === 1 ? 'bat' : (R() < 0.5 ? 'pistol' : 'bat');
         const a = g.foes.add(p, { kind: 'gang', team: gang.id, hp: GANG.hp, gun, range: gun === 'pistol' ? 14 : 0, leash: 70, cash: GANG.cash[0] + Math.floor(R() * (GANG.cash[1] - GANG.cash[0])),
-          onHurt: (q, cause) => this.provoke(gang, cause === 'car' ? 'car' : 'hurt', q), onDown: (q, cause) => this.downed(gang, q, cause) });
+          onHurt: (q, cause) => cause !== 'choke' && this.provoke(gang, cause === 'car' ? 'car' : 'hurt', q), onDown: (q, cause) => this.downed(gang, q, cause) });
         a.gang = gang; a.grp = grp; grp.members.push(a); gang.members.push(a);
       }
     });
@@ -81,10 +81,10 @@ export class Gangs {
   }
   downed(gang, a, cause) {
     const g = this.g; this.stats.down++; g.S.stats.kills++; g.S.stats.gangs = (g.S.stats.gangs || 0) + 1;
-    g.police.crime('kill', a.p.x, a.p.z);
+    if (cause !== 'choke') g.police.crime('kill', a.p.x, a.p.z);
     if (a.cash > 0) g.pickups.add('cash', a.p.x, a.p.z, { val: a.cash, life: 50 });
     if (a.gun === 'pistol' && this.R() < 0.5) g.pickups.add('pistol', a.p.x + 0.4, a.p.z, { val: 8, life: 45 });
-    this.provoke(gang, cause === 'car' ? 'car' : 'hurt');
+    if (cause !== 'choke') this.provoke(gang, cause === 'car' ? 'car' : 'hurt'); // тихий захват: остальные узнают, только если увидели (этап 25)
   }
   // выстрел или взрыв в точке: банда рядом считает, что это по ней
   noise(x, z, r) { for (const gang of this.list) if (gang.members.some(a => a.st !== 'down' && Math.hypot(a.p.x - x, a.p.z - z) < r)) this.provoke(gang, 'shots'); }

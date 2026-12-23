@@ -1,23 +1,24 @@
 // Свои клавиши (этап 11.2): действия клавиатуры, клавиши по умолчанию и названия клавиш для подсказок.
 // У каждого действия одна своя клавиша; в S.set.keys лежат только изменённые. Стрелки, правый Shift, Enter и Esc — запасные:
-// их не видно в списке, и они работают, пока ни одно действие не взяло их своей клавишей. Мышь и 1–6 не переназначаются.
+// их не видно в списке, и они работают, пока ни одно действие не взяло их своей клавишей. Мышь и 1–9 не переназначаются.
 export const ACTS = [
   ['up', 'Вперёд, газ', 'KeyW'], ['down', 'Назад, тормоз', 'KeyS'], ['left', 'Влево', 'KeyA'], ['right', 'Вправо', 'KeyD'],
   ['run', 'Бег', 'ShiftLeft'], ['act', 'Удар и выстрел; за рулём — ручник', 'Space'],
   ['enter', 'Сесть, выйти, угнать', 'KeyF'], ['use', 'Дело у круга, «кошелёк или жизнь»', 'KeyE'],
   ['prev', 'Оружие: предыдущее', 'KeyQ'], ['next', 'Оружие: следующее', 'Tab'],
-  ['horn', 'Сигнал', 'KeyH'], ['radio', 'Радио: следующая песня', 'KeyR'],
+  ['horn', 'Сигнал', 'KeyH'], ['radio', 'Перезарядить; за рулём — следующая песня', 'KeyR'],
   ['map', 'Карта', 'KeyM'], ['pause', 'Пауза', 'KeyP'],
   ['replay', 'Повтор прыжка на машине', 'KeyB'], ['retry', 'Повторить сорванное дело', 'KeyT'],
   ['photo', 'Фоторежим', 'KeyK'], ['mute', 'Музыка: вкл. и выкл.', 'KeyN'], ['cam', 'Вид камеры', 'KeyC'],
-  ['dodge', 'Перекат в сторону', 'KeyZ'], ['cover', 'Укрытие', 'KeyX'],
+  ['dodge', 'Перекат в сторону', 'KeyZ'], ['cover', 'Укрытие; в стороне от него — присесть', 'KeyX'],
   ['jump', 'Прыгнуть, перелезть', 'KeyV'], // этап 24
+  ['throw', 'Бросить гранату или бутылку', 'KeyG'], // этап 25
 ];
 export const ALT = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', run: 'ShiftRight', enter: 'Enter', pause: 'Escape' };
 // действия-события (срабатывают в момент нажатия); остальные — удерживаемые (идти, бежать, стрелять)
-export const EVENTS = new Set(['enter', 'use', 'pause', 'horn', 'map', 'mute', 'radio', 'prev', 'next', 'replay', 'retry', 'photo', 'cam', 'dodge', 'cover', 'jump']);
-// клавиши, которые не назначить: Esc отменяет выбор, 1–6 — оружие по номеру, системные клавиши браузера и ОС
-export const FIXED = /^(Escape|Digit[1-6]|Numpad[1-6]|Meta(Left|Right)|OS(Left|Right)|ContextMenu|F5|F11|F12|PrintScreen)$/;
+export const EVENTS = new Set(['enter', 'use', 'pause', 'horn', 'map', 'mute', 'radio', 'prev', 'next', 'replay', 'retry', 'photo', 'cam', 'dodge', 'cover', 'jump', 'throw']);
+// клавиши, которые не назначить: Esc отменяет выбор, 1–9 — оружие по номеру, системные клавиши браузера и ОС
+export const FIXED = /^(Escape|Digit[1-9]|Numpad[1-9]|Meta(Left|Right)|OS(Left|Right)|ContextMenu|F5|F11|F12|PrintScreen)$/;
 
 // клавиши действий: по умолчанию, поверх — изменённые (чужие и пустые значения отбрасываются)
 export function keyMap(over) {

@@ -5,9 +5,10 @@ import { clips, sampleClip, blendPose, KEYS, CURL } from './folk.js';
 import { lightPatch, makeMain, tpPatch } from './gfx.js';
 import { CURB } from './map.js';
 import { WEAR } from './style.js';
-import { KI, ARM_R, ARM_L, ARMS, twistUpper, leanUpper, limb, RIDE_ARMS, RIDE_LEGS, MOVE, HOLD, GRIP, bodyTick, plantFeet, holdWeapon, turnHead, curlOf } from './body.js';
+import { KI, ARM_R, ARM_L, ARMS, twistUpper, leanUpper, limb, RIDE_ARMS, RIDE_LEGS, MOVE, HOLD, GRIP, bodyTick, plantFeet, holdWeapon, turnHead, curlOf, handTo } from './body.js';
 import { blinkAt, mouthAt } from './face.js';
 import { litPatch } from './lit.js';
+import { Ragdoll, RAG } from './ragdoll.js';
 const NY = { on: false };
 
 // люди-модели: чем человек занят, пока стоит; какие суставы берёт на себя взмах рукой
@@ -36,6 +37,7 @@ export const ONCE = {
   hitgut: { from: 0.0, to: 1.05, rate: 1.3, fin: 0.04, fout: 0.2 }, fright: { from: 0.0, to: 1.3, rate: 1.4, fin: 0.06, fout: 0.2 },
   // этап 24: связка ударов (прямой левой, боковой, пинок), остановка с бега, подъём с земли; clip — из какого клипа отрезок
   jab: { clip: 'box2', from: 1.5, to: 2.0, rate: 1.7, fin: 0.07, fout: 0.14 }, hook: { clip: 'box3', from: 0.42, to: 1.2, rate: 1.8, fin: 0.07, fout: 0.2 },
+  throw: { from: 0.1, to: 0.72, rate: 1.15, fin: 0.08, fout: 0.34 }, // этап 25: бросок гранаты — рука над головой через 0,2 с, разжимается через 0,28
   kick: { from: 0.5, to: 1.75, rate: 1.9, fin: 0.12, fout: 0.3, full: true }, stop: { clip: 'turn', from: 0.0, to: 0.62, rate: 1.5, fin: 0.12, fout: 0.42 }
 };
 // падение (клип fall, на спину): с какой и до какой секунды клипа, скорость, вход; подъём (сбитый встаёт) — тот же клип
@@ -91,10 +93,10 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 // Модели из кода: ствол смотрит по +Z, верх — по +Y, рукоять — в начале координат (там кисть). Размеры чуть больше настоящих,
 // чтобы оружие читалось сверху. Рисуется только у вооружённых людей в кадре (не больше WPN_MAX каждого вида).
 const WPN_MAX = 24;
-const WGUN = { pistol: [0.1, 0.188], smg: [0.062, 0.179], shotgun: [0.278, 0.186], rifle: [0.227, 0.276] };
+const WGUN = { pistol: [0.1, 0.188], smg: [0.062, 0.179], shotgun: [0.278, 0.186], rifle: [0.227, 0.276], sniper: [0.365, 0.2] };
 const HELD = { camera: 1, phone: 1, cell: 1 }; // держат в кисти, а не вдоль предплечья
-export const WPN_IDS = ['pistol', 'smg', 'shotgun', 'rifle', 'bat', 'camera', 'phone', 'cell']; // camera и phone — не оружие: фотоаппарат и трубка телефона-автомата (этап 9)
-function weaponGeo(id) {
+export const WPN_IDS = ['pistol', 'smg', 'shotgun', 'rifle', 'sniper', 'grenade', 'molotov', 'bat', 'camera', 'phone', 'cell']; // camera и phone — не оружие: фотоаппарат и трубка телефона-автомата (этап 9)
+export function weaponGeo(id) {
   const b = new Batch(), D = 0x2b2a33, D2 = 0x3c3b47, ST = 0x8a8f9c, WD = 0x9a6238, WD2 = 0x7c4a28;
   // брусок от z0 до z1 (по стволу), по высоте от y0 до y1, шириной w
   const bar = (z0, z1, y0, y1, w, col) => b.box(0, y0, (z0 + z1) / 2, w, y1 - y0, z1 - z0, col);
@@ -102,6 +104,9 @@ function weaponGeo(id) {
   else if (id === 'smg') { bar(-0.1, 0.24, 0.0, 0.1, 0.06, D); bar(0.24, 0.33, 0.03, 0.07, 0.034, ST); bar(-0.04, 0.035, -0.24, 0.0, 0.045, D2); bar(-0.2, -0.1, 0.055, 0.085, 0.03, D2); bar(0.0, 0.18, 0.1, 0.12, 0.02, D2); }
   else if (id === 'shotgun') { bar(-0.42, -0.1, -0.06, 0.05, 0.055, WD); bar(-0.1, 0.2, -0.02, 0.07, 0.06, D); bar(0.2, 0.78, 0.03, 0.07, 0.036, ST); bar(0.2, 0.7, -0.015, 0.025, 0.036, D2); bar(0.3, 0.5, -0.04, 0.03, 0.062, WD2); bar(-0.06, 0.0, -0.13, -0.02, 0.045, WD2); }
   else if (id === 'rifle') { bar(-0.4, -0.12, -0.05, 0.045, 0.05, WD); bar(-0.12, 0.34, -0.01, 0.075, 0.055, D); bar(0.34, 0.72, 0.03, 0.06, 0.028, ST); bar(0.34, 0.56, -0.012, 0.03, 0.05, WD2); bar(0.06, 0.14, -0.22, -0.01, 0.042, D2); bar(-0.07, -0.01, -0.14, -0.01, 0.044, D2); bar(0.6, 0.63, 0.06, 0.1, 0.014, D2); }
+  else if (id === 'sniper') { bar(-0.42, -0.1, -0.06, 0.05, 0.055, WD); bar(-0.1, 0.5, -0.02, 0.06, 0.055, WD); bar(0.5, 0.98, 0.03, 0.06, 0.028, ST); bar(-0.02, 0.32, 0.1, 0.15, 0.05, D); bar(0.12, 0.22, -0.12, -0.02, 0.04, D2); }
+  else if (id === 'grenade') { b.cyl(0, -0.055, 0, 0.034, 0.045, 0.03, 9, 0x3f6a3a); b.cyl(0, -0.025, 0, 0.045, 0.045, 0.045, 9, 0x4a7a43); b.cyl(0, 0.02, 0, 0.045, 0.026, 0.03, 9, 0x3f6a3a); b.cyl(0, 0.05, 0, 0.02, 0.02, 0.035, 7, 0x8a8f9c); b.box(0.022, 0.0, 0, 0.012, 0.085, 0.022, 0xa8adb8); } // граната (этап 25): корпус, запал, скоба
+  else if (id === 'molotov') { b.cyl(0, -0.13, 0, 0.042, 0.042, 0.16, 9, 0x3f7a4a); b.cyl(0, 0.03, 0, 0.042, 0.018, 0.05, 9, 0x3f7a4a); b.cyl(0, 0.08, 0, 0.018, 0.018, 0.05, 8, 0x3f7a4a); b.cyl(0, 0.125, 0, 0.022, 0.012, 0.06, 6, 0xf2e6cc); b.cyl(0, 0.18, 0, 0.026, 0.004, 0.09, 6, 0xffa83c); } // бутылка с тряпкой и огоньком
   else if (id === 'camera') { b.box(0, -0.045, 0, 0.15, 0.09, 0.07, D); b.box(0.045, 0.045, 0, 0.04, 0.025, 0.05, D2); b.push(new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0, 0.035)); b.cyl(0, 0, 0, 0.03, 0.03, 0.06, 10, D2); b.pop(); b.box(-0.05, 0.01, 0.036, 0.03, 0.02, 0.004, 0xbfe8ff); } // плёночная камера: корпус, видоискатель, объектив вперёд
   else if (id === 'phone') { b.box(0, -0.09, 0, 0.045, 0.2, 0.05, 0x2a2a30); b.box(0, 0.02, 0.02, 0.06, 0.05, 0.06, 0x2a2a30); b.box(0, -0.2, 0.02, 0.06, 0.05, 0.06, 0x2a2a30); } // трубка: ручка, наушник сверху, микрофон снизу
   else if (id === 'cell') { b.box(0, -0.1, 0, 0.055, 0.21, 0.07, 0x2c2c34); b.box(0, -0.02, 0.037, 0.04, 0.03, 0.006, 0x7fe0a0); b.box(0, -0.1, 0.037, 0.04, 0.09, 0.006, 0x55555f); b.cyl(0.018, 0.1, -0.02, 0.007, 0.007, 0.14, 6, 0x1c1c22); } // «кирпич» восьмидесятых: Рико говорит по телефону в сцене (этап 24)
@@ -130,6 +135,13 @@ function airFeet(T, q, hip, p, sc) {
   if (A.hand) { const dx = A.hand.x - p.x, dz = A.hand.z - p.z, s = Math.sin(p.a), c = Math.cos(p.a); _it.set((dx * c - dz * s) / sc, (A.hand.y + 0.06 - y0) / sc, (dx * s + dz * c) / sc); limb(T, q, KI.aL, KI.eL, KI.hL, _it, _ipo.set(0.8, 0.2, -0.6)); }
 }
 
+// захват со спины (этап 25): у Рико правая рука — поперёк шеи того, кто впереди, левая — на его затылке; у того — обе руки на его руке у горла
+function takeArms(T, q, hip, p, sc) {
+  T.fk(q, hip); const wp = T.wp, nk = T.kb[KI.neck] * 3, y = wp[nk + 1], z = wp[nk + 2], k = 1 / sc;
+  if (p.hold > 0) { limb(T, q, KI.aR, KI.eR, KI.hR, _it.set(0.06 * k, y + 0.0 * k, z + 0.5 * k), _ipo.set(-0.95, 0.1, 0.5)); handTo(q, KI.hR, _p2.set(0.9, 0.05, -0.42).normalize(), _ipo.set(0, 1, 0)); limb(T, q, KI.aL, KI.eL, KI.hL, _it.set(0.2 * k, y + 0.05 * k, z + 0.36 * k), _ipo.set(0.95, -0.3, 0.1)); handTo(q, KI.hL, _p2.set(-0.75, 0.3, 0.6).normalize(), _ipo.set(0, 1, 0.2)); }
+  else { limb(T, q, KI.aR, KI.eR, KI.hR, _it.set(-0.15 * k, y - 0.14 * k, z + 0.2 * k), _ipo.set(-1, -0.7, 0.1)); handTo(q, KI.hR, _p2.set(0.72, 0.62, -0.1).normalize(), _ipo.set(0, 0.3, 1)); limb(T, q, KI.aL, KI.eL, KI.hL, _it.set(0.15 * k, y - 0.14 * k, z + 0.2 * k), _ipo.set(1, -0.7, 0.1)); handTo(q, KI.hL, _p2.set(-0.72, 0.62, -0.1).normalize(), _ipo.set(0, 0.3, 1)); }
+}
+
 // цвета модели человека: верх, низ, кожа, волосы. У Рико (этап 19) маски другие — ткань рубашки, цветы на ней и стёкла очков:
 // цвета берутся из магазина одежды (look.shirt, look.flower, look.lens), без покупки — родные цвета модели
 function tintOf(L, T) {
@@ -142,7 +154,7 @@ export class People {
   constructor(scene, max = 200) {
     this.max = max; this.list = []; this.free = [];
     this.scene = scene; this.types = []; this.folk = false; this.folkOk = true; this.folkShadow = true; this.shown = 0;
-    this.riders = []; this.clock = 0; // люди в машинах: водители и пассажиры
+    this.rags = []; this.ragOk = true; this.riders = []; this.clock = 0; // люди в машинах: водители и пассажиры
     for (let i = max - 1; i >= 0; i--) this.free.push(i);
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); mat.onBeforeCompile = (sh) => { lightPatch(sh); tpPatch(sh); }; mat.customProgramCacheKey = () => 'peopleLm22'; // ночью под фонарями светлее
     const mk = (geo, n, cast) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = n; m.castShadow = !!cast; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 2; for (let i = 0; i < n; i++) m.setMatrixAt(i, ZERO); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, _c.set(0xffffff)); scene.add(m); return m; };
@@ -221,7 +233,7 @@ export class People {
     const o = KI.hR * 4, palm = T.palmL || 0.045; _bqh.set(q[o], q[o + 1], q[o + 2], q[o + 3]); _w3.set(0, -1, 0).applyQuaternion(_bqh); _w4.set(0, 0, 1).applyQuaternion(_bqh);
     _w1.set(T.wp[h], T.wp[h + 1], T.wp[h + 2]).addScaledVector(_w3, palm);
     if (id === 'bat') { const f = swing ? 0.45 : 0.78, t = swing ? 0.89 : 0.62; _w6.copy(_w3).multiplyScalar(f).addScaledVector(_w4, t).normalize(); _w4.addScaledVector(_w6, -_w4.dot(_w6)).normalize(); _w3.copy(_w6); }
-    else _w1.addScaledVector(_w4, -GRIP[1] / sc).addScaledVector(_w3, -GRIP[2] / sc);
+    else if (id !== 'grenade' && id !== 'molotov') _w1.addScaledVector(_w4, -GRIP[1] / sc).addScaledVector(_w3, -GRIP[2] / sc);
     _w5.crossVectors(_w4, _w3); _q4.setFromRotationMatrix(_m2.makeBasis(_w5, _w4, _w3)); _w1.applyMatrix4(mat); _q4.premultiply(_q);
     _m2.compose(_w1, _q4, _s.set(1, 1, 1));
     m.setMatrixAt(m.count++, _m2);
@@ -272,6 +284,7 @@ export class People {
       if (p.hop > 0) p.hop = Math.max(0, p.hop - dt * 2.6);
       this.pose(p);
     }
+    if (this.rags.length) this.ragStep(dt);
     if (any) for (const k in M) M[k].instanceMatrix.needsUpdate = true;
   }
   // ---------- люди-модели ----------
@@ -289,7 +302,7 @@ export class People {
   typeOf(p) { return this.typeFor(p.look); }
   // время движений одного человека: какой клип идёт, с какой скоростью, плавная смена
   animate(p, dt) {
-    const mo = bodyTick(p, dt); { const w = p.act === 'aim' ? 1 : 0; mo.aim += (w - mo.aim) * (1 - Math.exp(-dt * (w ? 17 : 8))); }
+    const mo = bodyTick(p, dt); { const w = p.act === 'aim' || (p.rel !== null && p.rel !== undefined) ? 1 : 0; mo.aim += (w - mo.aim) * (1 - Math.exp(-dt * (w ? 17 : 8))); }
     const L = clips.list, a = p.an || (p.an = { cur: null, t: 0, prev: null, pt: 0, w: 1, set: IDLES, idle: (p.idx * 5) % IDLES.length, left: 2 + (p.idx % 7), wave: 0, wt: 0 });
     // разовые движения: удар (p.act = 'punch': кулак или бита в руке), попадание (once), падение (p.fall)
     // (новый удар — p.act стал 'punch' или его время p.actT пошло заново: кулаки бьют чаще, чем гаснет 'punch')
@@ -347,6 +360,7 @@ export class People {
   }
   // раз в кадр: позы и места тех, кто в круге радиуса r вокруг точки (cx, cz), — в таблицы видов; остальные не рисуются
   draw(cx, cz, r) {
+    this.cx = cx; this.cz = cz;
     const M = this.m, on = this.folk && this.folkOk;
     if (this.sbag) this.sbag.mesh.visible = this.sbag.strap.visible = false; // сумка Рико видна, только если его нарисовали в этом кадре
     for (const t of this.types) { t.begin(); t.mesh.castShadow = this.folkShadow; }
@@ -456,8 +470,22 @@ export class People {
     tintOf(look, T); T.curl[0] = T.curl[1] = i === 0 ? CURL.wheel : CURL.relax; T.face[0] = dx * dx + dz * dz < 200 && T.blinks ? blinkAt(this.clock, ph * 3 | 0) : 0; T.face[1] = 0;
     return T.put(_q1, _h1, _m, _tint) >= 0;
   }
+  // ---------- смерть по физике (этап 25) ----------
+  // человек p падает по физике от толчка (vx, vy, vz), м/с; head — удар пришёлся в голову. false — далеко или мест нет: упадёт клипом
+  die(p, vx, vy, vz, head = false) {
+    p.dead = true; if (!this.ragOk || !this.folk || !this.folkOk || p.rag || !p.an || !p.an.cur || !p.vis || p.inCar || p.act === 'swim') return false;
+    const dx = p.x - (this.cx || 0), dz = p.z - (this.cz || 0); if (dx * dx + dz * dz > RAG.far * RAG.far || this.rags.length >= RAG.max) return false;
+    const T = this.typeOf(p), n = T.count; T.count = 0; const ok = this.poseFolk(p); T.count = n; if (!ok) return false; // поза, в которой его застали: точки тела — из неё
+    p.rag = new Ragdoll(p, T, _m, T.h * p.look.h * p.scale, [vx, vy, vz], head); this.rags.push(p.rag); p.once = null; return true;
+  }
+  ragStep(dt) {
+    for (let i = this.rags.length - 1; i >= 0; i--) { const r = this.rags[i], p = r.p;
+      if (!p.vis || (p.fall < 0.97 && r.t > 0.6) || p.rag !== r || !this.list.includes(p)) { if (p.rag === r) p.rag = null; this.rags.splice(i, 1); continue; } // поднимают на ноги (скорая) или убрали
+      r.step(dt); if (r.hits > 1.2 && !r.thud) { r.thud = true; if (this.onThud) this.onThud(r.x, r.z, Math.min(1, r.hits / 5)); } }
+  }
   poseFolk(p) {
     const T = this.typeOf(p), a = p.an, L = p.look, CL = clips.list;
+    if (p.rag) { p.rag.pose(_q1, _h1, _m); _q.identity(); T.curl[0] = T.curl[1] = 0.34; T.face[0] = 1; T.face[1] = 0; return this.finish(p, T, _q1, _h1, p.rag.sc, null, false); }
     let q = _q1, hip = _h1;
     sampleClip(a.cur, a.t, _q1, _h1);
     if (a.cur === CL.walk && a.run > 0.01 && CL.run) { sampleClip(CL.run, a.t / CL.walk.dur * CL.run.dur, _q3, _h3); blendPose(_q1, _h1, _q3, _h3, a.run); leanUpper(_q1, -MOVE.hunch * a.run); } // бежит прямее, чем в клипе (этап 24)
@@ -506,22 +534,27 @@ export class People {
       if (q !== _q1 && q !== _q2 && q !== _q3) q = _q1;
       if (near) turnHead(q, mo.look);
       const H = HOLD[p.wpn]; if (H && (H.long || mo.aim > 0.02) && p.act !== 'hands' && p.act !== 'cower' && !p.air) {
-        const kick = Math.max(0, 1 - p.actT * 6) * (p.act === 'aim' ? p.kick || 0 : 0), bob = p.moving ? Math.sin(a.t / (CL.walk ? CL.walk.dur : 1) * 12.566) * 0.012 * (1 + run) : 0;
-        if (H.long) holdWeapon(T, q, hip, p.wpn, mo.aim, p.twist || 0, p.el || 0, sc, kick, bob);
-        else { _qo.set(q); _ho.set(hip); holdWeapon(T, _qo, _ho, p.wpn, 1, p.twist || 0, p.el || 0, sc, kick); const e = mo.aim; blendPose(q, hip, _qo, _ho, e * e * (3 - 2 * e), ARMS); }
+        const kick = Math.max(0, 1 - p.actT * 6) * (p.act === 'aim' ? p.kick || 0 : 0), rel = p.rel === undefined ? null : p.rel, bob = p.moving ? Math.sin(a.t / (CL.walk ? CL.walk.dur : 1) * 12.566) * 0.012 * (1 + run) : 0;
+        if (H.long) holdWeapon(T, q, hip, p.wpn, mo.aim, p.twist || 0, p.el || 0, sc, kick, bob, rel);
+        else { _qo.set(q); _ho.set(hip); holdWeapon(T, _qo, _ho, p.wpn, 1, p.twist || 0, p.el || 0, sc, kick, 0, rel); const e = mo.aim; blendPose(q, hip, _qo, _ho, e * e * (3 - 2 * e), ARMS); }
       }
+      if (p.hold > 0 || p.choke > 0) { _qo.set(q); _ho.set(hip); takeArms(T, _qo, _ho, p, sc); blendPose(q, hip, _qo, _ho, Math.min(1, p.hold > 0 ? p.hold : p.choke), ARMS); } // захват со спины (этап 25)
       if (p.air) airFeet(T, q, hip, p, sc);
       else if (near && !p.tilt && !(p.hop > 0)) plantFeet(T, q, hip, p, sc, Math.max(0, mo.dip) + (p.duck || 0));
     }
     if (mo) mo.dt = 0;
-    curlOf(p, run, T.curl); T.face[0] = near && T.blinks ? blinkAt(this.clock, p.idx) : 0;
+    curlOf(p, run, T.curl); T.face[0] = p.choke > 0 ? Math.min(1, (p.duck || 0) * 3) : near && T.blinks ? blinkAt(this.clock, p.idx) : 0;
     { let say = 0; if (near && T.talks) say = p.say !== undefined && p.say !== null ? p.say : p.talk || a.cur === CL.talk || a.cur === CL.sit_talk ? mouthAt(this.clock, p.idx) * 0.62 : 0; if (mo) { mo.say += (say - mo.say) * 0.45; say = mo.say; } T.face[1] = say; }
     // падение: человек валится на спину (fall 0…1), лежит и «тонет» в земле, когда его пора убрать (sink)
     const fk = p.fall > 0 && !(fl && CL.fall) ? Math.min(1, p.fall) : 0, fe = fk * fk * (3 - 2 * fk);
     const baseY = (mo && up ? mo.y : p.y) + (p.air ? p.air.lift : 0) + Math.sin(Math.min(1, p.hop) * Math.PI) * 0.45 + fe * 0.1 - (p.sink || 0);
     _e.set(lie ? -Math.PI / 2 + 0.12 : p.tilt - fe * (Math.PI / 2 - 0.06) + (mo && up ? mo.tilt : 0), p.a, (p.lean || 0) + (mo && up ? mo.side : 0), 'YXZ'); _q.setFromEuler(_e);
     _m.compose(_p.set(p.x, baseY, p.z), _q, _s.set(sc, sc, sc));
-    tintOf(L, T);
+    return this.finish(p, T, q, hip, sc, o, lie);
+  }
+  // поза готова: человек — в таблицу, на нём — оружие, шляпа, сумка
+  finish(p, T, q, hip, sc, o, lie) {
+    const L = p.look; tintOf(L, T);
     const row = T.put(q, hip, _m, _tint);
     if (row < 0) return false;
     if (p.wpn && !p.fall && !lie) this.putWeapon(p.wpn, T, row, _m, p.a + (p.twist || 0), q, o && o.name === 'bat' ? 1 : 0, sc);

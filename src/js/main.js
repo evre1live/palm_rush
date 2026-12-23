@@ -42,7 +42,9 @@ import { Game, HEATG } from './game.js';
 import { TUNE, anchors as tuneAnchors } from './tune.js';
 import { WEAR_IDS } from './style.js';
 import { S, load, save, reset, hasSave, exportCode, importCode, adopt } from './save.js';
-import { WORDER } from './combat.js';
+import { WORDER, WEAPONS } from './combat.js';
+import { NADE } from './nades.js';
+import { TAC } from './tactics.js';
 import { Replay } from './replay.js';
 import { FIXED, assign, actName, keyLabel } from './keys.js';
 import { Photo, PHOTO } from './photo.js';
@@ -87,7 +89,7 @@ async function boot() {
     kset: (ds) => { const id = ds.k; if (!input.map[id]) return; sound.play('click'); ui.keys(input.map, id);
       input.capture = (code) => {
         if (code === 'Escape') { ui.keys(input.map); return; }
-        if (FIXED.test(code)) { ui.keys(input.map, null, `«${keyLabel(code)}» не назначить: Esc, 1–6 и системные клавиши заняты`, true); return; }
+        if (FIXED.test(code)) { ui.keys(input.map, null, `«${keyLabel(code)}» не назначить: Esc, 1–9 и системные клавиши заняты`, true); return; }
         const r = assign(S.set.keys, id, code); S.set.keys = r.over; const m = input.setKeys(S.set.keys); ui.setKeys(m); save(); sound.play('click');
         ui.keys(m, null, `«${actName(id)}» — ${keyLabel(m[id])}` + (r.swapped ? `; «${actName(r.swapped)}» — теперь ${keyLabel(m[r.swapped])}` : ''));
       }; },
@@ -169,7 +171,8 @@ async function boot() {
     map: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); },
     horn: () => { if (G.state === 'play') game.horn(); },
     mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); },
-    radio: () => { if (G.state === 'play' && game.hero.mode === 'car') { sound.nextTrack(); ui.toast('Радио: следующая песня', 1.4); } },
+    radio: () => { if (G.state !== 'play') return; if (game.hero.mode === 'car') { sound.nextTrack(); ui.toast('Радио: следующая песня', 1.4); } else if (!bench.on) game.reloadKey(); }, // пешком — перезарядка (этап 25)
+    throw: () => { if (G.state === 'play' && !bench.on) game.toss(); }, // граната или бутылка (этап 25)
     next: () => { if (G.state === 'play') game.cycle(1); }, prev: () => { if (G.state === 'play') game.cycle(-1); },
     slot: () => { if (G.state === 'play') game.cycle(1, WORDER[input.slot - 1]); },
     cam: () => H.cam(),
@@ -184,7 +187,7 @@ async function boot() {
   input.onLock = (on) => { ui.root.classList.toggle('mlock', on); if (!on) G.unlockAt = performance.now(); if (!on && !G.lockSkip && G.state === 'play') H.pause(); G.lockSkip = false; }; // отпустили мышь (Esc) — пауза (этап 13.2)
   const _lk = { dx: 0, dy: 0, t: 0 }, _xp = new THREE.Vector3();
   const bench = new Bench(); bench.onDone = (line) => { ui.benchShow(false); sound.pause(true); sound.siren(0); ui.benchResult(line); };
-  input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-fire'), 'fire'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-hand'), 'hand'], [ui.el('tb-enter'), 'enter', 'enter'], [ui.el('tb-use'), 'use', 'use'], [ui.el('tb-wpn'), 'next', 'next'], [ui.el('tb-horn'), 'horn', 'horn'], [ui.el('tb-dodge'), 'dodge', 'dodge'], [ui.el('tb-cover'), 'cover', 'cover'], [ui.el('tb-jump'), 'jump', 'jump']]);
+  input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-fire'), 'fire'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-hand'), 'hand'], [ui.el('tb-enter'), 'enter', 'enter'], [ui.el('tb-use'), 'use', 'use'], [ui.el('tb-wpn'), 'next', 'next'], [ui.el('tb-horn'), 'horn', 'horn'], [ui.el('tb-dodge'), 'dodge', 'dodge'], [ui.el('tb-cover'), 'cover', 'cover'], [ui.el('tb-jump'), 'jump', 'jump'], [ui.el('tb-throw'), 'throw', 'throw']]);
   if (coarse) { input.touch = true; ui.setTouch(true); }
   input.setKeys(S.set.keys); ui.setKeys(input.map); ui.applyPad(S.set.tb); input.padK = ui.padK; // свои клавиши и кнопки телефона (этап 11.2)
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !ui.touch) { input.touch = true; ui.setTouch(true); if (mini) mini.resize(Math.round(150 * ui.hs)); } }, true);
@@ -209,7 +212,7 @@ async function boot() {
   ui.loading(0.88, 'Выгоняем машины из гаражей…'); await frame();
   await Promise.race([firstModels, new Promise(r => setTimeout(r, 9000))]); // медленная сеть — поедем на машинах из кода
   sound.load(); // звуки (около 4 МБ к старту) — после моделей машин, чтобы не делить с ними сеть (0.22.5)
-  game = new Game({ engine, world, signals, water, people, ui, input, sound, S, saveFn: save });
+  game = new Game({ engine, world, signals, water, people, ui, input, sound, S, saveFn: save }); ui.magOf = (id) => game.hero.magOf(S, id); // сколько в магазине (этап 25)
   const replay = game.replay = new Replay();
   const camv = game.camv = new CamView(engine, world, game.traffic, signals); // виды камеры (этап 13)
   game.hall = new GarageHall(engine); // зал гаража «Палм Раш» (этап 4)
@@ -231,7 +234,7 @@ async function boot() {
   const folkFirst = Promise.race([folkLoad, new Promise(r => setTimeout(r, 6000))]);
   const propLoad = (async () => { await folkFirst; for (const p of PROPS3D) { try { attachProp(world, p, await loadModel(p.id)); } catch (e) { /* без модели — пусто */ } } })();
   const lateLoad = folkFirst.then(() => loadModels([...STREET_IDS, 'bt-yacht', 'bt-motor', 'bt-sail', ...BOAT_MODELS].filter(id => MODELS[id]))).then(() => { try { game.boats.useModels(model); game.boats.crew(people); } catch (e) { console.warn('лодки', e); } try { game.fleet.useModels(model); } catch (e) { console.warn('катера', e); } try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } });
-  const gunLoad = folkFirst.then(() => loadModels(['wp-pistol', 'wp-smg', 'wp-shotgun', 'wp-rifle'].filter(id => MODELS[id]))).then(() => { try { people.setWeapons({ pistol: model('wp-pistol'), smg: model('wp-smg'), shotgun: model('wp-shotgun'), rifle: model('wp-rifle') }); } catch (e) { console.warn('оружие', e); } }).catch(() => {}); // оружие в руках — модели Tripo (этап 24)
+  const gunLoad = folkFirst.then(() => loadModels(['wp-pistol', 'wp-smg', 'wp-shotgun', 'wp-rifle', 'wp-sniper'].filter(id => MODELS[id]))).then(() => { try { people.setWeapons({ pistol: model('wp-pistol'), smg: model('wp-smg'), shotgun: model('wp-shotgun'), rifle: model('wp-rifle'), sniper: model('wp-sniper') }); } catch (e) { console.warn('оружие', e); } }).catch(() => {}); // оружие в руках — модели Tripo (этап 24)
   const bagLoad = MODELS['pp-bag'] ? loadModel('pp-bag').then(m => { try { people.setBag(m, propMat(m.tex)); } catch (e) { console.warn('сумка', e); } }).catch(() => {}) : Promise.resolve(); // сумка Рико через плечо (этап 9)
   const dressLoad = folkFirst.then(() => loadModels([...DRESS_IDS, ...OCEAN_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id]))).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { ocean.useModels(model); } catch (e) { console.warn('Оушен-драйв', e); } try { people.useWear(model); } catch (e) { console.warn('шляпы', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
   // модели машин не успели к старту — придут позже, и машины из кода на улицах сменятся моделями прямо в игре (0.22.5)
@@ -283,11 +286,11 @@ async function boot() {
     if (input.locked) { WH.ax += input.look.dx; WH.ay += input.look.dy; input.look.dx = input.look.dy = 0; const l = Math.hypot(WH.ax, WH.ay); if (l > 80) { WH.ax *= 80 / l; WH.ay *= 80 / l; } if (l > 20) { dx = WH.ax; dy = WH.ay; } }
     else if (input.mouse.used && !input.touch) { dx = input.mouse.x - innerWidth / 2; dy = input.mouse.y - innerHeight / 2; if (Math.hypot(dx, dy) < 40) dx = dy = 0; }
     if (Math.hypot(input.sx || 0, input.sy || 0) > 0.4) { dx = input.sx; dy = -input.sy; }
-    if (dx || dy) { const i = ((Math.round(Math.atan2(dx, -dy) / (Math.PI / 3)) % 6) + 6) % 6; if (i !== WH.sel) { WH.sel = i; ui.wheel(true, S, i); sound.play('click', 0.35); } }
+    if (dx || dy) { const i = ((Math.round(Math.atan2(dx, -dy) / (Math.PI * 2 / WORDER.length)) % WORDER.length) + WORDER.length) % WORDER.length; if (i !== WH.sel) { WH.sel = i; ui.wheel(true, S, i); sound.play('click', 0.35); } }
   }
   function wheelClose(pick) { WH.open = false; game.wheelOpen = false; ui.wheel(false); if (pick && WH.sel >= 0 && WORDER[WH.sel] !== game.hero.weapon) game.cycle(1, WORDER[WH.sel]); }
   function camLook(st) {
-    input.syncLock(); const L = input.takeLook(_lk); camv.locked = input.locked; if (st === 'play') camv.look(L.dx, L.dy, S.set.look || 1);
+    input.syncLock(); const L = input.takeLook(_lk); camv.locked = input.locked; if (st === 'play') camv.look(L.dx, L.dy, (S.set.look || 1) * (camv.mode === 'chase' ? camv.fovK : 1)); ui.scope(st === 'play' && camv.mode === 'chase' && camv.scope);
     input.lockWant = st === 'play' && camv.mode === 'chase' && !input.touch && !bench.on; input.lookOn = st === 'play' && (camv.mode === 'chase' || camv.mode === 'follow');
     if (input.locked && !input.lockWant) { G.lockSkip = true; input.unlock(); }
   }
@@ -381,7 +384,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { CLIPS: clips.list, FACE: { FACE, blinkAt, mouthAt }, OCEAN: { OCEAN, OCEAN_SPOTS, OCEAN_STAT, ocean, ch: world.lod }, G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, TUNEA: (c) => tuneAnchors(model(c.model)), FOLKP: { CAST, castOf, randomLook, rng, KEYS }, MELEE_HIT, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
+  window.__dbg = { NADE, TAC, WEAPONS, WORDER, keyFixed: (k) => FIXED.test(k), CLIPS: clips.list, FACE: { FACE, blinkAt, mouthAt }, OCEAN: { OCEAN, OCEAN_SPOTS, OCEAN_STAT, ocean, ch: world.lod }, G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, TUNEA: (c) => tuneAnchors(model(c.model)), FOLKP: { CAST, castOf, randomLook, rng, KEYS }, MELEE_HIT, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame(); G.loadT = performance.now(); // для проверки скорости (этап 1): от начала загрузки страницы до меню
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);
