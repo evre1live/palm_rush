@@ -14,6 +14,8 @@ export const KEYS = ['hips', 'spine', 'spine1', 'spine2', 'neck', 'head', 'shL',
 const NK = KEYS.length, TW = 64, COL0 = 48; // ширина таблицы костей; с какой точки строки лежат цвета
 export const FOLK_IDS = Object.values(MODELS).filter(m => m.kind === 'folk').map(m => m.id);
 
+// свои люди — всегда с полной текстурой, их немного: вид → сколько их бывает сразу. Уменьшенных копий текстур у них в сборке нет (tools/build.mjs читает эту строку)
+export const FOLK_HI = { 'pd-rico2': 4, 'pd-mech': 4, 'pd-cashier': 4, 'pd-thug1': 8, 'pd-thug2': 8, 'pd-guard': 8, 'pd-teller': 4, 'pd-miguel': 3, 'pd-rosa': 2, 'pd-lola': 2, 'pd-burke': 2, 'pd-victor': 2 };
 export const HERO_ID = 'pd-rico2'; // этап 24: Рико по тому же образу, подробнее втрое
 export const CURL = { relax: 0.3, run: 0.62, fist: 1, grip: 0.86, fore: 0.72, wheel: 0.8, open: 0.08 }; // насколько согнуты пальцы (1 — кулак)
 

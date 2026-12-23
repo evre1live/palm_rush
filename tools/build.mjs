@@ -1,6 +1,6 @@
 // Сборка игры: src/ → public/ (index.html, app.js, fonts.css, models/, audio/)
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, readdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,7 +57,15 @@ writeFileSync(join(out, 'index.html'), html);
 
 // модели из Tripo: сетки и текстуры (взяты из игры «Такси»)
 const md = join(root, 'assets/models');
-if (existsSync(md)) { mkdirSync(join(out, 'models'), { recursive: true }); for (const f of readdirSync(md)) if (/\.(mesh\.json|webp)$/.test(f) || f === 'mocap.json') copyFileSync(join(md, f), join(out, 'models', f)); }
+// у кого игра всегда берёт полную текстуру (FOLK_HI в folk.js), уменьшенные копии не выкладываем; убранное из assets убирается и здесь.
+// Меньше файлов — не роскошь: в одной версии артефакта их не больше 512
+const HI = new Set([...readFileSync(join(root, 'src/js/folk.js'), 'utf8').match(/FOLK_HI = \{([^}]*)\}/)[1].matchAll(/'([\w-]+)'/g)].map((m) => m[1]));
+if (existsSync(md)) {
+  mkdirSync(join(out, 'models'), { recursive: true });
+  const take = readdirSync(md).filter((f) => (/\.(mesh\.json|webp)$/.test(f) || f === 'mocap.json') && !(/\.m?s\.webp$/.test(f) && HI.has(f.replace(/\.m?s\.webp$/, ''))));
+  for (const f of readdirSync(join(out, 'models'))) if (!take.includes(f)) rmSync(join(out, 'models', f));
+  for (const f of take) copyFileSync(join(md, f), join(out, 'models', f));
+}
 // звук: дорожка коротких звуков, петли и музыка
 const ad = join(root, 'assets/audio');
 if (existsSync(ad)) { mkdirSync(join(out, 'audio'), { recursive: true }); for (const f of readdirSync(ad)) if (/\.mp3$/.test(f)) copyFileSync(join(ad, f), join(out, 'audio', f)); }

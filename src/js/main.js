@@ -14,7 +14,7 @@ import { People, CAST, castOf, randomLook, MELEE_HIT } from './people.js';
 import { rng } from './geom.js';
 import { loadModel, model, loadModels, MODELS, LOD, TEXQ, propMat } from './models.js';
 import { FACE, blinkAt, mouthAt } from './face.js';
-import { loadClips, loadFolk, FOLK_IDS, clips, sampleClip, KEYS } from './folk.js';
+import { loadClips, loadFolk, FOLK_IDS, FOLK_HI, clips, sampleClip, KEYS } from './folk.js';
 import { attachModel, spinSites } from './sites.js';
 import { PROPS3D, attachProp } from './lands.js';
 import { PLACES } from './plan.js';
@@ -226,7 +226,6 @@ async function boot() {
   const reAO = () => { clearTimeout(G.aoT); G.aoT = setTimeout(() => { W.reAO(); G.aoAt = performance.now(); }, Math.max(250, 4000 - (performance.now() - (G.aoAt || -1e9)))); };
   const h0 = game.hero, siteQ = [...world.sites].sort((a, b) => Math.hypot(a.x - h0.x, a.z - h0.z) - Math.hypot(b.x - h0.x, b.z - h0.z));
   const siteRun = async () => { await folkFirst; for (let s; (s = siteQ.shift());) { const m = await loadModel(s.id); if (attachModel(world, s, m)) reAO(); } };
-  const FOLK_HI = { 'pd-rico2': 4, 'pd-mech': 4, 'pd-cashier': 4, 'pd-thug1': 8, 'pd-thug2': 8, 'pd-guard': 8, 'pd-teller': 4, 'pd-miguel': 3, 'pd-rosa': 2, 'pd-lola': 2, 'pd-burke': 2, 'pd-victor': 2 }; // свои люди — с полной текстурой, их немного (громилы, охрана и кассир — этап 9)
   const folkLoad = Q.get('folk') === '0' ? Promise.resolve() : Promise.all([loadClips(), ...FOLK_IDS.map(id => FOLK_HI[id] ? loadFolk(id, false, FOLK_HI[id]) : loadFolk(id, TEXQ.small, 170))]).then(([ok, ...types]) => { if (ok) people.setFolk(types); }).catch(e => console.warn('люди-модели', e));
   // люди-модели — первыми после машин: они у камеры везде; дома, предметы, улица и катера — следом (или через 6 с), чтобы не делить с людьми сеть (0.22.5)
   const folkFirst = Promise.race([folkLoad, new Promise(r => setTimeout(r, 6000))]);
