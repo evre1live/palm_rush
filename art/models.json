@@ -1199,6 +1199,88 @@
    "h": 2.1,
    "faces": 8000,
    "tex": 1024
+  },
+  {
+   "id": "sh-cafe",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Витрина кофейни",
+   "prompt": "a retro cafe counter display: a curved glass pastry case full of croissants, pink donuts, slices of cake and pies on trays, a big shiny chrome and red espresso machine with brass eagle dome standing on top at one end and a stack of white cups at the other, mint green and cream striped wooden base with chrome trim",
+   "h": 1.75,
+   "faces": 9000,
+   "tex": 1024
+  },
+  {
+   "id": "sh-juke",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Музыкальный автомат",
+   "prompt": "a classic 1950s jukebox with a rounded arched top, glowing bubble tubes in pink, orange and turquoise along the sides, a window with vinyl records inside, chrome grille and buttons",
+   "glow": [{"hue": [0, 75], "sat": 0.3, "val": 0.72, "y": [0.25, 1.8], "k": 1}, {"hue": [285, 360], "sat": 0.3, "val": 0.72, "y": [0.25, 1.8], "k": 1}, {"hue": [150, 200], "sat": 0.3, "val": 0.6, "y": [0.25, 1.8], "k": 0.8}],
+   "h": 1.65,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "sh-arcade",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Игровой автомат",
+   "prompt": "a 1980s upright arcade game cabinet, hot pink and deep purple side panels with turquoise lightning stripes, a glowing marquee on top with an abstract palm sunset picture, a slanted dark screen with a simple colourful pixel spaceship game, a red ball joystick and six round buttons, two coin slots",
+   "glow": [{"hue": [0, 285], "sat": 0.25, "val": 0.33, "y": [0.88, 1.96], "k": 1}],
+   "h": 1.85,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "sh-vinyl",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Прилавок с пластинками",
+   "prompt": "a wooden record shop browser bin on legs filled with rows of colourful vinyl album sleeves, some sleeves pulled up to show abstract covers, a small turntable with a spinning black record on one end and a pair of big headphones",
+   "h": 1.15,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "sh-dress",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Манекены",
+   "prompt": "two boutique mannequins standing side by side on one low round cream platform, one wears a white 1980s linen suit jacket with a turquoise t-shirt, the other a hot pink one-shoulder dress and a wide straw hat, glossy white featureless heads",
+   "h": 1.95,
+   "faces": 9000,
+   "tex": 1024
+  },
+  {
+   "id": "sh-guns",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Оружейная стойка",
+   "prompt": "a gun shop display: a dark walnut wall rack with brass pegs holding a pump shotgun, an assault rifle and a hunting rifle horizontally above a glass top counter case with pistols and ammunition boxes on green felt",
+   "h": 2.1,
+   "faces": 9000,
+   "tex": 1024
+  },
+  {
+   "id": "sh-shelf",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Стеллаж с продуктами",
+   "prompt": "a grocery store gondola shelf unit with four shelves packed with colourful cereal boxes, cans, jars, chip bags, bottles and fruit crates, white metal frame with a scalloped coral top panel",
+   "h": 1.85,
+   "faces": 9000,
+   "tex": 1024
+  },
+  {
+   "id": "pr-guitar",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Акустическая гитара",
+   "prompt": "a single acoustic guitar standing perfectly upright, seen from the front, warm honey wood body with a dark rosewood fingerboard, a tortoise pickguard, a small hibiscus flower painted near the round sound hole, a coral woven strap",
+   "h": 1.05,
+   "faces": 5000,
+   "tex": 1024
   }
  ]
 }

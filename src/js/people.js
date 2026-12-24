@@ -5,7 +5,7 @@ import { clips, sampleClip, blendPose, KEYS, CURL } from './folk.js';
 import { lightPatch, makeMain, tpPatch } from './gfx.js';
 import { CURB } from './map.js';
 import { WEAR } from './style.js';
-import { KI, ARM_R, ARM_L, ARMS, twistUpper, leanUpper, limb, RIDE_ARMS, RIDE_LEGS, MOVE, HOLD, GRIP, bodyTick, plantFeet, holdWeapon, turnHead, curlOf, handTo } from './body.js';
+import { KI, ARM_R, ARM_L, ARMS, twistUpper, leanUpper, limb, RIDE_ARMS, RIDE_LEGS, MOVE, HOLD, GRIP, bodyTick, plantFeet, holdWeapon, holdGuitar, turnHead, curlOf, handTo } from './body.js';
 import { blinkAt, mouthAt } from './face.js';
 import { litPatch } from './lit.js';
 import { Ragdoll, RAG } from './ragdoll.js';
@@ -514,7 +514,8 @@ export class People {
       const setX = (j, a) => { const o = j * 4; _q3[o] = Math.sin(a / 2); _q3[o + 1] = 0; _q3[o + 2] = 0; _q3[o + 3] = Math.cos(a / 2); };
       const setZ = (j, a) => { const o = j * 4; _q3[o] = 0; _q3[o + 1] = 0; _q3[o + 2] = Math.sin(a / 2); _q3[o + 3] = Math.cos(a / 2); };
       let only = ARM_R;
-      if (p.act === 'aim' && HOLD[p.wpn]) only = null; /* руки поставит holdWeapon (этап 24) */
+      if (p.act === 'guitar') only = null; /* руки поставит holdGuitar (этап 29) */
+      else if (p.act === 'aim' && HOLD[p.wpn]) only = null; /* руки поставит holdWeapon (этап 24) */
       else if (p.act === 'aim') { const k = -1.5 + Math.max(0, 0.22 - p.actT * 2.2) * (p.kick || 0); for (const j of ARM_R) setX(j, k); if (p.gun > 1) { for (const j of ARM_L) setX(j, -1.25); only = ARMS; } }
       else if (p.act === 'punch' && !o) { const t = Math.min(1, p.actT / 0.28), sw = t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6, R = (p.side || 0) ? ARM_L : ARM_R; setX(R[0], -0.3 - 1.3 * sw); setX(R[1], -1.9 + 0.5 * sw); setX(R[2], -1.9 + 0.5 * sw); only = R; }
       else if (p.act === 'hands') { const w = Math.sin(p.actT * 9) * 0.05; for (const [A, sg] of [[ARM_R, -1], [ARM_L, 1]]) { setZ(A[0], sg * (2.5 + w)); setZ(A[1], sg * (2.75 + w)); setZ(A[2], sg * (2.75 + w)); } only = ARMS; }
@@ -539,6 +540,7 @@ export class People {
         else { _qo.set(q); _ho.set(hip); holdWeapon(T, _qo, _ho, p.wpn, 1, p.twist || 0, p.el || 0, sc, kick, 0, rel); const e = mo.aim; blendPose(q, hip, _qo, _ho, e * e * (3 - 2 * e), ARMS); }
       }
       if (p.hold > 0 || p.choke > 0) { _qo.set(q); _ho.set(hip); takeArms(T, _qo, _ho, p, sc); blendPose(q, hip, _qo, _ho, Math.min(1, p.hold > 0 ? p.hold : p.choke), ARMS); } // захват со спины (этап 25)
+      if (p.act === 'guitar') p.guitar = holdGuitar(T, q, hip, sc, this.clock, p.guitar);
       if (p.air) airFeet(T, q, hip, p, sc);
       else if (near && !p.tilt && !(p.hop > 0)) plantFeet(T, q, hip, p, sc, Math.max(0, mo.dip) + (p.duck || 0));
     }

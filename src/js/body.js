@@ -146,6 +146,15 @@ export function holdWeapon(T, q, hip, id, aim, tw, el, sc, kick = 0, bob = 0, re
   return true;
 }
 const _it2 = new THREE.Vector3(), _ip2 = new THREE.Vector3();
+// гитара уличного музыканта (этап 29): корпус у живота, гриф — влево и вверх; правая рука бьёт по струнам, левая ходит по ладам.
+// → где корпус (от ног, без поворота человека, м), куда гриф и куда лицо гитары — по ним life.js ставит модель
+export function holdGuitar(T, q, hip, sc, t, G) {
+  T.fk(q, hip); const wp = T.wp, nk = T.kb[KI.neck] * 3, beat = t * 5.03, st = Math.sin(beat) * (0.75 + 0.25 * Math.sin(beat * 0.25)), fret = Math.floor(t * 0.42) % 4;
+  _d.set(0.9, 0.42, 0.1).normalize(); _u.set(0.02, 0.1, 1).normalize(); _o.set(-0.06, -0.47, 0.25).multiplyScalar(1 / sc); _o.x += wp[nk]; _o.y += wp[nk + 1]; _o.z += wp[nk + 2];
+  _w.copy(_o).addScaledVector(_d, -0.015 / sc); _w.y += (0.0 + st * 0.05) / sc; _w.x += (-0.03 - st * 0.015) / sc; _w.z += 0.085 / sc; limb(T, q, KI.aR, KI.eR, KI.hR, _w, _pl.set(-0.95, -0.35, -0.2)); _a1.set(0.75, -0.55 - st * 0.25, 0.1).normalize(); handTo(q, KI.hR, _a1, _u);
+  _w.copy(_o).addScaledVector(_d, (0.5 - fret * 0.045) / sc); _w.z += 0.05 / sc; _w.y -= 0.035 / sc; limb(T, q, KI.aL, KI.eL, KI.hL, _w, _pl.set(0.75, -0.75, -0.1)); _a1.set(-0.1, 0.75, 0.65).normalize(); handTo(q, KI.hL, _a1, _d);
+  G = G || { c: [0, 0, 0], d: [0, 0, 0], f: [0, 0, 0], s: 0.82 }; G.c[0] = _o.x * sc; G.c[1] = _o.y * sc; G.c[2] = _o.z * sc; G.d[0] = _d.x; G.d[1] = _d.y; G.d[2] = _d.z; G.f[0] = _u.x; G.f[1] = _u.y; G.f[2] = _u.z; return G;
+}
 // сколько согнуты пальцы: [левая, правая]
 export function curlOf(p, run, out) {
   if (p.air) { out[0] = p.air.hand ? 0.12 : 0.5; out[1] = p.wpn ? CURL.grip : 0.5; return out; }

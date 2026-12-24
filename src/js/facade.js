@@ -10,7 +10,7 @@ import { districtAt } from './map.js';
 import { PROTO, bougainvillea } from './props.js';
 import { recordShopWin } from './shopglass.js';
 
-export const FACE = { n: 0, by: {}, holes: 0, list: [], doors: [] }; // сколько домов и проёмов, по обликам (для проверок)
+export const FACE = { n: 0, by: {}, holes: 0, list: [], doors: [], shops: [] }; // сколько домов и проёмов, по обликам (для проверок)
 const PI = Math.PI, BRASS = 0xe8b95a;
 const LOOK = { 'Даунтаун': 'town', 'Старый рынок': 'havana', 'Доки': 'dock', 'Порт': 'dock', 'Пальмера': 'mission', 'Холмы Кондора': 'mission', 'Каньон': 'mission', 'Сансет-Хайтс': 'victor', 'Гитарный квартал': 'boutique', 'Лагуна-роуд': 'mission' };
 const EAT = new Set(['КАФЕ', 'ПЕКАРНЯ', 'МОРОЖЕНОЕ', 'ТАКО', 'БАГЕТ', 'СОКИ', 'ФРУКТЫ', 'СПЕЦИИ']), DINE = new Set(['ПИЦЦА', 'КОКТЕЙЛИ', 'ГРИЛЬ', 'АРКАДА']), WEAR = new Set(['МОДА', 'СЁРФ', 'КУПАЛЬНИКИ', 'РОЛИКИ', 'СУВЕНИРЫ', 'ОЧКИ', 'ИГРУШКИ']);
@@ -111,7 +111,7 @@ export function front(world, K, B, M, e0, e1, rec) {
   const F = new Face(world, K, B, M, e0, e1), { S, R, gh, fh, floors, Hw } = B, tr = S.trim; if (!rec) return rear(world, K, B, M, e1, B.R, { n: 0 }, e0, F);
   const { u0, u1, nb, bw, doorBay } = rec, uc = (u0 + u1) / 2, Wd = u1 - u0, vTop = Math.min(3.05, gh - 0.9), up = floors > 1, low = B.baseY !== undefined;
   if (rec.shop) {
-    const room = roomOf(rec.name); for (let k = 0; k < nb; k++) { const u = u0 + (k + 0.5) * bw; if (k === doorBay) F.door(u, 1.9, vTop, true, room); else F.shopBay(u, bw - (S.pier ? 0.8 : 0.7), vTop, room); }
+    const room = roomOf(rec.name); for (let k = 0; k < nb; k++) { const u = u0 + (k + 0.5) * bw; if (k === doorBay) { F.door(u, 1.9, vTop, true, room); if (!low && rec.name) { const q = FACE.list[FACE.list.length - 1], D = FACE.doors[FACE.doors.length - 1]; FACE.shops.push({ name: rec.name, x: D[0], z: D[1], nx: D[2], nz: D[3], rect: q.rect, north: q.north, side: rec.side, u, e0, e1, m: WXF.m ? WXF.m.elements.slice() : null, Hw, wall: S.wall }); } } /* дверь лавки — для этапа 29 */ else F.shopBay(u, bw - (S.pier ? 0.8 : 0.7), vTop, room); }
     if (S.pier) for (let k = 0; k <= nb; k++) { const u = u0 + k * bw, a = Math.max(e0, u - 0.2), c = Math.min(e1, u + 0.2); K.bar(K.b, a, 0, c, gh - 0.18, 0, 0.1, shade(S.gwall || S.wall, 1.04), 23); K.bar(K.b, a - 0.03, 0, c + 0.03, 0.4, 0, 0.14, S.base, 23); K.bar(K.b, a - 0.03, gh - 0.42, c + 0.03, gh - 0.24, 0, 0.15, tr, 31); }
     F.strip(0, 0.4, 0.05, S.base);
     const dep = rec.side === 'S' ? 1.1 : 1.35, kind = rec.kind; const cA = rec.awn ? rec.awn[0] : S.acc, cB = rec.awn ? rec.awn[1] : 0xfff6ea;

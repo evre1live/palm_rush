@@ -279,19 +279,21 @@ def build():
     # ---- голоса пассажиров: своя дорожка (игра качает её после старта), в начале та же метка
     # с этапа 11.3 — и английская дорожка: art/audio/voice-en.json → voice-en.mp3 (записи ve_*), в манифесте voice_en
     vc = cfg.get('voice')
-    for vlist, vfile, vpre, vkey in (('voice.json', 'voice.mp3', 'v_', 'voice'), ('voice-en.json', 'voice-en.mp3', 've_', 'voice_en')):
+    for vlist, vfile, vpre, vkey in (('voice.json', 'voice.mp3', 'v_', 'voice'), ('voice-en.json', 'voice-en.mp3', 've_', 'voice_en'), ('street.json', 'street.mp3', 'vs_', 'street')):  # street — голоса улиц и магазинов (этап 29)
       if vc and os.path.exists(os.path.join(A, vlist)):
         lines = json.load(open(os.path.join(A, vlist), encoding='utf8'))['lines']
         vt = [track[0].copy()]; pos = len(vt[0]); vman = {}; rows = []
         vgap = int(vc.get('gap', 0.30) * SR)  # пауза между репликами: в ней начинается и кончается кусок, который игра раскодирует отдельно
         for l in lines:
-            files = takes(vpre + l['id'])
-            if not files: print(f"  голос {vpre}{l['id']}: нет записи"); continue
+            files = [l['src']] if l.get('src') else takes(vpre + l['id'])  # src и cut — реплика из общей записи актёра
+            if not files or not os.path.exists(os.path.join(raw_dir(), files[0])): print(f"  голос {vpre}{l['id']}: нет записи"); continue
             x = decode(os.path.join(raw_dir(), files[0]), 1)
+            if l.get('cut'): x = x[int(l['cut'][0] * SR): int(l['cut'][1] * SR)]
             a, b = active(x[:, 0], vc.get('trim', -46))
             a = max(0, a - int(0.012 * SR)); b = min(len(x), b + int(vc.get('tail', 0.09) * SR))
             x = x[a:b]
             if l.get('fx') == 'megaphone': x = megaphone(x)
+            if l.get('fx') == 'street': x = street(x)
             x = fade(x, int(0.004 * SR), int(vc.get('fade', 0.05) * SR))
             x *= amp(-1.0) / max(np.abs(x).max(), 1e-6)
             lk = loud(x, 0.25); want = l.get('lufs', vc.get('lufs', -17.5)); drive = 1.0
@@ -436,7 +438,7 @@ def check():
         big = np.percentile(np.abs(np.diff(body)), 99.5)
         ok = jump <= typ * 1.5 and step <= max(big, 3.0)
         print(f"  петля {n:12s} {len(y) / SR:5.2f} с: скачок на шве {jump / max(typ, 1e-9):.2f} от обычного наибольшего, ступенька громкости {step:.1f} дБ (в самой записи обычно до {typ_step:.1f}, изредка до {big:.1f}) — {'норма' if ok else 'ПРОВЕРИТЬ'}"); bad += not ok
-    for vkey in ('voice', 'voice_en'):
+    for vkey in ('voice', 'voice_en', 'street'):
       if man.get(vkey):
         VM = man[vkey]
         v = decode(os.path.join(OUT, VM['file']), 1)[:, 0]

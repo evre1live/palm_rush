@@ -19,6 +19,7 @@ const fresh = () => ({
   jobs: { taxi: 0, amb: 0, taxiBest: 0, ambBest: 0 }, // подработки: сколько пассажиров и больных довезено и лучшая смена (этап 10)
   list: {},              // угон по списку: какие машины уже сданы на склад «Карго» (этап 10)
   biz: {},               // свои заведения: id → { cash — сколько в кассе, done — сделано своё дело } (этап 10.3)
+  shops: {}, med: 0, discs: 0, walkman: 0, arcade: 0, arcPrize: 0, // магазины (этап 29): где бывал, аптечки, пластинки (биты), плеер (1 — есть, 2 — выключен), рекорд автомата и взятые призы
   ach: {},               // достижения: id → когда открыто (этап 10.3)
   full: 0,               // премия за «100 %» выдана (этап 10.3)
   pos: null,             // где герой был при последнем автосохранении: { x, z, a, car, paint, tag } (этап 11)
@@ -38,7 +39,7 @@ export function load() {
     // прежние сохранения: новые поля — со значениями по умолчанию (до этапа 10 строка ниже стояла в комментарии и не работала)
     S.stats = { ...f.stats, ...(d.stats || {}) }; S.ammo = { ...f.ammo, ...(d.ammo || {}) }; S.guns = { fist: 1, ...(d.guns || {}) }; S.mag = { ...(d.mag || {}) };
     S.jobs = { ...f.jobs, ...(d.jobs || {}) }; S.garage = { ...f.garage, ...(d.garage || {}), up: { ...f.garage.up, ...((d.garage && d.garage.up) || {}) } }; S.style = { ...f.style, ...(d.style || {}) };
-    for (const k of ['robbed', 'robOk', 'jumps', 'flam', 'seen', 'races', 'list', 'biz', 'ach']) S[k] = { ...(d[k] || {}) };
+    for (const k of ['robbed', 'robOk', 'jumps', 'flam', 'seen', 'races', 'list', 'biz', 'ach', 'shops']) S[k] = { ...(d[k] || {}) };
     if (!d.robOk) for (const id in S.robbed) S.robOk[id] = 1; // до этапа 10.3 удачи не отмечались: засчитываем всё, где был налёт
     for (const id in S.biz) S.biz[id] = { cash: 0, done: 0, ...S.biz[id] };
     if (!d.story) { S.story = 8; if (d.mission >= 7) S.mission = 8; } // сохранение до этапа 8: пройденный сюжет из семи дел остаётся пройденным

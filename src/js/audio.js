@@ -25,7 +25,7 @@ export const HEATM = { cue: [null, 'heat_1', 'heat_3', 'heat_5'], up: 0.9, down:
 export const BRIDGE = { lp: 1800, rev: 0.3, room: 0.85 };
 
 // звуки этапов 25 и 26: имя записи → чем заменить, если её нет ('' — тишина)
-const NEW = { sniper: 'rifle', reload_pistol: 'click', reload_rifle: 'click', reload_shotgun: 'click', pin: 'click', bounce: 'ping', molotov: 'glass', whizz: 'swing', bodyfall: 'thud', takedown: 'thud', passby: 'swing', crash_big: 'crash', scrape: '' };
+const NEW = { sniper: 'rifle', reload_pistol: 'click', reload_rifle: 'click', reload_shotgun: 'click', pin: 'click', bounce: 'ping', molotov: 'glass', whizz: 'swing', bodyfall: 'thud', takedown: 'thud', passby: 'swing', crash_big: 'crash', scrape: '', shop_bell: 'accept', eat: 'click', coin: 'click', vend: 'click', heal: 'accept' };
 const SHOUT = /^(g[12]_(flank|hurt|fire|call)|cop_box)$/;
 export class Sound {
   constructor() {
@@ -44,10 +44,10 @@ export class Sound {
     for (const k of FIRST) if (MAN.loops[k]) this.raw[k] = get(MAN.loops[k].file);
     // фоны ночи, моря и гаража — следом, чтобы не мешать старту; голоса (8 МБ) — когда пришли модели города (gate, этап 12.1)
     Promise.all(Object.values(this.raw)).then(() => { for (const [k, l] of Object.entries(MAN.loops)) if (!this.raw[k]) { this.raw[k] = get(l.file); if (this.ctx) this.decode(k); }
-      return this.gate; }).then(() => { const VM = this.vman(); if (VM && !this.raw.voice) { this.VM = VM; this.raw.voice = get(VM.file); this.raw.voice.then(buf => { if (buf) this.vbank = buf; }); } }); // голоса не раскодируются заранее — см. clip()
+      return this.gate; }).then(() => { const VM = this.vman(); if (VM && !this.raw.voice) { this.VM = VM; this.raw.voice = get(VM.file); this.raw.voice.then(buf => { if (buf) this.vbank = buf; }); } if (MAN.street && !this.raw.street) { this.raw.street = Promise.resolve(null); get(MAN.street.file).then(buf => { if (buf) this.sbank = buf; }); } }); // голоса не раскодируются заранее — см. clip()
   }
   decode(k) {
-    const c = this.ctx, p = this.raw[k]; if (!c || !p || p.done || k === 'voice') return; p.done = true;
+    const c = this.ctx, p = this.raw[k]; if (!c || !p || p.done || k === 'voice' || k === 'street') return; p.done = true;
     p.then(buf => buf && new Promise((res, rej) => { const r = c.decodeAudioData(buf, res, rej); if (r && r.catch) r.catch(() => {}); })).then(ab => {
       if (!ab) return;
       if (k === 'sfx') { // щелчок-метка в начале дорожки показывает, на сколько раскодировщик сдвинул звук
@@ -156,7 +156,9 @@ export class Sound {
   }
   // музыка: в меню, салоне и гараже — своя тема, за рулём — «радио»: дневные темы по очереди, ночью — ночная.
   // Записи играет обычный плеер браузера (файл не держим в памяти целиком), а громкость ведёт общий микшер.
+  // магазин (этап 29): негромко играет дневное радио; с плеером (walk) музыка идёт и пешком
   setScene(scene) {
+    if (scene === 'foot' && this.walk) scene = 'walk';
     this.wantScene = scene; if (!this.ctx || !this.recMusic || scene === this.scene) return;
     if (scene === 'foot') { // вышел из машины — радио осталось в ней
       if (this.scene === 'drive' && this.mel && this.track && this.track !== 'menu') this.radioAt = { name: this.track, t: this.mel.currentTime };
@@ -188,7 +190,7 @@ export class Sound {
   nextTrack(back) {
     const a = this.mel; if (!a || !this.recMusic) return; clearTimeout(this.sw);
     let name = 'menu'; this.seekTo = 0;
-    if (this.scene === 'drive') {
+    if (this.scene === 'drive' || this.scene === 'shop' || this.scene === 'walk') {
       const r = back && this.radioAt, rm = r && MAN.music[r.name];
       if (rm && r.t > 1 && r.t < rm.end - 6) { name = r.name; this.seekTo = r.t; } // вернулись за руль — та же тема с того же места
       else { const set = (this.chase ? RADIO.chase : this.nightK > 0.5 ? RADIO.night : RADIO.day).filter(n => MAN.music[n]); name = set.length ? set[this.dayFlip++ % set.length] : 'radio_day_1'; }
@@ -198,7 +200,7 @@ export class Sound {
   }
   setSrc(url) {
     const a = this.mel, g = this.mfade.gain, t = this.ctx.currentTime; this.ending = false; this.heard = false; this.mute0 = 0;
-    a.src = url; g.cancelScheduledValues(t); g.setValueAtTime(0.0001, t); g.setTargetAtTime(this.tm.gain || 1, t, 0.25);
+    a.src = url; g.cancelScheduledValues(t); g.setValueAtTime(0.0001, t); g.setTargetAtTime((this.tm.gain || 1) * (this.scene === 'shop' ? 0.42 : this.scene === 'walk' ? 0.55 : 1), t, 0.25);
     this.playMusic();
   }
   playMusic() { const a = this.mel; if (!a || !this.recMusic || !this.musicOn || this.muted || document.hidden || this.scene === 'foot' || this.hv) return; const p = a.play(); if (p && p.catch) p.catch(() => {}); }
@@ -262,9 +264,9 @@ export class Sound {
   }
   // радио на время погони молчит: запоминает, где остановилось, и потом продолжает с того же места
   radioHeat(on, wait) {
-    if (!this.mel || this.scene !== 'drive') return;
+    if (!this.mel || (this.scene !== 'drive' && this.scene !== 'walk' && this.scene !== 'shop')) return;
     if (on) { if (this.mel.paused) return; if (this.track && this.track !== 'menu') this.radioAt = { name: this.track, t: this.mel.currentTime }; this.fadeTo(0, 0.25); clearTimeout(this.sw); this.sw = setTimeout(() => { if (this.hv && this.mel) this.mel.pause(); }, 900); }
-    else { clearTimeout(this.sw); this.sw = setTimeout(() => { if (this.scene === 'drive' && !this.hv) this.nextTrack(true); }, Math.max(0.4, wait + Math.max(0, this.quiet - this.ctx.currentTime)) * 1000); }
+    else { clearTimeout(this.sw); this.sw = setTimeout(() => { if ((this.scene === 'drive' || this.scene === 'walk' || this.scene === 'shop') && !this.hv) this.nextTrack(true); }, Math.max(0.4, wait + Math.max(0, this.quiet - this.ctx.currentTime)) * 1000); }
   }
   heatLoad(name) {
     const m = name && MAN.heat && MAN.heat[name]; if (!m || this.HB[name] || this.HBload[name] || this.HBfail[name] || typeof fetch !== 'function') return;
@@ -294,7 +296,7 @@ export class Sound {
   watch() {
     document.addEventListener('visibilitychange', () => {
       const c = this.ctx; if (!c) return;
-      if (document.hidden) { if (this.mel) this.mel.pause(); try { const p = c.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } } else this.wake();
+      if (document.hidden) { if (this.mel) this.mel.pause(); if (this.bk) this.bk.a.pause(); try { const p = c.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } } else this.wake();
     });
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => this.wake(), { passive: true, capture: true });
   }
@@ -353,7 +355,7 @@ export class Sound {
     if (!this.ctx) return; const t = this.ctx.currentTime;
     this.eg.gain.setTargetAtTime(0, t, 0.05); this.sg.gain.setTargetAtTime(0, t, 0.05);
     for (const k of ['engine_idle', 'engine_run', 'skid', 'siren', 'pump', 'wet', 'ev_motor', 'ev_charge', 'burn', 'alarm']) if (this.L[k]) this.L[k].g.gain.setTargetAtTime(0, t, 0.08);
-    if (p) this.alarmUntil = 0;
+    if (p) { this.alarmUntil = 0; if (this.bk) this.bk.a.pause(); for (const k of ['amb_arcade', 'amb_cafe']) if (this.L[k]) this.L[k].g.gain.setTargetAtTime(0, t, 0.08); }
     if (this.evg) this.evg.gain.setTargetAtTime(0, t, 0.08); if (this.cg) this.cg.gain.setTargetAtTime(0, t, 0.08);
     if (this.srg) this.srg.gain.setTargetAtTime(0, t, 0.05); if (this.pg) this.pg.gain.setTargetAtTime(0, t, 0.05); if (this.chg) this.chg.gain.setTargetAtTime(0, t, 0.05);
     this.paused = p;
@@ -434,6 +436,28 @@ export class Sound {
   voiceOk(gap) { const t = this.ctx.currentTime; if (t < (this.vNext || 0)) return false; this.vNext = t + gap; return true; }
   has(name) { return !!(this.bank && MAN.sfx[name]); }
   hasLoop(k) { return !!this.L[k]; }
+  // ---------- улицы и магазины (этап 29) ----------
+  // голос прохожего или продавца: своя дорожка, только английская; говорят и двое разом, громкость и сторона — по месту. → сколько длится, с (0 — записи нет)
+  street(id, vol = 1, pan = 0, delay = 0) {
+    const M = MAN.street, v = M && M.lines[id]; if (!v) return 0; this.said = (this.said || 0) + 1; this.lastSaid = id; if (!this.ctx || !this.sbank || vol < 0.03 || this.muted) return v[1]; const c = this.ctx, at = c.currentTime + Math.max(0, delay);
+    this.sclip(id, v).then(k => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = k.ab; g.gain.value = (v[2] == null ? 0.7 : v[2]) * vol; s.connect(g); if (pan && c.createStereoPanner) { const sp = c.createStereoPanner(); sp.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(sp); sp.connect(this.sfx); } else g.connect(this.sfx); const t = Math.max(c.currentTime, at); if (k.dur) s.start(t, k.off, k.dur); else s.start(t, k.off); this.splayed = (this.splayed || 0) + 1; }).catch(e => console.warn('Реплика ' + id + ' не сыграна.', e && e.message)); return v[1];
+  }
+  // реплика раскодируется отдельным куском, как в clip(); не вышло — вся дорожка (минута)
+  sclip(id, v) {
+    const C = this.sclips || (this.sclips = new Map()), hit = C.get(id); if (hit) { C.delete(id); C.set(id, hit); return hit; }
+    const M = MAN.street, H = M.head, whole = () => (this.swhole || (this.swhole = this.dec(this.sbank.slice(0)))).then(ab => ({ ab, off: v[0], dur: v[1] }));
+    const pr = this.sprobe || (this.sprobe = this.dec(this.sbank.slice(H[0], H[1])).then(ab => { const d = ab.getChannelData(0); let mi = 0, mv = 0; for (let i = 0; i < d.length; i++) { const q = Math.abs(d[i]); if (q > mv) { mv = q; mi = i; } } const sh = mi / ab.sampleRate - H[2]; if (mv < 0.08 || Math.abs(sh) > 0.06) throw new Error('метка не на месте'); return sh; }));
+    const p = pr.then(sh => this.dec(this.sbank.slice(v[3], v[4])).then(ab => ({ ab, off: Math.max(0, v[5] + sh - 0.05), dur: 0 }))).catch(whole); C.set(id, p); if (C.size > 10) C.delete(C.keys().next().value); return p;
+  }
+  // гитара уличного музыканта: свой плеер (запись в память не раскодируется), level 0…1 — по расстоянию
+  busk(level, pan = 0) {
+    const c = this.ctx, m = MAN.music.busker; this.buskK = level; if (!c || !m) return; let B = this.bk;
+    if (!B) { if (level <= 0) return; const a = new Audio(); a.preload = 'auto'; a.loop = true; const g = c.createGain(); g.gain.value = 0; try { c.createMediaElementSource(a).connect(g); } catch (e) { return; } B = this.bk = { a, g }; if (c.createStereoPanner) { B.p = c.createStereoPanner(); g.connect(B.p); B.p.connect(this.sfx); } else g.connect(this.sfx); a.src = BASE + m.file; }
+    B.g.gain.setTargetAtTime(Math.max(0, level) * (m.gain || 1), c.currentTime, 0.2); if (B.p) B.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)) * 0.7, c.currentTime, 0.1);
+    if (level > 0.01) { if (B.a.paused && !this.muted) { const p = B.a.play(); if (p && p.catch) p.catch(() => {}); } } else if (!B.a.paused) { clearTimeout(B.off); B.off = setTimeout(() => { if (!(this.buskK > 0.01)) B.a.pause(); }, 700); }
+  }
+  // фон магазина: автоматы или посуда и негромкий гул; kind = null — тишина
+  shopAmb(kind) { this.loop('amb_arcade', kind === 'arcade' ? 0.9 : 0, 0, 0.4); this.loop('amb_cafe', kind === 'cafe' || kind === 'diner' || kind === 'bar' ? 0.8 : 0, 0, 0.4); }
   manifest() { return MAN; } // для проверок
   // сирена патруля: level 0…1 — насколько близко, pan — с какой стороны. Запись; пока её нет — вой из кода
   siren(level, pan = 0) {

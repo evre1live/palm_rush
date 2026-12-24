@@ -71,6 +71,17 @@ canvas{display:block}
 .si img{width:clamp(40px,7vmin,56px);height:auto;flex:none}
 .si div{flex:1;min-width:0;display:flex;flex-direction:column}
 .si b{font-weight:800;font-size:clamp(14px,2.3vmin,18px)}.si span{font-size:clamp(11px,1.8vmin,14px);opacity:.75;font-weight:500}
+.btn.no[disabled]{opacity:.55}
+/* реплики прохожих (этап 29) */
+.bubble{position:absolute;left:0;top:0;max-width:min(260px,58vw);padding:.38em .8em .42em;border-radius:14px;background:rgba(255,250,240,.94);color:#2a1030;font-weight:700;font-size:clamp(12px,1.95vmin,16px);line-height:1.22;text-align:center;display:none;pointer-events:none;box-shadow:0 3px 10px rgba(20,4,30,.35)}
+.bubble.on{display:block}
+.bubble:after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-top-color:rgba(255,250,240,.94);border-bottom:0}
+/* игровой автомат (этап 29) */
+.arc{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 18px 16px;border-radius:26px 26px 18px 18px;background:linear-gradient(180deg,#ff4fa8,#8a2a9a 34%,#3a1f7a);border:3px solid #39e0e8;box-shadow:0 0 34px rgba(255,79,168,.55),inset 0 0 0 3px rgba(20,8,50,.55)}
+.arc-top{font-family:'Oswald',sans-serif;font-weight:700;letter-spacing:.24em;font-size:clamp(18px,4vmin,32px);color:#ffe27a;text-shadow:0 0 12px #ff9a3a,0 2px 0 #7a1450;padding-left:.24em}
+.arc canvas{width:min(76vw,calc(56vh*4/3),720px);aspect-ratio:4/3;image-rendering:pixelated;border-radius:14px;border:8px solid #140a30;box-shadow:inset 0 0 40px #000;background:#160a3a;touch-action:manipulation}
+.arc-note{font-weight:700;color:#fff;font-size:clamp(13px,2.2vmin,18px)}
+.arc-b{display:flex;gap:12px;width:100%}.arc-b .btn{flex:1;width:auto}
 /* сюжет */
 #s-story,#s-pass{align-items:flex-end;pointer-events:auto;background:linear-gradient(180deg,rgba(18,6,28,0) 30%,rgba(18,6,28,.82) 100%)}
 .story,.pass{pointer-events:auto;width:min(760px,94vw);margin-bottom:clamp(18px,6vh,64px);background:var(--panel);border:2px solid var(--line);border-left:6px solid var(--pink);border-radius:18px;padding:clamp(14px,2.6vmin,24px) clamp(16px,3vmin,28px);box-shadow:0 20px 60px rgba(0,0,0,.5)}

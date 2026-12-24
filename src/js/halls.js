@@ -28,9 +28,9 @@ export const LOOT = {
   case: { w: 1, glass: true, say: 'разбить витрину' }, drawer: { w: 0.55, say: 'взять деньги из кассы' }, cash: { w: 2.2, say: 'забрать пачки денег' },
   chips: { w: 0.45, say: 'забрать фишки' }, safe: { w: 2.6, drill: 4.5, say: 'взломать сейф' }, vault: { w: 0, drill: 6, say: 'взломать хранилище' },
 };
-const FLOOR = CURB + 0.045, CUT_Y = CURB + 0.03, MODEL_Y = FLOOR - (CURB - 0.02); // модели предметов стоят низом на высоте CURB − 2 см
+export const FLOOR = CURB + 0.045; const CUT_Y = CURB + 0.03, MODEL_Y = FLOOR - (CURB - 0.02); // модели предметов стоят низом на высоте CURB − 2 см
 export const CASE = { sc: 1.35, glassY: 0.98 }; // витрина: тумба растянута вширь; колпак — от верха тумбы
-const HIDE = { b: 1, pot: 1, planter: 1, scooter: 1, palm: 1, lamp: 1, post: 1, rope: 1, table: 1, surf: 1, tree: 1 }; // что убрать вместе с домом
+export const HIDE = { b: 1, pot: 1, planter: 1, scooter: 1, palm: 1, lamp: 1, post: 1, rope: 1, table: 1, surf: 1, tree: 1 }; // что убрать вместе с домом
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const GUARD = { hp: 70, range: 13 }; // охранник зала: прочность и с какого расстояния стреляет
 const guardLook = (seed) => randomLook(rng(seed), { cast: 'guard', legs: 'pants', bag: null, hat: null, glasses: false });

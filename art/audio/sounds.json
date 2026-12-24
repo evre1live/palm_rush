@@ -1262,6 +1262,59 @@
    "tail": 0.09,
    "fade": 0.05,
    "note": "рупор: «Вы окружены! Заглушите мотор! Выходите из машины!»"
+  },
+  {
+   "name": "shop_bell",
+   "flow": "XZ6wNXaS2AgGrvwpPyKy",
+   "gens": [
+    "SBLR7wJz2qPOQRA1wvkl"
+   ],
+   "lufs": -22,
+   "maxDur": 1.2,
+   "note": "колокольчик на двери магазина (этап 29)"
+  },
+  {
+   "name": "coin",
+   "flow": "XZ6wNXaS2AgGrvwpPyKy",
+   "gens": [
+    "qVnKCaQK55WPy1XhEKsw"
+   ],
+   "lufs": -20,
+   "maxDur": 0.7
+  },
+  {
+   "name": "vend",
+   "flow": "XZ6wNXaS2AgGrvwpPyKy",
+   "gens": [
+    "Eh29BMKXZMx1TfspheHv"
+   ],
+   "lufs": -20
+  },
+  {
+   "name": "eat",
+   "flow": "XZ6wNXaS2AgGrvwpPyKy",
+   "gens": [
+    "qfxrzUt1aDj18Lq4gqbH"
+   ],
+   "lufs": -20
+  },
+  {
+   "name": "heal",
+   "flow": "XZ6wNXaS2AgGrvwpPyKy",
+   "gens": [
+    "g31HsHcVC6bfCnobEjwG"
+   ],
+   "lufs": -20
+  },
+  {
+   "name": "clap",
+   "flow": "XZ6wNXaS2AgGrvwpPyKy",
+   "gens": [
+    "o34Tg2UStZaeAviW7oU9"
+   ],
+   "lufs": -22,
+   "fade": 0.5,
+   "note": "хлопают уличному музыканту"
   }
  ],
  "voice": {
@@ -1648,6 +1701,32 @@
    "lufs": -20,
    "xfade": 0.4,
    "note": "ветер на скорости (этап 26)"
+  },
+  {
+   "name": "amb_arcade",
+   "flow": "XZ6wNXaS2AgGrvwpPyKy",
+   "sec": 10,
+   "takes": 1,
+   "gens": [
+    "oc8JFcYqVUXCEn7KSXKG"
+   ],
+   "ch": 1,
+   "lufs": -26,
+   "xfade": 0.4,
+   "note": "зал автоматов (этап 29)"
+  },
+  {
+   "name": "amb_cafe",
+   "flow": "XZ6wNXaS2AgGrvwpPyKy",
+   "sec": 10,
+   "takes": 1,
+   "gens": [
+    "NyzcLtsEcNAbiB4EILjd"
+   ],
+   "ch": 1,
+   "lufs": -28,
+   "xfade": 0.6,
+   "note": "кофейня, закусочная, бар (этап 29)"
   }
  ],
  "music": [
@@ -1753,6 +1832,17 @@
    ],
    "lufs": -15,
    "note": "латинский фристайл, майами-бас 112"
+  },
+  {
+   "name": "busker",
+   "flow": "XZ6wNXaS2AgGrvwpPyKy",
+   "sec": 32,
+   "takes": 1,
+   "gens": [
+    "rvkqBYSjRgg8JdbFnk0D"
+   ],
+   "lufs": -17,
+   "note": "гитара уличного музыканта (этап 29): играет своим плеером, громкость — по расстоянию"
   }
  ],
  "heat": [
@@ -1876,6 +1966,12 @@
    "sfx": 21,
    "tts": 93,
    "note": "холст «PALM RUSH — погоня (этап 26)»; цена из ответа запуска"
+  },
+  "stage29": {
+   "tts": 1551,
+   "music": 240,
+   "sfx": 51,
+   "note": "холст «PALM RUSH — улицы и магазины (этап 29)»; цена из ответа запуска: 8 записей голосов (56 реплик), гитара 32 с, 8 звуков"
   }
  }
 }

@@ -42,7 +42,7 @@ export class UI {
         <div class="h-place" id="h-place"></div>
         <div class="h-speed" id="h-speed"><b id="h-kmh">0</b><span>км/ч</span></div>
         <div class="h-prog" id="h-prog"><span id="h-progt"></span><div><i id="h-progb"></i></div></div>
-        <div class="h-prompt" id="hint"></div>
+        <div class="h-prompt" id="hint"></div><div class="bubble" id="bubble"></div>
         <button class="pausebtn" data-a="pause" aria-label="Пауза"><i></i><i></i></button>
         <div class="benchbox" id="benchbox"><b>Проверка скорости</b><span id="bb-v"></span><em>около 50 с, ничего не нажимайте</em><button class="btn" data-a="benchstop">Отмена</button></div>
         <div class="xhair" id="xhair"><i></i><s></s></div><div class="scope" id="scope"><i></i><s></s><u></u></div><div class="wheel" id="wheel"></div><div class="call" id="call"><i>Звонок</i><b id="call-who"></b><span id="call-text"></span></div><div class="lockhint" id="lockhint">Щёлкните по игре — камера пойдёт за мышью</div>
@@ -63,7 +63,8 @@ export class UI {
         <div class="ph-prev hide" id="ph-prev"><img id="ph-img" alt="Снимок"><div class="ph-act"><a class="btn pri" id="ph-save" download="palm-rush.png">Сохранить</a><button class="btn hide" data-a="photoShare" id="ph-share">Поделиться</button><button class="btn" data-a="photoBack">Ещё снимок</button></div></div></div>`),
       $(`<div id="s-keys" class="scr dim"><div class="panel wide"><h2>Клавиши</h2><div class="keys" id="keys-body"></div><div class="k-msg" id="k-msg"></div><div class="k-btns"><button class="btn" data-a="kreset">Как было</button><button class="btn pri" data-a="kback">Готово</button></div></div></div>`),
       $(`<div id="s-help" class="scr dim"><div class="panel"><h2>Управление</h2><div class="help" id="help-body"></div><button class="btn pri" data-a="helpok">Понятно</button></div></div>`),
-      $(`<div id="s-shop" class="scr dim"><div class="panel"><h2>Оружейная</h2><div class="shop-money" id="shop-money"></div><div class="shop" id="shop-body"></div><button class="btn pri" data-a="shopclose">Уйти</button></div></div>`),
+      $(`<div id="s-shop" class="scr dim"><div class="panel"><h2 id="shop-t">Оружейная</h2><div class="shop-money" id="shop-money"></div><div class="shop" id="shop-body"></div><button class="btn pri" data-a="shopclose">Уйти</button></div></div>`),
+      $(`<div id="s-arcade" class="scr dim"><div class="arc"><div class="arc-top">ПЕЛИКАН</div><canvas id="arc-cv" width="160" height="120"></canvas><div class="arc-note" id="arc-note"></div><div class="arc-b"><button class="btn pri" data-a="arctap">Прыжок</button><button class="btn" data-a="arcclose">Уйти</button></div></div></div>`), // игровой автомат (этап 29)
       $(`<div id="s-garage" class="scr"><div class="gpanel" id="garage-body"></div></div>`),
       $(`<div id="s-style" class="scr"><div class="gpanel" id="style-body"></div></div>`), // бутик (этап 19)
       $(`<div id="s-story" class="scr"><div class="story"><div class="st-sub" id="st-sub"></div><div class="st-who" id="st-who"></div><div class="st-text" id="st-text"></div><div class="st-btns"><button class="btn" data-a="storyno">Позже</button><button class="btn pri" data-a="storyok">За дело</button></div></div></div>`),
@@ -84,7 +85,7 @@ export class UI {
   show(name) {
     this.state = name; if (this.H.onShow) this.H.onShow(name);
     for (const s of this.root.querySelectorAll('.scr')) s.classList.toggle('on', s.id === 's-' + name);
-    this.el('hud').classList.toggle('off', !(name === 'play' || name === 'pause' || name === 'story' || name === 'pass' || name === 'dead' || name === 'shop' || name === 'comic'));
+    this.el('hud').classList.toggle('off', !(name === 'play' || name === 'pause' || name === 'story' || name === 'pass' || name === 'dead' || name === 'shop' || name === 'arcade' || name === 'comic'));
     this.el('hud').classList.toggle('quiet', name !== 'play');
   }
   // проверка скорости (этап 1): окно поверх игры, ход проверки и итог
@@ -148,6 +149,8 @@ export class UI {
   setClock(min) { const h = Math.floor(min / 60) % 24, m = Math.floor(min % 60); this.el('h-clock').textContent = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
   zone(name) { const e = this.el('h-zone'); e.textContent = name; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); }
   place(text) { const e = this.el('h-place'); if (this._pl !== text) { this._pl = text; e.textContent = text || ''; } }
+  // реплика над головой прохожего (этап 29): (x, y) — точка на экране, k — насколько видно; null — убрать
+  bubble(text, x = 0, y = 0, k = 1) { const e = this.el('bubble'); if (!text) { if (this._bb) { this._bb = null; e.classList.remove('on'); } return; } if (this._bb !== text) { this._bb = text; e.textContent = text; e.classList.add('on'); } const W = innerWidth, m = Math.min(130, W * 0.3); e.style.transform = `translate(${Math.round(Math.max(m, Math.min(W - m, x)))}px,${Math.round(Math.max(90, y))}px) translate(-50%,-100%)`; e.style.opacity = Math.min(1, 0.35 + k * 1.2).toFixed(2); }
   prompt(text) { const e = this.el('hint'); if (this._pr !== text) { this._pr = text; e.textContent = text || ''; e.classList.toggle('on', !!text); } }
   progress(label, k) { const e = this.el('h-prog'); e.classList.toggle('on', label != null); if (label != null) { this.el('h-progt').textContent = label; this.el('h-progb').style.width = Math.round(Math.max(0, Math.min(1, k)) * 100) + '%'; } }
   objective(text, flash) { const e = this.el('h-obj'); this.el('h-objt').textContent = text || ''; e.classList.toggle('on', !!text); if (flash && text) { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } }
@@ -247,7 +250,14 @@ export class UI {
       : [K(`${L('up')} ${L('left')} ${L('down')} ${L('right')}`, 'идти; за рулём — газ, тормоз и руль (и стрелки)'), K(L('run'), 'бежать'), K(`Мышь / ${L('act')}`, `мышь — прицел, левая кнопка или ${L('act')} — удар и выстрел; за рулём ${L('act')} — ручник`), K(L('enter'), 'сесть в машину или катер, выйти (чужую машину — угнать); в воду — шагнуть с причала или пляжа'), K(L('use'), 'налёт, магазин, задание — у светящегося круга; со стволом у прохожего — «кошелёк или жизнь»'), K(`${L('prev')} · ${L('next')} · 1–9`, 'сменить оружие; держать — колесо оружия: время медленнее, мышью к оружию, отпустить — в руке'), K(L('cam'), 'вид камеры: классика, следом, от третьего лица, сверху'), K(L('dodge'), 'перекат в сторону: пули полиции почти не попадают'), K(L('jump'), 'прыгнуть; у перил, ящика, скамьи или капота машины — перелезть'), K(L('cover'), 'укрытие: у машины, стены, ящика — присесть; вдоль — гусиным шагом, прицел — высунуться и стрелять; нет укрытия рядом — просто присесть'), K(L('throw'), 'бросить гранату или бутылку, не меняя оружия'), K('Правая кнопка мыши', 'прицелиться; у снайперской винтовки — смотреть в прицел'), K('Мышь (от третьего лица)', 'щелчок по игре — мышь поворачивает камеру, прицел в середине экрана; Esc — пауза'), K(`${L('horn')} · ${L('radio')}`, 'сигнал · перезарядить, а за рулём — следующая песня по радио'), K(`${L('map')} · Esc`, 'карта и пауза: щелчок по карте — метка; итоги'), K(`${L('replay')} · ${L('retry')}`, 'повтор прыжка · начать сорванное дело заново'), K(L('photo'), 'фоторежим: облететь героя, фильтры, снимок'), K('Розыск', 'спрячьтесь: под мост, под навесы рынка, между контейнерами; другая машина — полиция ищет не ту'), K('Геймпад', 'левый стик — идти и руль, RT — газ и выстрел, LT — тормоз, A — дело, Y — сесть, X — удар, B — ручник, пешком — перекат, LT пешком — укрытие, LB и RB — оружие (держать — колесо), Start — пауза, Back — карта'), K('Настройки', 'свои клавиши, громкость, перенос сохранения')].join('');
     this.show('help');
   }
+  // прилавок (этап 29): название лавки и товары; rows — [{ id, name, note, price, icon, off }]
+  goods(S, title, rows) {
+    this.el('shop-t').textContent = title; this.el('shop-money').textContent = 'Наличные: ' + fmt$(S.money);
+    this.el('shop-body').innerHTML = rows.map(r => `<div class="si"><img src="${r.icon}" alt=""><div><b>${r.name}</b><span>${r.note}</span></div><button class="btn sm ${!r.off && S.money >= r.price ? 'pri' : 'no'}" data-a="good" data-id="${r.id}" ${r.off ? 'disabled' : ''}>${r.off || fmt$(r.price)}</button></div>`).join('');
+    if (this.state !== 'shop') this.show('shop');
+  }
   shop(S) {
+    this.el('shop-t').textContent = 'Оружейная';
     this.el('shop-money').textContent = 'Наличные: ' + fmt$(S.money);
     const rows = [];
     for (const id of WORDER) { const W = WEAPONS[id]; if (!W.price) continue; const have = !!S.guns[id];

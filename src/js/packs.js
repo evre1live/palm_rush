@@ -14,6 +14,8 @@ export const PACKS = {
   villas: ['vl-fountain', 'vl-topiary', 'vl-pots'],
   beach: ['nb-ropes', 'nb-photo', 'sp-rack', 'sp-scope'],
   north: ['nc-camper', 'nc-amps'],
+  // обстановка магазинов и гитара уличного музыканта (этап 29)
+  shops: ['sh-cafe', 'sh-juke', 'sh-arcade', 'sh-vinyl', 'sh-dress', 'sh-guns', 'sh-shelf', 'pr-guitar'],
 };
 const OF = new Map(Object.entries(PACKS).flatMap(([p, ids]) => ids.map(id => [id, p])));
 export const packOf = (id) => OF.get(id) || null;

@@ -87,8 +87,8 @@ export class Places {
         if (hero.foot) g.rest(p); else if (!g.openGarage(hero.car)) this.spray(hero.car, 0, true); // зал с машиной на круге (этап 4)
         return true;
       case 'rob': if (!hero.foot || this.cooling(p) || !hero.armed) { g.sound.play('deny'); return true; } this.startRob(p); return true;
-      case 'gun': if (!hero.foot || g.police.stars > 1) { g.sound.play('deny'); return true; } g.openShop(); return true;
-      case 'cloth': if (!hero.foot || g.police.stars > 0) { g.sound.play('deny'); return true; } g.openStyle(); return true; // бутик (этап 19)
+      case 'gun': if (!hero.foot || g.police.stars > 1) { g.sound.play('deny'); return true; } if (!g.shops.enterAt(p, 'guns')) g.openShop(); return true; // внутрь, к прилавку (этап 29)
+      case 'cloth': if (!hero.foot || g.police.stars > 0) { g.sound.play('deny'); return true; } if (!g.shops.enterAt(p, 'wear')) g.openStyle(); return true; // бутик (этап 19)
       case 'spray': if (hero.foot) return false; this.spray(hero.car, PRICE.spray, true); return true;
       case 'repair': if (hero.foot) return false; this.spray(hero.car, PRICE.repair, false); return true;
       case 'export': if (hero.foot) return false; this.sell(hero.car); return true;

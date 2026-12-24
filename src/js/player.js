@@ -10,7 +10,8 @@ import { HOLD, landed } from './body.js';
 // Рико: модель pd-rico (рубашка с гибискусами, очки, борода — в самой модели); цвета ниже — для запасной фигурки из кода
 export const HERO_LOOK = { skin: 0xd09a74, hair: 0x2a1c1c, hairLong: false, top: 0x1fb6a6, bottom: 0x26304a, legs: 'pants', hat: null, hatCol: 0xffffff, beard: false, glasses: false, bag: 'shoulder', bagCol: 0x8a5a36, sleeves: true, shoes: 0xfff6ea, h: 1.03, cast: 'rico' };
 export const HERO_BAG = 'shoulder'; // сумка через плечо, как на концептах (модель — этап 9); пока несёт добычу — в руке сумка с деньгами
-const WALK = 2.5, RUNV = 5.4;
+const WALK = 2.5, RUNV = 5.4, PERK = 1.16; // PERK — бег после кофе и энергетика (этап 29)
+
 // плавание: скорость, рывок; сколько секунд упираться в глубокую воду, чтобы прыгнуть, и в берег, чтобы вылезти; наклон тела (лёжа на воде и стоя в ней)
 export const SWIM = { v: 1.9, fast: 2.7, edge: 0.35, climb: 0.45, lie: 1.42, tread: 0.3, half: 0.9 };
 
@@ -90,7 +91,7 @@ export class Player {
     if (this.cover && this.coverStep(dt, inp, aim)) return;
     const p = this.p; if (this.crouch && (inp.run || WATER_Y - floorY(this.x, this.z, this.p.y + 0.4) > 0.25)) this.crouch = false; // побежал — встал
     let tx = 0, tz = 0, sp = 0;
-    if (inp.mag > 0.1) { const l = Math.hypot(inp.mx, inp.mz) || 1; tx = inp.mx / l; tz = inp.mz / l; sp = (inp.run ? RUNV : WALK) * Math.min(1, inp.mag * 1.15); if (this.aimHold > 0 && this.armed) sp = Math.min(sp, 3.4); if (this.crouch) sp = Math.min(sp, DUCK.v); if (this.rel) sp = Math.min(sp, 4.2); }
+    if (inp.mag > 0.1) { const l = Math.hypot(inp.mx, inp.mz) || 1; tx = inp.mx / l; tz = inp.mz / l; sp = (inp.run ? RUNV * (this.perk > 0 ? PERK : 1) : WALK) * Math.min(1, inp.mag * 1.15); if (this.aimHold > 0 && this.armed) sp = Math.min(sp, 3.4); if (this.crouch) sp = Math.min(sp, DUCK.v); if (this.rel) sp = Math.min(sp, 4.2); }
     { const dep = WATER_Y - floorY(this.x, this.z, this.p.y + 0.4); if (dep > 0) sp *= 1 - Math.min(0.45, dep * 1.3); } // бредёт по воде — медленнее
     // разгон и торможение (этап 24): тело набирает ход за треть секунды, тормозит чуть быстрее, назад на бегу — упор и разворот
     { const wx = tx * sp - this.vx, wz = tz * sp - this.vz, dl = Math.hypot(wx, wz), v = Math.hypot(this.vx, this.vz);

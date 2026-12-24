@@ -227,8 +227,11 @@ export function surfaceR(x, z) {
   if (c && Math.hypot(x - c.cx, z - c.cz) > c.r) return 'road';
   return s;
 }
+// ровный пол магазина в доме на склоне (этап 29): прямоугольник в осях фасада
+let FLAT = null; export function setFlat(f) { FLAT = f; }
 // высота земли в точке (вода — её гладь)
 export function groundY(x, z, y) {
+  if (FLAT) { const dx = x - FLAT.x, dz = z - FLAT.z, s = dx * FLAT.tx + dz * FLAT.tz, d = -dx * FLAT.tz + dz * FLAT.tx; if (s > FLAT.s0 && s < FLAT.s1 && d > FLAT.d0 && d < FLAT.d1) return FLAT.y + CURB; }
   if (z < NZ) { const c = northCode(x, z); if (y > 3.4) { const o = overAt(x, z); if (o && y > o.y - 2.4) return o.y; } return c === 0 ? WATER_Y : levelY(x, z) + (c > 1 ? CURB : 0); }
   const s = surfaceR(x, z);
   if (s === 'road' || s === 'yard') return 0;
@@ -325,6 +328,7 @@ const BXG = new Map();
 function addBox(P) { let a = 0; for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4]; a += p[0] * q[1] - q[0] * p[1]; } if (a < 0) P = P.slice().reverse(); const X = P.map(p => p[0]), Z = P.map(p => p[1]); for (let ix = Math.floor(Math.min(...X) / CELL); ix <= Math.floor(Math.max(...X) / CELL); ix++) for (let iz = Math.floor(Math.min(...Z) / CELL); iz <= Math.floor(Math.max(...Z) / CELL); iz++) { const k = gkey(ix + 2048, iz + 2048), L = BXG.get(k); if (L) L.push(P); else BXG.set(k, [P]); } }
 // { d — до ближней стены, nx, nz — наружу } или null
 export function boxAt(x, z) {
+  if (FLAT) { const dx = x - FLAT.x, dz = z - FLAT.z, s = dx * FLAT.tx + dz * FLAT.tz, d = -dx * FLAT.tz + dz * FLAT.tx; if (s > FLAT.h0 && s < FLAT.h1 && d > -0.3 && d < FLAT.dep) return null; } // дом, в магазине которого герой: стены комнаты — свои (этап 29)
   const L = BXG.get(gkey(Math.floor(x / CELL) + 2048, Math.floor(z / CELL) + 2048)); if (!L) return null;
   for (const P of L) { let bd = 1e9, bx = 0, bz = 0; for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4], ux = b[0] - a[0], uz = b[1] - a[1], l = Math.hypot(ux, uz) || 1, d = ((z - a[1]) * ux - (x - a[0]) * uz) / l; if (d < 0) { bd = -1; break; } if (d < bd) { bd = d; bx = uz / l; bz = -ux / l; } } if (bd > 0) return { d: bd, nx: bx, nz: bz }; }
   return null;

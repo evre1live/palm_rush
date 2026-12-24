@@ -1,0 +1,749 @@
+{
+ "model": "eleven_v4",
+ "note": "Голоса улиц и магазинов (этап 29): только английские, в обеих языковых версиях; ru — что написано над головой по-русски. Каждый актёр записан одним куском, cut — где в нём реплика (с). Холст ElevenLabs «PALM RUSH — улицы и магазины (этап 29)» XZ6wNXaS2AgGrvwpPyKy.",
+ "lines": [
+  {
+   "id": "sh_vinyl",
+   "who": "surfer",
+   "src": "vs_surfer-1.mp3",
+   "cut": [
+    0.08,
+    2.44
+   ],
+   "text": "Hey, man. Feel free to dig through the crates.",
+   "ru": "Привет, друг. Ройся в ящиках сколько хочешь.",
+   "voice": "Jacob L. - Laid-Back California Surfer",
+   "voice_id": "BD0Vhxn8UB99dnOFbsR9"
+  },
+  {
+   "id": "c1b",
+   "who": "surfer",
+   "src": "vs_surfer-1.mp3",
+   "cut": [
+    3.84,
+    7.39
+   ],
+   "text": "I was stuck in traffic. As always.",
+   "ru": "Я стоял в пробке. Как всегда.",
+   "voice": "Jacob L. - Laid-Back California Surfer",
+   "voice_id": "BD0Vhxn8UB99dnOFbsR9"
+  },
+  {
+   "id": "c4a",
+   "who": "surfer",
+   "src": "vs_surfer-1.mp3",
+   "cut": [
+    8.05,
+    10.0
+   ],
+   "text": "Dude! I bought a boat!",
+   "ru": "Чувак! Я купил лодку!",
+   "voice": "Jacob L. - Laid-Back California Surfer",
+   "voice_id": "BD0Vhxn8UB99dnOFbsR9"
+  },
+  {
+   "id": "c7a",
+   "who": "surfer",
+   "src": "vs_surfer-1.mp3",
+   "cut": [
+    11.13,
+    13.26
+   ],
+   "text": "I heard a pelican robbed the bank.",
+   "ru": "Говорят, банк ограбил пеликан.",
+   "voice": "Jacob L. - Laid-Back California Surfer",
+   "voice_id": "BD0Vhxn8UB99dnOFbsR9"
+  },
+  {
+   "id": "c8a",
+   "who": "surfer",
+   "src": "vs_surfer-1.mp3",
+   "cut": [
+    14.12,
+    16.03
+   ],
+   "text": "Too hot to work, bro.",
+   "ru": "Слишком жарко, чтобы работать, бро.",
+   "voice": "Jacob L. - Laid-Back California Surfer",
+   "voice_id": "BD0Vhxn8UB99dnOFbsR9"
+  },
+  {
+   "id": "crowd1",
+   "who": "surfer",
+   "src": "vs_surfer-1.mp3",
+   "cut": [
+    17.0,
+    18.99
+   ],
+   "text": "Woo! Play another one!",
+   "ru": "У-у! Сыграй ещё!",
+   "voice": "Jacob L. - Laid-Back California Surfer",
+   "voice_id": "BD0Vhxn8UB99dnOFbsR9"
+  },
+  {
+   "id": "thx_m",
+   "who": "surfer",
+   "src": "vs_surfer-1.mp3",
+   "cut": [
+    19.78,
+    22.66
+   ],
+   "text": "Whoa, thanks, man! You're a legend!",
+   "ru": "Ого, спасибо, мужик! Ты легенда!",
+   "voice": "Jacob L. - Laid-Back California Surfer",
+   "voice_id": "BD0Vhxn8UB99dnOFbsR9"
+  },
+  {
+   "id": "sh_wear",
+   "who": "valley",
+   "src": "vs_valley-1.mp3",
+   "cut": [
+    0.04,
+    4.06
+   ],
+   "text": "Darling! That shirt... let's fix that.",
+   "ru": "Дорогой! Эта рубашка… сейчас всё исправим.",
+   "voice": "Anne Marie - Valley Girl - Californian",
+   "voice_id": "0wyitkbjHextk0HNPpCz"
+  },
+  {
+   "id": "c1a",
+   "who": "valley",
+   "src": "vs_valley-1.mp3",
+   "cut": [
+    4.89,
+    7.48
+   ],
+   "text": "Did you see that sunset last night?",
+   "ru": "Видела вчера закат?",
+   "voice": "Anne Marie - Valley Girl - Californian",
+   "voice_id": "0wyitkbjHextk0HNPpCz"
+  },
+  {
+   "id": "c6b",
+   "who": "valley",
+   "src": "vs_valley-1.mp3",
+   "cut": [
+    8.21,
+    10.77
+   ],
+   "text": "With these shoes? Absolutely!",
+   "ru": "В этих туфлях? Конечно!",
+   "voice": "Anne Marie - Valley Girl - Californian",
+   "voice_id": "0wyitkbjHextk0HNPpCz"
+  },
+  {
+   "id": "c10a",
+   "who": "valley",
+   "src": "vs_valley-1.mp3",
+   "cut": [
+    11.37,
+    13.97
+   ],
+   "text": "Is that guy in the green shirt staring at us?",
+   "ru": "Тот парень в зелёной рубашке на нас смотрит?",
+   "voice": "Anne Marie - Valley Girl - Californian",
+   "voice_id": "0wyitkbjHextk0HNPpCz"
+  },
+  {
+   "id": "stop_f",
+   "who": "valley",
+   "src": "vs_valley-1.mp3",
+   "cut": [
+    14.71,
+    16.99
+   ],
+   "text": "My purse! Stop that thief!",
+   "ru": "Моя сумочка! Держите вора!",
+   "fx": "street",
+   "voice": "Anne Marie - Valley Girl - Californian",
+   "voice_id": "0wyitkbjHextk0HNPpCz"
+  },
+  {
+   "id": "thx_f",
+   "who": "valley",
+   "src": "vs_valley-1.mp3",
+   "cut": [
+    17.56,
+    20.71
+   ],
+   "text": "Oh my God, thank you! You're a hero!",
+   "ru": "Боже мой, спасибо! Вы герой!",
+   "voice": "Anne Marie - Valley Girl - Californian",
+   "voice_id": "0wyitkbjHextk0HNPpCz"
+  },
+  {
+   "id": "mad_f",
+   "who": "valley",
+   "src": "vs_valley-1.mp3",
+   "cut": [
+    21.26,
+    23.72
+   ],
+   "text": "Hey! That's my purse, you jerk!",
+   "ru": "Эй! Это моя сумочка, негодяй!",
+   "fx": "street",
+   "voice": "Anne Marie - Valley Girl - Californian",
+   "voice_id": "0wyitkbjHextk0HNPpCz"
+  },
+  {
+   "id": "rob_f",
+   "who": "valley",
+   "src": "vs_valley-1.mp3",
+   "cut": [
+    24.15,
+    27.56
+   ],
+   "text": "Okay, okay! Take it all! Just don't shoot!",
+   "ru": "Хорошо, хорошо! Берите всё! Только не стреляйте!",
+   "voice": "Anne Marie - Valley Girl - Californian",
+   "voice_id": "0wyitkbjHextk0HNPpCz"
+  },
+  {
+   "id": "sh_market",
+   "who": "brook",
+   "src": "vs_brook-1.mp3",
+   "cut": [
+    0.02,
+    2.7
+   ],
+   "text": "Hey, pal! We never close. What do you need?",
+   "ru": "Привет, приятель! Мы не закрываемся. Что нужно?",
+   "voice": "John - Brooklyn native",
+   "voice_id": "Bhv3xHWjiDw4Wlipcg1u"
+  },
+  {
+   "id": "d1",
+   "who": "brook",
+   "src": "vs_brook-1.mp3",
+   "cut": [
+    3.71,
+    6.41
+   ],
+   "text": "Are you blind?! Look at my car!",
+   "ru": "Ты слепой?! Посмотри на мою машину!",
+   "fx": "street",
+   "voice": "John - Brooklyn native",
+   "voice_id": "Bhv3xHWjiDw4Wlipcg1u"
+  },
+  {
+   "id": "d3",
+   "who": "brook",
+   "src": "vs_brook-1.mp3",
+   "cut": [
+    7.38,
+    8.9
+   ],
+   "text": "I'm calling my lawyer!",
+   "ru": "Я звоню адвокату!",
+   "fx": "street",
+   "voice": "John - Brooklyn native",
+   "voice_id": "Bhv3xHWjiDw4Wlipcg1u"
+  },
+  {
+   "id": "f1",
+   "who": "brook",
+   "src": "vs_brook-1.mp3",
+   "cut": [
+    9.94,
+    12.09
+   ],
+   "text": "Say that again! I dare you!",
+   "ru": "А ну повтори! Давай!",
+   "fx": "street",
+   "voice": "John - Brooklyn native",
+   "voice_id": "Bhv3xHWjiDw4Wlipcg1u"
+  },
+  {
+   "id": "c2a",
+   "who": "brook",
+   "src": "vs_brook-1.mp3",
+   "cut": [
+    13.35,
+    15.45
+   ],
+   "text": "They say the Cobras run this block now.",
+   "ru": "Говорят, теперь тут всё держат «Кобры».",
+   "voice": "John - Brooklyn native",
+   "voice_id": "Bhv3xHWjiDw4Wlipcg1u"
+  },
+  {
+   "id": "c3a",
+   "who": "brook",
+   "src": "vs_brook-1.mp3",
+   "cut": [
+    16.56,
+    19.12
+   ],
+   "text": "My landlord raised the rent. Again!",
+   "ru": "Хозяин опять поднял плату за квартиру!",
+   "voice": "John - Brooklyn native",
+   "voice_id": "Bhv3xHWjiDw4Wlipcg1u"
+  },
+  {
+   "id": "stop_m",
+   "who": "brook",
+   "src": "vs_brook-1.mp3",
+   "cut": [
+    20.18,
+    22.74
+   ],
+   "text": "Hey! He took my wallet! Stop him!",
+   "ru": "Эй! Он украл мой кошелёк! Держите его!",
+   "fx": "street",
+   "voice": "John - Brooklyn native",
+   "voice_id": "Bhv3xHWjiDw4Wlipcg1u"
+  },
+  {
+   "id": "cool",
+   "who": "brook",
+   "src": "vs_brook-1.mp3",
+   "cut": [
+    23.89,
+    25.73
+   ],
+   "text": "Alright, alright! We're cool!",
+   "ru": "Ладно, ладно! Всё, мир!",
+   "voice": "John - Brooklyn native",
+   "voice_id": "Bhv3xHWjiDw4Wlipcg1u"
+  },
+  {
+   "id": "mad_m",
+   "who": "brook",
+   "src": "vs_brook-1.mp3",
+   "cut": [
+    26.85,
+    28.75
+   ],
+   "text": "That's my money, you crook!",
+   "ru": "Это мои деньги, жулик!",
+   "fx": "street",
+   "voice": "John - Brooklyn native",
+   "voice_id": "Bhv3xHWjiDw4Wlipcg1u"
+  },
+  {
+   "id": "sh_diner",
+   "who": "sassy",
+   "src": "vs_sassy-1.mp3",
+   "cut": [
+    0.05,
+    2.38
+   ],
+   "text": "Grab a stool, hon. The grill's hot!",
+   "ru": "Садись, милый. Гриль горячий!",
+   "voice": "Veronika - sarcastic sassy and lively",
+   "voice_id": "OKGMpOFvhRDBGmrIHdgO"
+  },
+  {
+   "id": "c3b",
+   "who": "sassy",
+   "src": "vs_sassy-1.mp3",
+   "cut": [
+    3.47,
+    5.35
+   ],
+   "text": "Welcome to paradise, baby.",
+   "ru": "Добро пожаловать в рай, детка.",
+   "voice": "Veronika - sarcastic sassy and lively",
+   "voice_id": "OKGMpOFvhRDBGmrIHdgO"
+  },
+  {
+   "id": "c4b",
+   "who": "sassy",
+   "src": "vs_sassy-1.mp3",
+   "cut": [
+    6.04,
+    8.47
+   ],
+   "text": "You can't even swim, Carl!",
+   "ru": "Ты же плавать не умеешь, Карл!",
+   "voice": "Veronika - sarcastic sassy and lively",
+   "voice_id": "OKGMpOFvhRDBGmrIHdgO"
+  },
+  {
+   "id": "c5b",
+   "who": "sassy",
+   "src": "vs_sassy-1.mp3",
+   "cut": [
+    9.48,
+    12.13
+   ],
+   "text": "That's the most Neon Bay thing ever.",
+   "ru": "Ничего более неон-бэйского я не слышала.",
+   "voice": "Veronika - sarcastic sassy and lively",
+   "voice_id": "OKGMpOFvhRDBGmrIHdgO"
+  },
+  {
+   "id": "c8b",
+   "who": "sassy",
+   "src": "vs_sassy-1.mp3",
+   "cut": [
+    13.03,
+    15.67
+   ],
+   "text": "Honey, it's too hot to think.",
+   "ru": "Милый, жарко даже думать.",
+   "voice": "Veronika - sarcastic sassy and lively",
+   "voice_id": "OKGMpOFvhRDBGmrIHdgO"
+  },
+  {
+   "id": "c9b",
+   "who": "sassy",
+   "src": "vs_sassy-1.mp3",
+   "cut": [
+    16.3,
+    17.75
+   ],
+   "text": "Neither do my neighbors.",
+   "ru": "Как и мои соседи.",
+   "voice": "Veronika - sarcastic sassy and lively",
+   "voice_id": "OKGMpOFvhRDBGmrIHdgO"
+  },
+  {
+   "id": "bet",
+   "who": "sassy",
+   "src": "vs_sassy-1.mp3",
+   "cut": [
+    18.54,
+    20.46
+   ],
+   "text": "My money's on the big guy!",
+   "ru": "Ставлю на здоровяка!",
+   "fx": "street",
+   "voice": "Veronika - sarcastic sassy and lively",
+   "voice_id": "OKGMpOFvhRDBGmrIHdgO"
+  },
+  {
+   "id": "sh_pharm",
+   "who": "sassy",
+   "src": "vs_sassy-1.mp3",
+   "cut": [
+    21.26,
+    23.38
+   ],
+   "text": "Good day, sweetie. Where does it hurt?",
+   "ru": "Добрый день, милый. Где болит?",
+   "voice": "Veronika - sarcastic sassy and lively",
+   "voice_id": "OKGMpOFvhRDBGmrIHdgO"
+  },
+  {
+   "id": "sh_arcade",
+   "who": "ozzy",
+   "src": "vs_ozzy-1.mp3",
+   "cut": [
+    0.01,
+    3.83
+   ],
+   "text": "Welcome to the arcade! Beat the pelican, win a prize!",
+   "ru": "Добро пожаловать! Обыграй пеликана — получи приз!",
+   "voice": "Ozzy - Quirky Comedy Voice",
+   "voice_id": "VjgsT5aF5XmdS15rVG4F"
+  },
+  {
+   "id": "d2",
+   "who": "ozzy",
+   "src": "vs_ozzy-1.mp3",
+   "cut": [
+    4.95,
+    7.15
+   ],
+   "text": "You stopped in the middle of the road!",
+   "ru": "Вы встали посреди дороги!",
+   "fx": "street",
+   "voice": "Ozzy - Quirky Comedy Voice",
+   "voice_id": "VjgsT5aF5XmdS15rVG4F"
+  },
+  {
+   "id": "d4",
+   "who": "ozzy",
+   "src": "vs_ozzy-1.mp3",
+   "cut": [
+    8.15,
+    9.76
+   ],
+   "text": "Go ahead! Call him!",
+   "ru": "Давай! Звони!",
+   "fx": "street",
+   "voice": "Ozzy - Quirky Comedy Voice",
+   "voice_id": "VjgsT5aF5XmdS15rVG4F"
+  },
+  {
+   "id": "f2",
+   "who": "ozzy",
+   "src": "vs_ozzy-1.mp3",
+   "cut": [
+    10.78,
+    12.92
+   ],
+   "text": "I said your car is ugly!",
+   "ru": "Я сказал, что твоя машина уродина!",
+   "fx": "street",
+   "voice": "Ozzy - Quirky Comedy Voice",
+   "voice_id": "VjgsT5aF5XmdS15rVG4F"
+  },
+  {
+   "id": "th1",
+   "who": "ozzy",
+   "src": "vs_ozzy-1.mp3",
+   "cut": [
+    14.02,
+    16.19
+   ],
+   "text": "Out of my way! Move!",
+   "ru": "С дороги! Живо!",
+   "fx": "street",
+   "voice": "Ozzy - Quirky Comedy Voice",
+   "voice_id": "VjgsT5aF5XmdS15rVG4F"
+  },
+  {
+   "id": "th2",
+   "who": "ozzy",
+   "src": "vs_ozzy-1.mp3",
+   "cut": [
+    17.32,
+    20.0
+   ],
+   "text": "Okay, okay! Take it! I give up!",
+   "ru": "Хорошо, хорошо! Забирай! Сдаюсь!",
+   "voice": "Ozzy - Quirky Comedy Voice",
+   "voice_id": "VjgsT5aF5XmdS15rVG4F"
+  },
+  {
+   "id": "c2b",
+   "who": "ozzy",
+   "src": "vs_ozzy-1.mp3",
+   "cut": [
+    21.08,
+    22.8
+   ],
+   "text": "Keep your voice down, man!",
+   "ru": "Тише ты!",
+   "voice": "Ozzy - Quirky Comedy Voice",
+   "voice_id": "VjgsT5aF5XmdS15rVG4F"
+  },
+  {
+   "id": "c5a",
+   "who": "ozzy",
+   "src": "vs_ozzy-1.mp3",
+   "cut": [
+    23.91,
+    26.65
+   ],
+   "text": "Some guy on a scooter just stole my hot dog!",
+   "ru": "Какой-то тип на скутере украл мой хот-дог!",
+   "voice": "Ozzy - Quirky Comedy Voice",
+   "voice_id": "VjgsT5aF5XmdS15rVG4F"
+  },
+  {
+   "id": "c7b",
+   "who": "ozzy",
+   "src": "vs_ozzy-1.mp3",
+   "cut": [
+    27.66,
+    29.58
+   ],
+   "text": "Honestly? I'd believe it.",
+   "ru": "Честно? Я бы поверил.",
+   "voice": "Ozzy - Quirky Comedy Voice",
+   "voice_id": "VjgsT5aF5XmdS15rVG4F"
+  },
+  {
+   "id": "rob_m",
+   "who": "ozzy",
+   "src": "vs_ozzy-1.mp3",
+   "cut": [
+    30.64,
+    32.81
+   ],
+   "text": "Easy! Easy! Take the money!",
+   "ru": "Спокойно! Спокойно! Берите деньги!",
+   "voice": "Ozzy - Quirky Comedy Voice",
+   "voice_id": "VjgsT5aF5XmdS15rVG4F"
+  },
+  {
+   "id": "sh_guns",
+   "who": "dale",
+   "src": "vs_dale-1.mp3",
+   "cut": [
+    0.05,
+    3.63
+   ],
+   "text": "Welcome to Kalibr. You break it, you bought it.",
+   "ru": "Это «Калибр». Сломал — купил.",
+   "voice": "Dale – Deadpan & Southern",
+   "voice_id": "YUV6QMQkHFvJu0y8DX2t"
+  },
+  {
+   "id": "rob_guns",
+   "who": "dale",
+   "src": "vs_dale-1.mp3",
+   "cut": [
+    5.2,
+    7.02
+   ],
+   "text": "Big mistake, pal!",
+   "ru": "Зря ты это, приятель!",
+   "voice": "Dale – Deadpan & Southern",
+   "voice_id": "YUV6QMQkHFvJu0y8DX2t"
+  },
+  {
+   "id": "sh_cafe",
+   "who": "clover",
+   "src": "vs_clover-1.mp3",
+   "cut": [
+    0.03,
+    2.85
+   ],
+   "text": "Good morning, sunshine! Coffee's fresh!",
+   "ru": "Доброе утро, солнышко! Кофе свежий!",
+   "voice": "Clover- Youthful, Expressive, Engaging",
+   "voice_id": "xJRXl2nYduTd7GdX8s7Q"
+  },
+  {
+   "id": "bye",
+   "who": "clover",
+   "src": "vs_clover-1.mp3",
+   "cut": [
+    3.95,
+    5.14
+   ],
+   "text": "Come back soon!",
+   "ru": "Заходите ещё!",
+   "voice": "Clover- Youthful, Expressive, Engaging",
+   "voice_id": "xJRXl2nYduTd7GdX8s7Q"
+  },
+  {
+   "id": "c6a",
+   "who": "clover",
+   "src": "vs_clover-1.mp3",
+   "cut": [
+    6.0,
+    7.89
+   ],
+   "text": "Are you going to the concert tonight?",
+   "ru": "Ты идёшь сегодня на концерт?",
+   "voice": "Clover- Youthful, Expressive, Engaging",
+   "voice_id": "xJRXl2nYduTd7GdX8s7Q"
+  },
+  {
+   "id": "c10b",
+   "who": "clover",
+   "src": "vs_clover-1.mp3",
+   "cut": [
+    8.18,
+    10.66
+   ],
+   "text": "Just act natural!",
+   "ru": "Веди себя естественно!",
+   "voice": "Clover- Youthful, Expressive, Engaging",
+   "voice_id": "xJRXl2nYduTd7GdX8s7Q"
+  },
+  {
+   "id": "c9a",
+   "who": "clover",
+   "src": "vs_clover-1.mp3",
+   "cut": [
+    11.53,
+    13.87
+   ],
+   "text": "This city never sleeps.",
+   "ru": "Этот город никогда не спит.",
+   "voice": "Clover- Youthful, Expressive, Engaging",
+   "voice_id": "xJRXl2nYduTd7GdX8s7Q"
+  },
+  {
+   "id": "fight",
+   "who": "clover",
+   "src": "vs_clover-1.mp3",
+   "cut": [
+    14.63,
+    16.57
+   ],
+   "text": "Fight! Fight! Fight!",
+   "ru": "Драка! Драка! Драка!",
+   "fx": "street",
+   "voice": "Clover- Youthful, Expressive, Engaging",
+   "voice_id": "xJRXl2nYduTd7GdX8s7Q"
+  },
+  {
+   "id": "sh_bar",
+   "who": "josh",
+   "src": "vs_josh-1.mp3",
+   "cut": [
+    0.09,
+    2.43
+   ],
+   "text": "Pull up a stool, friend. What are you having?",
+   "ru": "Присаживайся, друг. Что будешь?",
+   "voice": "Josh - Expressive Character Actor",
+   "voice_id": "rjKtzJx9xv9eARrF8yjv"
+  },
+  {
+   "id": "bus1",
+   "who": "josh",
+   "src": "vs_josh-1.mp3",
+   "cut": [
+    3.56,
+    6.53
+   ],
+   "text": "Thank you, Neon Bay! You're beautiful!",
+   "ru": "Спасибо, Неон-Бэй! Вы прекрасны!",
+   "voice": "Josh - Expressive Character Actor",
+   "voice_id": "rjKtzJx9xv9eARrF8yjv"
+  },
+  {
+   "id": "bus2",
+   "who": "josh",
+   "src": "vs_josh-1.mp3",
+   "cut": [
+    7.2,
+    8.48
+   ],
+   "text": "Gracias, amigo!",
+   "ru": "Грасиас, амиго!",
+   "voice": "Josh - Expressive Character Actor",
+   "voice_id": "rjKtzJx9xv9eARrF8yjv"
+  },
+  {
+   "id": "cop1",
+   "who": "josh",
+   "src": "vs_josh-1.mp3",
+   "cut": [
+    9.09,
+    11.38
+   ],
+   "text": "Police! Freeze! Hands on your head!",
+   "ru": "Полиция! Стоять! Руки на голову!",
+   "fx": "street",
+   "voice": "Josh - Expressive Character Actor",
+   "voice_id": "rjKtzJx9xv9eARrF8yjv"
+  },
+  {
+   "id": "run1",
+   "who": "josh",
+   "src": "vs_josh-1.mp3",
+   "cut": [
+    11.91,
+    13.97
+   ],
+   "text": "It wasn't me, man! I swear!",
+   "ru": "Это не я! Клянусь!",
+   "fx": "street",
+   "voice": "Josh - Expressive Character Actor",
+   "voice_id": "rjKtzJx9xv9eARrF8yjv"
+  },
+  {
+   "id": "cop2",
+   "who": "josh",
+   "src": "vs_josh-1.mp3",
+   "cut": [
+    14.4,
+    16.38
+   ],
+   "text": "You have the right to remain silent.",
+   "ru": "Вы имеете право хранить молчание.",
+   "voice": "Josh - Expressive Character Actor",
+   "voice_id": "rjKtzJx9xv9eARrF8yjv"
+  }
+ ]
+}

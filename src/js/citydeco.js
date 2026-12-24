@@ -14,7 +14,7 @@ import { SIGN_SPOTS } from './buildings.js';
 import { unit } from './units.js';
 import { PACKS } from './packs.js';
 
-const { dress: _d, ...SETS } = PACKS, KINDS = Object.values(SETS).flat(); // наборы районов (packs.js)
+const { dress: _d, shops: _s, ...SETS } = PACKS, KINDS = Object.values(SETS).flat(); // наборы районов (packs.js)
 export const CITY_SPOTS = Object.fromEntries(KINDS.map(k => [k, []]));
 const SIDE = new Set(['dt-kiosk', 'mk-juice', 'mk-barrels', 'nc-amps', 'dk-nets']); // у этих моделей лицо — к +X, у остальных — к +Z
 export const CITY_SETS = Object.fromEntries(Object.entries(SETS).map(([p, ids]) => [p, Object.fromEntries(ids.map(k => [k, { model: k, list: () => CITY_SPOTS[k], turn: SIDE.has(k) ? -Math.PI / 2 : 0 }]))]));

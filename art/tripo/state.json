@@ -813,6 +813,86 @@
       ],
       "concept": "4d27a8f8-6a68-4d6f-9dd1-6123f72937de",
       "model": "60e0d024-98b7-4937-89e8-b5eb04102e66"
+    },
+    "sh-cafe": {
+      "concepts": [
+        {
+          "task": "74d83f19-8553-4833-8be0-81eaf50acdf3",
+          "file": "art/tripo/raw/sh-cafe-concept1.jpg"
+        }
+      ],
+      "concept": "74d83f19-8553-4833-8be0-81eaf50acdf3",
+      "model": "aa26bf61-f3bc-4fbb-aea3-941c9ceea43e"
+    },
+    "sh-arcade": {
+      "concepts": [
+        {
+          "task": "42952715-af1d-4b2e-be79-40a12acb83c7",
+          "file": "art/tripo/raw/sh-arcade-concept1.jpg"
+        }
+      ],
+      "concept": "42952715-af1d-4b2e-be79-40a12acb83c7",
+      "model": "08b2105d-1a18-48c2-9139-cee09ec9969f"
+    },
+    "sh-vinyl": {
+      "concepts": [
+        {
+          "task": "b0480a03-28b3-4ef1-ad78-27e70baf6ef7",
+          "file": "art/tripo/raw/sh-vinyl-concept1.jpg"
+        }
+      ],
+      "concept": "b0480a03-28b3-4ef1-ad78-27e70baf6ef7",
+      "model": "7eef77b5-2ec6-4d23-924f-921767a14ed4"
+    },
+    "sh-juke": {
+      "concepts": [
+        {
+          "task": "7c0aaff9-cb3a-4ad2-9d4b-39605712a12d",
+          "file": "art/tripo/raw/sh-juke-concept1.jpg"
+        }
+      ],
+      "concept": "7c0aaff9-cb3a-4ad2-9d4b-39605712a12d",
+      "model": "304cb925-ff0c-455e-bada-d414a16cf9f9"
+    },
+    "sh-dress": {
+      "concepts": [
+        {
+          "task": "56eb90a3-d236-4c02-aa3b-e980f638d43a",
+          "file": "art/tripo/raw/sh-dress-concept1.jpg"
+        }
+      ],
+      "concept": "56eb90a3-d236-4c02-aa3b-e980f638d43a",
+      "model": "3ad916a9-64a3-4ef4-9394-a004ff515388"
+    },
+    "sh-guns": {
+      "concepts": [
+        {
+          "task": "8ff790bf-96c9-4db3-9d44-6922fd018a67",
+          "file": "art/tripo/raw/sh-guns-concept1.jpg"
+        }
+      ],
+      "concept": "8ff790bf-96c9-4db3-9d44-6922fd018a67",
+      "model": "fc081b0d-f867-44df-81c7-69576e448b9f"
+    },
+    "sh-shelf": {
+      "concepts": [
+        {
+          "task": "7a4eed75-377e-4f3a-a25d-6eff6e0854e9",
+          "file": "art/tripo/raw/sh-shelf-concept1.jpg"
+        }
+      ],
+      "concept": "7a4eed75-377e-4f3a-a25d-6eff6e0854e9",
+      "model": "ac56c69b-98b8-43c8-8378-a3ced25a15f2"
+    },
+    "pr-guitar": {
+      "concepts": [
+        {
+          "task": "df2bda2e-6124-4f70-8664-ae86781d6616",
+          "file": "art/tripo/raw/pr-guitar-concept1.jpg"
+        }
+      ],
+      "concept": "df2bda2e-6124-4f70-8664-ae86781d6616",
+      "model": "81638c29-6b6e-48ca-8191-296981333dc1"
     }
   },
   "ledger": [
@@ -2165,6 +2245,118 @@
       "label": "nc-amps модель",
       "type": "image_to_model",
       "task": "60e0d024-98b7-4937-89e8-b5eb04102e66",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T07:21:39.741Z",
+      "label": "sh-cafe образец",
+      "type": "text_to_image",
+      "task": "74d83f19-8553-4833-8be0-81eaf50acdf3",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T07:21:43.387Z",
+      "label": "sh-arcade образец",
+      "type": "text_to_image",
+      "task": "42952715-af1d-4b2e-be79-40a12acb83c7",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T07:21:43.565Z",
+      "label": "sh-vinyl образец",
+      "type": "text_to_image",
+      "task": "b0480a03-28b3-4ef1-ad78-27e70baf6ef7",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T07:21:47.592Z",
+      "label": "sh-juke образец",
+      "type": "text_to_image",
+      "task": "7c0aaff9-cb3a-4ad2-9d4b-39605712a12d",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T07:21:49.664Z",
+      "label": "sh-dress образец",
+      "type": "text_to_image",
+      "task": "56eb90a3-d236-4c02-aa3b-e980f638d43a",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T07:21:53.201Z",
+      "label": "sh-guns образец",
+      "type": "text_to_image",
+      "task": "8ff790bf-96c9-4db3-9d44-6922fd018a67",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T07:21:53.379Z",
+      "label": "sh-shelf образец",
+      "type": "text_to_image",
+      "task": "7a4eed75-377e-4f3a-a25d-6eff6e0854e9",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T07:22:01.593Z",
+      "label": "pr-guitar образец",
+      "type": "text_to_image",
+      "task": "df2bda2e-6124-4f70-8664-ae86781d6616",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T07:26:02.073Z",
+      "label": "sh-cafe модель",
+      "type": "image_to_model",
+      "task": "aa26bf61-f3bc-4fbb-aea3-941c9ceea43e",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T07:26:51.015Z",
+      "label": "sh-arcade модель",
+      "type": "image_to_model",
+      "task": "08b2105d-1a18-48c2-9139-cee09ec9969f",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T07:27:07.516Z",
+      "label": "sh-juke модель",
+      "type": "image_to_model",
+      "task": "304cb925-ff0c-455e-bada-d414a16cf9f9",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T07:27:56.451Z",
+      "label": "sh-vinyl модель",
+      "type": "image_to_model",
+      "task": "7eef77b5-2ec6-4d23-924f-921767a14ed4",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T07:30:53.757Z",
+      "label": "sh-dress модель",
+      "type": "image_to_model",
+      "task": "3ad916a9-64a3-4ef4-9394-a004ff515388",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T07:31:36.220Z",
+      "label": "sh-guns модель",
+      "type": "image_to_model",
+      "task": "fc081b0d-f867-44df-81c7-69576e448b9f",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T07:32:22.972Z",
+      "label": "pr-guitar модель",
+      "type": "image_to_model",
+      "task": "81638c29-6b6e-48ca-8191-296981333dc1",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T07:32:48.391Z",
+      "label": "sh-shelf модель",
+      "type": "image_to_model",
+      "task": "ac56c69b-98b8-43c8-8378-a3ced25a15f2",
       "credits": 40
     }
   ]

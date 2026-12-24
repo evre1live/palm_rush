@@ -24,7 +24,16 @@ U.uHl = { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()]
 U.uTer = { value: null }; U.uTerB = { value: new THREE.Vector4(0, 0, 1, 1) };
 const TER_GLSL = 'uniform sampler2D uTer; uniform vec4 uTerB; float terAt(vec3 p){ vec2 q = (p.xz - uTerB.xy) * uTerB.zw; return p.z < -300.0 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 ? texture2D(uTer, q).r : 0.0; }';
 export function setTerrain(H, G) { const a = new Uint16Array(G.nx * G.nz); for (let i = 0; i < a.length; i++) a[i] = THREE.DataUtils.toHalfFloat(H[i]); const t = new THREE.DataTexture(a, G.nx, G.nz, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uTer.value = t; U.uTerB.value.set(G.x0 - G.step / 2, G.z0 - G.step / 2, 1 / (G.nx * G.step), 1 / (G.nz * G.step)); }
+// поворот среза и света зала (этап 29): uCutR = (x, z двери, ось вдоль фасада x, z); (1, 0) — оси мира. У домов севера фасады под углом
+U.uCutR = { value: new THREE.Vector4(0, 0, 1, 0) }; U.uHallB = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uHallL = { value: new THREE.Vector4(0, 0, 0, 0) }; // uHallB — зал в тех же осях, uHallL — его свет (цвет) и высота потолка
+export const CUTQ = `
+#ifndef CUTQ_ON
+#define CUTQ_ON
+uniform vec4 uCutR; vec2 cutQ(vec2 p) { vec2 q = p - uCutR.xy; return vec2(dot(q, uCutR.zw), dot(q, vec2(-uCutR.w, uCutR.z))); }
+#endif
+`;
 export function lightPatch(sh) {
+  sh.uniforms.uCutR = U.uCutR; sh.uniforms.uHallB = U.uHallB; sh.uniforms.uHallL = U.uHallL;
   sh.uniforms.uTer = U.uTer; sh.uniforms.uTerB = U.uTerB;
   sh.uniforms.uHl = U.uHl; sh.uniforms.uHd = U.uHd;
   sh.uniforms.uLm = U.uLm; sh.uniforms.uLmB = U.uLmB; sh.uniforms.uLmS = U.uLmS; sh.uniforms.uLmK = U.uLmK;
@@ -37,8 +46,9 @@ export function lightPatch(sh) {
 #endif
  vLmP = (modelMatrix * lmW).xyz; vLmG = vLmP.y - terAt(vLmP); }`);
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform sampler2D uLm; uniform vec4 uLmB; uniform float uLmS; uniform float uLmK; varying vec3 vLmP; varying float vLmG; uniform vec4 uHl[3]; uniform vec4 uHd[3];')
+    .replace('#include <common>', '#include <common>\nuniform sampler2D uLm; uniform vec4 uLmB; uniform float uLmS; uniform float uLmK; varying vec3 vLmP; varying float vLmG; uniform vec4 uHl[3]; uniform vec4 uHd[3]; uniform vec4 uHallB; uniform vec4 uHallL;' + CUTQ)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  if (uHallL.w > 0.5) { vec2 hq = cutQ(vLmP.xz); if (hq.x > uHallB.x && hq.x < uHallB.z && hq.y > uHallB.y && hq.y < uHallB.w && vLmP.y < uHallL.w) { float hUp = inverseTransformDirection(normal, viewMatrix).y; reflectedLight.indirectDiffuse += uHallL.rgb * (0.72 + 0.28 * hUp) * material.diffuseColor; } } // лампы зала (этап 29)
   if (uLmK > 0.001) {
     vec3 lmL = texture2D(uLm, (vLmP.xz - uLmB.xy) * uLmB.zw).rgb * uLmS;
     float lmUp = inverseTransformDirection(normal, viewMatrix).y;
@@ -64,7 +74,7 @@ U.uSeeP = { value: new THREE.Vector3() }; U.uSeeD = { value: new THREE.Vector4(0
 // Зал (этап 7): дом, в который вошёл герой, не рисуется — ни стены, ни крыша, ни вывески. uCutB — прямоугольник (x0, z0, x1, z1;
 // x1 <= x0 — выключено), uCutY — всё, что ниже, остаётся (пол). Сам зал рисуется материалами с noCut — их срез не трогает.
 U.uCutB = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uCutY = { value: 0 };
-const CUT_GLSL = 'if (uCutB.z > uCutB.x && vSeeP.y > uCutY && vSeeP.x > uCutB.x && vSeeP.x < uCutB.z && vSeeP.z > uCutB.y && vSeeP.z < uCutB.w) discard;';
+const CUT_GLSL = 'if (uCutB.z > uCutB.x && vSeeP.y > uCutY) { vec2 cq = cutQ(vSeeP.xz); if (cq.x > uCutB.x && cq.x < uCutB.z && cq.y > uCutB.y && cq.y < uCutB.w) discard; }';
 // Вид от третьего лица (этап 21): всё, что стоит между камерой и героем — кроны, столбы, вазоны, навесы, — тает сеткой точек в круге
 // вокруг луча взгляда; то, что ближе камеры сбоку или за героем, остаётся целым. uTpH — точка на герое (x, y, z) и 1 — вид включён;
 // uTpN = (1 — камера стоит в стене: герой прижат к ней спиной, стена перед ним не рисуется; уровень земли; радиусы, где ещё пусто и где уже целое)
@@ -89,7 +99,7 @@ const TP_MAN = `
 // ground — слои земли: на Северном берегу склон позади героя выше его ног, и земля не должна таять (этап 27; там z < −240)
 export function seePatch(sh, noCut = false, ground = false) {
   sh.uniforms.uTpH = U.uTpH; sh.uniforms.uTpN = U.uTpN; sh.uniforms.uTpM = U.uTpM;
-  sh.uniforms.uSeeP = U.uSeeP; sh.uniforms.uSeeD = U.uSeeD; sh.uniforms.uSeeC = U.uSeeC; sh.uniforms.uCutB = U.uCutB; sh.uniforms.uCutY = U.uCutY;
+  sh.uniforms.uSeeP = U.uSeeP; sh.uniforms.uSeeD = U.uSeeD; sh.uniforms.uSeeC = U.uSeeC; sh.uniforms.uCutB = U.uCutB; sh.uniforms.uCutY = U.uCutY; sh.uniforms.uCutR = U.uCutR;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vSeeP;')
     .replace('#include <project_vertex>', `#include <project_vertex>
@@ -99,18 +109,18 @@ export function seePatch(sh, noCut = false, ground = false) {
 #endif
  vSeeP = (modelMatrix * seW).xyz; }`);
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform vec3 uSeeP; uniform vec4 uSeeD; uniform float uSeeC; varying vec3 vSeeP; uniform vec4 uCutB; uniform float uCutY; uniform vec4 uTpH; uniform vec4 uTpN; uniform float uTpM;')
+    .replace('#include <common>', '#include <common>' + CUTQ + '\nuniform vec3 uSeeP; uniform vec4 uSeeD; uniform float uSeeC; varying vec3 vSeeP; uniform vec4 uCutB; uniform float uCutY; uniform vec4 uTpH; uniform vec4 uTpN; uniform float uTpM;')
     .replace('void main() {', `void main() {
   ${noCut ? '' : CUT_GLSL}${ground ? `if (vSeeP.z > -240.0) {${TP_GLSL}}` : TP_GLSL}
   float seEdge = 0.0;
-  if (uSeeD.w > 0.01) {
+  if (uSeeD.w > 0.01${noCut ? ' && uCutB.z <= uCutB.x' : ''}) { // обстановка зала и магазина в «окно» к герою не попадает (этап 29)
     vec3 seR = vSeeP - uSeeP;
     float seS = -dot(seR.xz, uSeeD.xy);
     if (seS > 0.55 && seR.y > 0.45) {
       float seH = seR.y - seS * uSeeD.z - 1.0, seL = seR.x * uSeeD.y - seR.z * uSeeD.x;
       float seD = length(vec2(seL, seH * uSeeC)) / uSeeD.w;
       if (seD < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= smoothstep(0.9, 1.0, seD)) discard;
-      seEdge = 1.0 - smoothstep(0.0, 0.14, abs(seD - 1.02) * uSeeD.w); // тёмный ободок по краю среза: видно, что это окно, а не дыра в доме
+      if (uSeeD.w < 7.0) seEdge = 1.0 - smoothstep(0.0, 0.14, abs(seD - 1.02) * uSeeD.w); // тёмный ободок по краю среза: видно, что это окно, а не дыра в доме
     }
   }`)
     .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 - 0.62 * seEdge;');
@@ -233,7 +243,7 @@ export function cutDepth(sh) {
 #endif
  vSeeP = (modelMatrix * seW).xyz; }`);
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vSeeP; uniform vec4 uCutB; uniform float uCutY;')
+    .replace('#include <common>', '#include <common>' + CUTQ + '\nvarying vec3 vSeeP; uniform vec4 uCutB; uniform float uCutY;')
     .replace('void main() {', 'void main() {\n  ' + CUT_GLSL);
 }
 // текстурный материал с подкраской по вершинам (sRGB)
