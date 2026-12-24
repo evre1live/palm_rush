@@ -1,4 +1,7 @@
 // PALM RUSH — запуск: загрузка, меню, цикл кадра. Игра сама — в game.js.
+import { FACE as FACADE } from './facade.js';
+import { UNIT_STAT } from './units.js';
+import { CITY_SETS, CITY_SPOTS, CITY_STAT } from './citydeco.js';
 import { PACKS } from './packs.js';
 import * as THREE from 'three';
 import { swellAt, openAt, SWELL } from './water.js';
@@ -223,8 +226,8 @@ async function boot() {
   if (Q.get('night') != null && Q.get('night') !== '') game.forceNight = clamp(+Q.get('night') || 0, 0, 1);
   if (Q.get('rain') != null && Q.get('rain') !== '') game.weather.force = clamp(+Q.get('rain') || 0, 0, 1);
   const sprops = new StreetProps(engine.scene); game.initWreck(sprops);
-  const ocean = new StreetProps(engine.scene, OCEAN_SET, 'oceanProps'); /* предметы показательной улицы (этап 23) */ const dress = new StreetProps(engine.scene, DRESS, 'dressProps'); // вазоны, мотороллеры, фрукты, доски (этап 6)
-  game.knock.addProps(dress); // с этапа 12 вазоны и мотороллеры тоже сбиваются
+  const ocean = new StreetProps(engine.scene, OCEAN_SET, 'oceanProps'), cityProps = Object.entries(CITY_SETS).map(([p, t]) => new StreetProps(engine.scene, t, 'cityProps:' + p)); /* этап 28: cityProps — предметы районов, по набору на район; предметы показательной улицы (этап 23) */ const dress = new StreetProps(engine.scene, DRESS, 'dressProps'); // вазоны, мотороллеры, фрукты, доски (этап 6)
+  game.knock.addProps(dress); for (const p of cityProps) game.knock.addProps(p); // с этапа 12 вазоны и мотороллеры тоже сбиваются
   const birds = game.birds = new Birds(engine.scene); // пеликаны, чайки, голуби (этап 6)
   mini = new Minimap(ui.el('minimap')); mini.resize(Math.round((ui.touch ? 150 : 176) * ui.hs));
   ui.loading(0.95, 'Рисуем карту…'); await frame();
@@ -243,7 +246,9 @@ async function boot() {
   const dressLoad = folkFirst.then(() => loadModels([...DRESS_IDS, ...OCEAN_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'].filter(id => MODELS[id]))).then(() => { try { dress.useModels(model); } catch (e) { console.warn('улица', e); } try { ocean.useModels(model); } catch (e) { console.warn('Оушен-драйв', e); } try { people.useWear(model); } catch (e) { console.warn('шляпы', e); } try { birds.useModels(model); } catch (e) { console.warn('птицы', e); } }).catch(() => {});
   // модели машин не успели к старту — придут позже, и машины из кода на улицах сменятся моделями прямо в игре (0.22.5)
   firstModels.then(() => { try { const n = game.upgradeCars(); if (n) console.info('Модели машин пришли после старта — машин заменено: ' + n); G.carsUp = (G.carsUp || 0) + n; } catch (e) { console.warn('машины-модели', e); } });
-  G.all = Promise.all([siteRun(), siteRun(), siteRun(), folkLoad, propLoad, lateLoad, dressLoad, bagLoad, gunLoad]).then(() => { G.modelsT = performance.now(); G.modelsDone = true; reAO(); });
+  // предметы районов (этап 28): наборы по районам, ближний к герою — первым; не пришёл один — остальные на местах
+  const cityLoad = dressLoad.then(async () => { const h = game.hero, dist = (p) => Math.min(...Object.values(p.table).flatMap(t => t.list()).map(q => Math.hypot(q.x - h.x, q.z - h.z)), 1e9); for (const p of cityProps.map(p => [dist(p), p]).sort((a, b) => a[0] - b[0]).map(q => q[1])) { await loadModels(Object.values(p.table).map(t => t.model)); try { p.useModels(model); } catch (e) { console.warn('предметы района ' + p.group.name, e); } } }).catch(() => {});
+  G.all = Promise.all([siteRun(), siteRun(), siteRun(), folkLoad, propLoad, lateLoad, dressLoad, cityLoad, bagLoad, gunLoad]).then(() => { G.modelsT = performance.now(); G.modelsDone = true; reAO(); });
 
   function applyQuality() {
     let q = S.set.quality; if (q === 'auto') q = G.autoQ || (coarse ? 'mid' : 'high');
@@ -368,7 +373,7 @@ async function boot() {
     const cv = pt ? null : camv.aim(st, game, shx, dt); // виды камеры (этап 13): классика, следом, от третьего лица, сверху
     camXhair(st);
     const vx = pt ? pt.x : cv.x, vz = pt ? pt.z : cv.z, vr = pt ? 70 : cv.r;
-    sprops.update(vx, vz, vr, cv && cv.cone); dress.update(vx, vz, vr, cv && cv.cone); ocean.update(vx, vz, vr, cv && cv.cone); if (world.grove) world.grove.update(vx, vz, vr, pt ? coneOf(engine.camera) : cv.cone, engine.persp.far); // в виде от третьего лица — только перед камерой (этап 13)
+    sprops.update(vx, vz, vr, cv && cv.cone); dress.update(vx, vz, vr, cv && cv.cone); ocean.update(vx, vz, vr, cv && cv.cone); for (const p of cityProps) p.update(vx, vz, vr, cv && cv.cone); { const gc = pt ? coneOf(engine.camera) : cv.cone; world.grove.update(vx, vz, vr, gc, engine.persp.far); world.units.update(vx, vz, vr, gc, engine.persp.far); } // в виде от третьего лица — только перед камерой (этап 13)
     const play = st === 'play' || st === 'dead';
     game.dfx.update(play ? gdt : 0, car, engine, ng, play && !!car, wx.wet);
     game.fx.update(play ? gdt : 0, engine, ng);
@@ -390,7 +395,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { PACK: { PACKS, model, small: TEXQ, dressLoad, ids: [...DRESS_IDS, ...OCEAN_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'] }, NORTHLAND: { gridY: (x, z) => gridY(MAP.NORTH.H, x, z), NSTAT, LETTERS, DOME, MAST, TUN, BULBS }, NADE, TAC, WEAPONS, WORDER, keyFixed: (k) => FIXED.test(k), CLIPS: clips.list, FACE: { FACE, blinkAt, mouthAt }, OCEAN: { OCEAN, OCEAN_SPOTS, OCEAN_STAT, ocean, ch: world.lod }, G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, TUNEA: (c) => tuneAnchors(model(c.model)), FOLKP: { CAST, castOf, randomLook, rng, KEYS }, MELEE_HIT, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
+  window.__dbg = { FACADE: { FACE: FACADE, UNIT_STAT, CITY_SPOTS, CITY_STAT, cityProps }, PACK: { PACKS, model, small: TEXQ, dressLoad, cityLoad, ids: [...DRESS_IDS, ...OCEAN_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'] }, NORTHLAND: { gridY: (x, z) => gridY(MAP.NORTH.H, x, z), NSTAT, LETTERS, DOME, MAST, TUN, BULBS }, NADE, TAC, WEAPONS, WORDER, keyFixed: (k) => FIXED.test(k), CLIPS: clips.list, FACE: { FACE, blinkAt, mouthAt }, OCEAN: { OCEAN, OCEAN_SPOTS, OCEAN_STAT, ocean, ch: world.lod }, G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, TUNEA: (c) => tuneAnchors(model(c.model)), FOLKP: { CAST, castOf, randomLook, rng, KEYS }, MELEE_HIT, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame(); G.loadT = performance.now(); // для проверки скорости (этап 1): от начала загрузки страницы до меню
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

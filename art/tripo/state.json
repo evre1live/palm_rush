@@ -583,6 +583,236 @@
       ],
       "concept": "092f403d-9d67-4747-a156-f9050c2c2ae1",
       "model": "5b408f08-b032-4903-a85b-48b9e14295c4"
+    },
+    "dt-kiosk": {
+      "concepts": [
+        {
+          "task": "7e9326c3-c56c-433e-ad86-948ca3731921",
+          "file": "art/tripo/raw/dt-kiosk-concept1.jpg"
+        }
+      ],
+      "concept": "7e9326c3-c56c-433e-ad86-948ca3731921",
+      "model": "ec18e643-14f6-4ca9-9650-6eba1bad1c80"
+    },
+    "dt-hotdog": {
+      "concepts": [
+        {
+          "task": "c9b8874f-408f-4ac1-aa04-5bf8d94873b5",
+          "file": "art/tripo/raw/dt-hotdog-concept1.jpg"
+        }
+      ],
+      "concept": "c9b8874f-408f-4ac1-aa04-5bf8d94873b5",
+      "model": "f9d31074-e2c4-489f-86bb-da923c2f429a"
+    },
+    "dt-vending": {
+      "concepts": [
+        {
+          "task": "1fd6a75a-510c-46db-9fb2-b5dc8ec0b761",
+          "file": "art/tripo/raw/dt-vending-concept1.jpg"
+        }
+      ],
+      "concept": "1fd6a75a-510c-46db-9fb2-b5dc8ec0b761",
+      "model": "373176d5-37cd-4190-8757-de74af5fe9f0"
+    },
+    "dt-bike": {
+      "concepts": [
+        {
+          "task": "2b4d9f03-81f6-432b-b1d5-81da9cb453d1",
+          "file": "art/tripo/raw/dt-bike-concept1.jpg"
+        }
+      ],
+      "concept": "2b4d9f03-81f6-432b-b1d5-81da9cb453d1",
+      "model": "695e2752-8d1a-4ccb-aaa0-0ea82e9a1f6e"
+    },
+    "dt-statue": {
+      "concepts": [
+        {
+          "task": "2eda3b06-c566-4298-9617-c092fef9522a",
+          "file": "art/tripo/raw/dt-statue-concept1.jpg"
+        }
+      ],
+      "concept": "2eda3b06-c566-4298-9617-c092fef9522a",
+      "model": "224bcf8e-b506-4ec9-b0a7-74645facac51"
+    },
+    "mk-domino": {
+      "concepts": [
+        {
+          "task": "5b9326d5-2cd7-4518-957f-39c67e5842b5",
+          "file": "art/tripo/raw/mk-domino-concept1.jpg"
+        }
+      ],
+      "concept": "5b9326d5-2cd7-4518-957f-39c67e5842b5",
+      "model": "f59a3de1-0a4e-4f2c-ba3b-1c085650efd6"
+    },
+    "mk-juice": {
+      "concepts": [
+        {
+          "task": "3fc91661-3193-48b3-abed-c1838ca98e10",
+          "file": "art/tripo/raw/mk-juice-concept1.jpg"
+        }
+      ],
+      "concept": "3fc91661-3193-48b3-abed-c1838ca98e10",
+      "model": "9179f2c6-1b33-4a7e-befb-98a303176f36"
+    },
+    "mk-barrels": {
+      "concepts": [
+        {
+          "task": "6a617e51-49d7-4ac9-a801-f14c7b5df116",
+          "file": "art/tripo/raw/mk-barrels-concept1.jpg"
+        }
+      ],
+      "concept": "6a617e51-49d7-4ac9-a801-f14c7b5df116",
+      "model": "e6ca548e-4007-449d-b1a8-06c978bc7f03"
+    },
+    "mk-spices": {
+      "concepts": [
+        {
+          "task": "017f5564-c4aa-4189-bdc9-df2515ab80af",
+          "file": "art/tripo/raw/mk-spices-concept1.jpg"
+        }
+      ],
+      "concept": "017f5564-c4aa-4189-bdc9-df2515ab80af",
+      "model": "802b768e-edc1-4bc5-8dee-842c79b116f4"
+    },
+    "mk-parrots": {
+      "concepts": [
+        {
+          "task": "d7671abc-738f-4fb4-999d-45c60752969b",
+          "file": "art/tripo/raw/mk-parrots-concept1.jpg"
+        }
+      ],
+      "concept": "d7671abc-738f-4fb4-999d-45c60752969b",
+      "model": "8b04c113-3550-48fb-8f11-52b1699cca35"
+    },
+    "dk-forklift": {
+      "concepts": [
+        {
+          "task": "18069758-7dcf-48b8-b20d-5778218b8bb4",
+          "file": "art/tripo/raw/dk-forklift-concept1.jpg"
+        }
+      ],
+      "concept": "18069758-7dcf-48b8-b20d-5778218b8bb4",
+      "model": "531ff795-74ec-42da-9b27-1d3893fe04b0"
+    },
+    "dk-pallets": {
+      "concepts": [
+        {
+          "task": "94937bba-e5a1-4af9-a495-127d60d4a4a9",
+          "file": "art/tripo/raw/dk-pallets-concept1.jpg"
+        }
+      ],
+      "concept": "94937bba-e5a1-4af9-a495-127d60d4a4a9",
+      "model": "f3963329-7e78-4410-b96c-e4959a7e5c3c"
+    },
+    "dk-drums": {
+      "concepts": [
+        {
+          "task": "5fce7513-79b1-4efa-bca7-e9f79ff3a99e",
+          "file": "art/tripo/raw/dk-drums-concept1.jpg"
+        }
+      ],
+      "concept": "5fce7513-79b1-4efa-bca7-e9f79ff3a99e",
+      "model": "d5c8a124-3f55-47f6-8824-b4fd03cb1010"
+    },
+    "dk-nets": {
+      "concepts": [
+        {
+          "task": "60e13222-81ba-4ec3-af8b-252356ada5ca",
+          "file": "art/tripo/raw/dk-nets-concept1.jpg"
+        }
+      ],
+      "concept": "60e13222-81ba-4ec3-af8b-252356ada5ca",
+      "model": "1f011d30-1e90-4cf0-ae94-2ebe1df404b7"
+    },
+    "vl-fountain": {
+      "concepts": [
+        {
+          "task": "66a72848-5a02-40ca-9010-72738dd5ca0b",
+          "file": "art/tripo/raw/vl-fountain-concept1.jpg"
+        }
+      ],
+      "concept": "66a72848-5a02-40ca-9010-72738dd5ca0b",
+      "model": "f39343e2-76d1-4e73-ba4a-fd798c7123c3"
+    },
+    "vl-topiary": {
+      "concepts": [
+        {
+          "task": "c84ba981-4009-41cd-866b-be17d01b3a35",
+          "file": "art/tripo/raw/vl-topiary-concept1.jpg"
+        }
+      ],
+      "concept": "c84ba981-4009-41cd-866b-be17d01b3a35",
+      "model": "cc0ce0da-2da7-4c12-9044-6d70e1d39dbe"
+    },
+    "nb-ropes": {
+      "concepts": [
+        {
+          "task": "1ae39e70-7ee9-47df-a16a-8ce2d1ee1006",
+          "file": "art/tripo/raw/nb-ropes-concept1.jpg"
+        }
+      ],
+      "concept": "1ae39e70-7ee9-47df-a16a-8ce2d1ee1006",
+      "model": "4f5c6213-2bbc-4a1b-8631-32c5763d3b19"
+    },
+    "vl-pots": {
+      "concepts": [
+        {
+          "task": "11ff269d-0203-475d-ab87-a5215fce1eef",
+          "file": "art/tripo/raw/vl-pots-concept1.jpg"
+        }
+      ],
+      "concept": "11ff269d-0203-475d-ab87-a5215fce1eef",
+      "model": "8900fd5d-13e1-496a-b095-1fdcd535c5d3"
+    },
+    "nb-photo": {
+      "concepts": [
+        {
+          "task": "303dc849-5899-4dcd-820c-55e3f37a85bc",
+          "file": "art/tripo/raw/nb-photo-concept1.jpg"
+        }
+      ],
+      "concept": "303dc849-5899-4dcd-820c-55e3f37a85bc",
+      "model": "cc5f6d16-42aa-4846-8fd7-63c1865cecff"
+    },
+    "sp-rack": {
+      "concepts": [
+        {
+          "task": "3eb30931-9aa4-4322-81d5-e8232f3ca6fc",
+          "file": "art/tripo/raw/sp-rack-concept1.jpg"
+        }
+      ],
+      "concept": "3eb30931-9aa4-4322-81d5-e8232f3ca6fc",
+      "model": "f61049a2-027d-42f0-886d-241e160ed3d7"
+    },
+    "sp-scope": {
+      "concepts": [
+        {
+          "task": "a19e073b-c1af-43e1-afa2-202244f6c9c6",
+          "file": "art/tripo/raw/sp-scope-concept1.jpg"
+        }
+      ],
+      "concept": "a19e073b-c1af-43e1-afa2-202244f6c9c6",
+      "model": "29938a9c-c171-4085-8827-55ab89c10b7b"
+    },
+    "nc-camper": {
+      "concepts": [
+        {
+          "task": "1cf74b83-e66a-4941-907a-1b472eff0c38",
+          "file": "art/tripo/raw/nc-camper-concept1.jpg"
+        }
+      ],
+      "concept": "1cf74b83-e66a-4941-907a-1b472eff0c38",
+      "model": "f485c1e1-1f34-484e-81b8-1a8a7982354f"
+    },
+    "nc-amps": {
+      "concepts": [
+        {
+          "task": "4d27a8f8-6a68-4d6f-9dd1-6123f72937de",
+          "file": "art/tripo/raw/nc-amps-concept1.jpg"
+        }
+      ],
+      "concept": "4d27a8f8-6a68-4d6f-9dd1-6123f72937de",
+      "model": "60e0d024-98b7-4937-89e8-b5eb04102e66"
     }
   },
   "ledger": [
@@ -1614,6 +1844,328 @@
       "type": "image_to_model",
       "task": "5b408f08-b032-4903-a85b-48b9e14295c4",
       "credits": 30
+    },
+    {
+      "at": "2026-12-24T03:29:44.599Z",
+      "label": "dt-kiosk образец",
+      "type": "text_to_image",
+      "task": "7e9326c3-c56c-433e-ad86-948ca3731921",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:29:48.899Z",
+      "label": "dt-hotdog образец",
+      "type": "text_to_image",
+      "task": "c9b8874f-408f-4ac1-aa04-5bf8d94873b5",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:29:52.998Z",
+      "label": "dt-vending образец",
+      "type": "text_to_image",
+      "task": "1fd6a75a-510c-46db-9fb2-b5dc8ec0b761",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:29:57.008Z",
+      "label": "dt-bike образец",
+      "type": "text_to_image",
+      "task": "2b4d9f03-81f6-432b-b1d5-81da9cb453d1",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:02.889Z",
+      "label": "dt-statue образец",
+      "type": "text_to_image",
+      "task": "2eda3b06-c566-4298-9617-c092fef9522a",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:08.034Z",
+      "label": "mk-domino образец",
+      "type": "text_to_image",
+      "task": "5b9326d5-2cd7-4518-957f-39c67e5842b5",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:15.129Z",
+      "label": "mk-juice образец",
+      "type": "text_to_image",
+      "task": "3fc91661-3193-48b3-abed-c1838ca98e10",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:23.674Z",
+      "label": "mk-barrels образец",
+      "type": "text_to_image",
+      "task": "6a617e51-49d7-4ac9-a801-f14c7b5df116",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:25.450Z",
+      "label": "mk-spices образец",
+      "type": "text_to_image",
+      "task": "017f5564-c4aa-4189-bdc9-df2515ab80af",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:26.455Z",
+      "label": "mk-parrots образец",
+      "type": "text_to_image",
+      "task": "d7671abc-738f-4fb4-999d-45c60752969b",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:33.400Z",
+      "label": "dk-forklift образец",
+      "type": "text_to_image",
+      "task": "18069758-7dcf-48b8-b20d-5778218b8bb4",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:43.013Z",
+      "label": "dk-pallets образец",
+      "type": "text_to_image",
+      "task": "94937bba-e5a1-4af9-a495-127d60d4a4a9",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:47.769Z",
+      "label": "dk-drums образец",
+      "type": "text_to_image",
+      "task": "5fce7513-79b1-4efa-bca7-e9f79ff3a99e",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:52.558Z",
+      "label": "dk-nets образец",
+      "type": "text_to_image",
+      "task": "60e13222-81ba-4ec3-af8b-252356ada5ca",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:30:55.929Z",
+      "label": "vl-fountain образец",
+      "type": "text_to_image",
+      "task": "66a72848-5a02-40ca-9010-72738dd5ca0b",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:31:17.545Z",
+      "label": "vl-topiary образец",
+      "type": "text_to_image",
+      "task": "c84ba981-4009-41cd-866b-be17d01b3a35",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:31:19.179Z",
+      "label": "nb-ropes образец",
+      "type": "text_to_image",
+      "task": "1ae39e70-7ee9-47df-a16a-8ce2d1ee1006",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:31:22.458Z",
+      "label": "vl-pots образец",
+      "type": "text_to_image",
+      "task": "11ff269d-0203-475d-ab87-a5215fce1eef",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:31:30.277Z",
+      "label": "nb-photo образец",
+      "type": "text_to_image",
+      "task": "303dc849-5899-4dcd-820c-55e3f37a85bc",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:31:40.041Z",
+      "label": "sp-rack образец",
+      "type": "text_to_image",
+      "task": "3eb30931-9aa4-4322-81d5-e8232f3ca6fc",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:31:41.231Z",
+      "label": "sp-scope образец",
+      "type": "text_to_image",
+      "task": "a19e073b-c1af-43e1-afa2-202244f6c9c6",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:31:52.679Z",
+      "label": "nc-camper образец",
+      "type": "text_to_image",
+      "task": "1cf74b83-e66a-4941-907a-1b472eff0c38",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:32:05.025Z",
+      "label": "nc-amps образец",
+      "type": "text_to_image",
+      "task": "4d27a8f8-6a68-4d6f-9dd1-6123f72937de",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-24T03:37:15.964Z",
+      "label": "dt-bike модель",
+      "type": "image_to_model",
+      "task": "695e2752-8d1a-4ccb-aaa0-0ea82e9a1f6e",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:37:39.558Z",
+      "label": "dt-kiosk модель",
+      "type": "image_to_model",
+      "task": "ec18e643-14f6-4ca9-9650-6eba1bad1c80",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:37:43.938Z",
+      "label": "dt-hotdog модель",
+      "type": "image_to_model",
+      "task": "f9d31074-e2c4-489f-86bb-da923c2f429a",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:37:56.686Z",
+      "label": "dt-vending модель",
+      "type": "image_to_model",
+      "task": "373176d5-37cd-4190-8757-de74af5fe9f0",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:39:52.605Z",
+      "label": "dt-statue модель",
+      "type": "image_to_model",
+      "task": "224bcf8e-b506-4ec9-b0a7-74645facac51",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:40:12.020Z",
+      "label": "mk-domino модель",
+      "type": "image_to_model",
+      "task": "f59a3de1-0a4e-4f2c-ba3b-1c085650efd6",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:40:20.112Z",
+      "label": "mk-juice модель",
+      "type": "image_to_model",
+      "task": "9179f2c6-1b33-4a7e-befb-98a303176f36",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:41:05.018Z",
+      "label": "mk-barrels модель",
+      "type": "image_to_model",
+      "task": "e6ca548e-4007-449d-b1a8-06c978bc7f03",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:42:23.419Z",
+      "label": "mk-parrots модель",
+      "type": "image_to_model",
+      "task": "8b04c113-3550-48fb-8f11-52b1699cca35",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:43:16.197Z",
+      "label": "dk-forklift модель",
+      "type": "image_to_model",
+      "task": "531ff795-74ec-42da-9b27-1d3893fe04b0",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:43:47.390Z",
+      "label": "mk-spices модель",
+      "type": "image_to_model",
+      "task": "802b768e-edc1-4bc5-8dee-842c79b116f4",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:46:48.855Z",
+      "label": "dk-pallets модель",
+      "type": "image_to_model",
+      "task": "f3963329-7e78-4410-b96c-e4959a7e5c3c",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:46:52.127Z",
+      "label": "dk-drums модель",
+      "type": "image_to_model",
+      "task": "d5c8a124-3f55-47f6-8824-b4fd03cb1010",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:47:27.297Z",
+      "label": "dk-nets модель",
+      "type": "image_to_model",
+      "task": "1f011d30-1e90-4cf0-ae94-2ebe1df404b7",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:47:28.753Z",
+      "label": "vl-fountain модель",
+      "type": "image_to_model",
+      "task": "f39343e2-76d1-4e73-ba4a-fd798c7123c3",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:49:08.677Z",
+      "label": "vl-topiary модель",
+      "type": "image_to_model",
+      "task": "cc0ce0da-2da7-4c12-9044-6d70e1d39dbe",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:49:31.492Z",
+      "label": "vl-pots модель",
+      "type": "image_to_model",
+      "task": "8900fd5d-13e1-496a-b095-1fdcd535c5d3",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:49:55.624Z",
+      "label": "nb-photo модель",
+      "type": "image_to_model",
+      "task": "cc5f6d16-42aa-4846-8fd7-63c1865cecff",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:50:32.313Z",
+      "label": "nb-ropes модель",
+      "type": "image_to_model",
+      "task": "4f5c6213-2bbc-4a1b-8631-32c5763d3b19",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:51:12.033Z",
+      "label": "sp-rack модель",
+      "type": "image_to_model",
+      "task": "f61049a2-027d-42f0-886d-241e160ed3d7",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:51:54.806Z",
+      "label": "sp-scope модель",
+      "type": "image_to_model",
+      "task": "29938a9c-c171-4085-8827-55ab89c10b7b",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:52:11.753Z",
+      "label": "nc-camper модель",
+      "type": "image_to_model",
+      "task": "f485c1e1-1f34-484e-81b8-1a8a7982354f",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-24T03:54:16.800Z",
+      "label": "nc-amps модель",
+      "type": "image_to_model",
+      "task": "60e0d024-98b7-4937-89e8-b5eb04102e66",
+      "credits": 40
     }
   ]
 }

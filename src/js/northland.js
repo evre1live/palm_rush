@@ -93,7 +93,7 @@ const wildCol = (dry) => (x, z, s) => { const q = Math.sin(x * 0.041) + Math.cos
 const inTun = (x, z, pad = 0) => { const t = tunnelAt(x, z, pad); return t && t.v < TUNNEL.half + 0.9 ? t : null; };
 
 export function buildNorth(world) {
-  const t0 = performance.now(); GR = world.grove = new Grove(); const R = rng(2710), land = NORTH.land, rc = NORTH.ringCurb, ring = NORTH.ring, nr = ring.length;
+  const t0 = performance.now(); GR = world.grove; const R = rng(2710), land = NORTH.land, rc = NORTH.ringCurb, ring = NORTH.ring, nr = ring.length;
   const road = (x, z) => { for (const [dx, dz] of [[0, 0], [1.9, 1.9], [-1.9, 1.9], [1.9, -1.9], [-1.9, -1.9]]) if (surface(x + dx, z + dz) === 'road') return true; return false; };
   // асфальт: под шоссе темнее; в туннеле — свой настил (ниже), там рельеф — холм над ним
   const tun = (x, z) => { const t = inTun(x, z, 5.6); return !!t && t.v < TUNNEL.half + 0.5; }; // в туннеле — свой настил: рельеф там — холм сверху
@@ -235,8 +235,8 @@ function marks(world, e) {
 const TB = ['road', 'hwy', 'tile', 'pave', 'grain', 'grass', 'roof', 'wood', 'sign', 'decal', 'neon', 'nglow', 'halo', 'wet'];
 export function rotated(world, o, ang, y, fn) { // своя система: начало — o на высоте y, +z — к улице
   const M = new THREE.Matrix4().makeRotationY(ang).setPosition(o[0], y, o[1]), e = M.elements, armed = [], proxy = Object.create(world);
-  proxy.at = (x, z) => { const ch = world.at(e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14]); if (!ch._xf) { ch._xf = true; ch.main.push(M); for (const k of TB) if (ch[k]) { ch[k].base = M; ch[k].m = M; } armed.push(ch); } return ch; };
-  XF.m = M; WXF.m = M; try { fn(proxy, M); } finally { for (const ch of armed) { ch.main.pop(); for (const k of TB) if (ch[k]) { ch[k].base = null; ch[k].m = null; } ch._xf = false; } XF.m = null; WXF.m = null; }
+  proxy.at = (x, z) => { const ch = world.at(e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14]); if (!ch._xf) { ch._xf = true; ch.main.push(M); ch.fine.push(M); ch.room.push(M); for (const k of TB) if (ch[k]) { ch[k].base = M; ch[k].m = M; } armed.push(ch); } return ch; };
+  XF.m = M; WXF.m = M; try { fn(proxy, M); } finally { for (const ch of armed) { ch.main.pop(); ch.fine.pop(); ch.room.pop(); for (const k of TB) if (ch[k]) { ch[k].base = null; ch[k].m = null; } ch._xf = false; } XF.m = null; WXF.m = null; }
 }
 export function overlap(P, Q) { for (const S of [P, Q]) for (let i = 0; i < S.length; i++) { const a = S[i], b = S[(i + 1) % S.length], ax = -(b[1] - a[1]), az = b[0] - a[0]; let p0 = Infinity, p1 = -Infinity, q0 = Infinity, q1 = -Infinity; for (const p of P) { const v = p[0] * ax + p[1] * az; p0 = Math.min(p0, v); p1 = Math.max(p1, v); } for (const q of Q) { const v = q[0] * ax + q[1] * az; q0 = Math.min(q0, v); q1 = Math.max(q1, v); } if (p1 <= q0 + 1e-3 || q1 <= p0 + 1e-3) return false; } return true; }
 // прямоугольник у линии A→B (участок слева, обход против часовой), отступ ins, глубина до d
@@ -339,8 +339,8 @@ export const TREES = {};
 function treeProtos() {
   const mk = (f) => { const b = new Batch(); f(b); return b; }, tr = 0x8a5f48;
   TREES.cyp = [1, 2, 3].map(k => mk(b => { const R = rng(610 + k), h = 6 + k * 1.3; b.cyl(0, 0, 0, 0.2, 0.16, 0.9, 6, tr); for (let i = 0; i < 6; i++) { const t = i / 5, r = 0.95 * Math.sin(Math.PI * (0.18 + 0.78 * (1 - t))) + 0.12; b.ball(R.range(-0.05, 0.05), 0.8 + h * t * 0.86, R.range(-0.05, 0.05), r, h * 0.15, r, i % 2 ? 0x3f8a48 : 0x357a3d, { ws: 8, hs: 5, s: 0.02 + t * 0.05 }); } }));
-  TREES.pine = [1, 2, 3].map(k => mk(b => { const R = rng(710 + k), h = 5 + k * 0.9, lx = R.range(-0.6, 0.6); b.tube([[0, 0, 0], [lx * 0.5, h * 0.5, 0], [lx, h, 0.1]], 0.2, 6, tr); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + R(), d = i ? R.range(1.1, 1.9) : 0; b.tube([[lx * 0.8, h * 0.78, 0], [lx + Math.cos(a) * d * 0.8, h * 0.96, Math.sin(a) * d * 0.8]], 0.07, 4, tr); leafBall(b, lx + Math.cos(a) * d, h + R.range(-0.1, 0.5), Math.sin(a) * d, 1.35, 0.62, 1.35, 64, R, { len: 0.6, hang: true, core: 0x4a9a4c, pal: [0x4f9a4a, 0x68b050, 0x5fa84c, 0x8cc458] }); } }));
-  TREES.oak = [1, 2].map(k => mk(b => { const R = rng(810 + k), h = 2.6 + k * 0.5; b.tube([[0, 0, 0], [0.15, h * 0.6, 0.1], [0, h, 0]], 0.26, 7, tr); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28, d = i ? 1.2 : 0; leafBall(b, Math.cos(a) * d, h + 0.7 + (i ? R.range(-0.4, 0.3) : 0.7), Math.sin(a) * d, 1.35, 1.1, 1.35, 70, R, { len: 0.56, hang: true, core: k === 1 ? 0x57a84e : 0xd94a8c, pal: k === 1 ? [0x72c257, 0x4fa64a, 0x8fcf5f, 0xa9d868] : [0xff7ac0, 0xff3f9a, 0xff9ad0, 0xe0287f] }); } }));
+  TREES.pine = [1, 2, 3].map(k => mk(b => { const R = rng(710 + k), h = 5 + k * 0.9, lx = R.range(-0.6, 0.6); b.tube([[0, 0, 0], [lx * 0.5, h * 0.5, 0], [lx, h, 0.1]], 0.2, 6, tr); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + R(), d = i ? R.range(1.1, 1.9) : 0; b.tube([[lx * 0.8, h * 0.78, 0], [lx + Math.cos(a) * d * 0.8, h * 0.96, Math.sin(a) * d * 0.8]], 0.07, 4, tr); leafBall(b, lx + Math.cos(a) * d, h + R.range(-0.1, 0.5), Math.sin(a) * d, 1.3, 0.58, 1.3, 240, R, { len: 0.42, hang: 0.5, ck: 0.48, core: 0x3a7a40, pal: [0x4f9a4a, 0x68b050, 0x5fa84c, 0x8cc458, 0x3f8a44] }); } }));
+  TREES.oak = [1, 2].map(k => mk(b => { const R = rng(810 + k), h = 2.6 + k * 0.5; b.tube([[0, 0, 0], [0.15, h * 0.6, 0.1], [0, h, 0]], 0.26, 7, tr); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28, d = i ? 1.2 : 0; leafBall(b, Math.cos(a) * d, h + 0.7 + (i ? R.range(-0.4, 0.3) : 0.7), Math.sin(a) * d, 1.3, 1.05, 1.3, 360, R, { len: 0.42, hang: 0.5, ck: 0.48, core: k === 1 ? 0x3f8242 : 0xc84a86, pal: k === 1 ? [0x72c257, 0x4fa64a, 0x8fcf5f, 0x5fb450] : [0xff7ac0, 0xff5fae, 0xff9ad0, 0xe8408c, 0x6fae58] }); if (i) b.tube([[0.05, h * 0.75, 0.03], [Math.cos(a) * d * 0.6, h + 0.15, Math.sin(a) * d * 0.6], [Math.cos(a) * d * 0.95, h + 0.5, Math.sin(a) * d * 0.95]], t => 0.13 * (1 - 0.5 * t), 5, tr); } }));
   TREES.cactus = [1, 2].map(k => mk(b => { const h = 2.6 + k * 0.6, c1 = 0x5fa86a; b.cyl(0, 0, 0, 0.3, 0.28, h, 10, c1); b.ball(0, h, 0, 0.28, 0.26, 0.28, c1, { ws: 9, hs: 5, hemi: true }); for (const s of k === 1 ? [1] : [1, -1]) { b.tube([[s * 0.2, h * 0.42, 0], [s * 0.85, h * 0.45, 0], [s * 0.95, h * 0.62, 0], [s * 0.95, h * 0.82, 0]], 0.17, 7, c1); b.ball(s * 0.95, h * 0.84, 0, 0.17, 0.17, 0.17, 0xff7ac0, { ws: 6, hs: 4 }); } }));
   TREES.rock = [1, 2, 3, 4].map(k => mk(b => { const R = rng(910 + k), n = 7, P = []; for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) { const a = i / n * 6.28, d = [1, 0.86, 0.4][r] * R.range(0.8, 1.2); P.push([Math.cos(a) * d, [0, 0.5, 0.95][r] * R.range(0.8, 1.2) - (r ? 0 : 0.3), Math.sin(a) * d]); } const top = [0, 1.05, 0]; for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = P[r * n + i], c = P[r * n + j], d = P[(r + 1) * n + j], e = P[(r + 1) * n + i], col = shade(k % 2 ? ROCK : ROCK2, R.range(0.9, 1.14)); b.tri(a, e, d, col, 0, 0); b.tri(a, d, c, col, 0, 0); } for (let i = 0; i < n; i++) b.tri(P[2 * n + i], top, P[2 * n + (i + 1) % n], shade(ROCK, 1.12), 0, 0); }));
 }
@@ -352,9 +352,9 @@ function treeLow() {
     oak: [1, 2].map(k => { const h = 2.6 + k * 0.5; return crownLow([[0, h + 1.3, 0, 1.5, 1.2], [1.1, h + 0.6, 0.5, 1.3, 1], [-1, h + 0.6, 0.7, 1.3, 1], [0.1, h + 0.5, -1.2, 1.3, 1]], k === 1 ? [0x62b04f, 0x86c65a] : [0xf0559f, 0xff86bf], h, 0, { r: 0.26 }); }),
   };
 }
-let GR = null; const PLOW = [];
+let GR = null; const PLOW = [], TREE_O = { near: 60 }; // подробные кроны (этап 28) — до 60 м
 // дерево или пальма — копией (grove.js); кактусы, кусты и скалы лёгкие — их запекаем в квартал
-function plant(world, kind, i, x, y, z, ry, sc) { if (kind === 'palm') { if (!PLOW[i]) PLOW[i] = palmLow(PROTO.palms[i], 40 + i); GR.put('palm' + i, PROTO.palms[i], PLOW[i], x, y, z, ry, sc); } else GR.put(kind + i, TREES[kind][i], TREES.low[kind][i], x, y, z, ry, sc); }
+function plant(world, kind, i, x, y, z, ry, sc) { if (kind === 'palm') { if (!PLOW[i]) PLOW[i] = palmLow(PROTO.palms[i], 40 + i); GR.put('palm' + i, PROTO.palms[i], PLOW[i], x, y, z, ry, sc); } else GR.put(kind + i, TREES[kind][i], TREES.low[kind][i], x, y, z, ry, sc, kind === 'cyp' ? undefined : TREE_O); }
 const okSpot = (x, z, r) => { for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (surface(x + dx, z + dz) !== 'block') return false; return true; };
 function wild(world, taken, R) {
   treeProtos(); treeLow(); const KN = new Map([[TREES.cyp, 'cyp'], [TREES.pine, 'pine'], [TREES.oak, 'oak'], [PROTO.palms, 'palm']]);

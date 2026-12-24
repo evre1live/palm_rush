@@ -37,13 +37,14 @@ export class Kit {
   // стена с проёмами. H: [{ u, v, w, h, d — глубина, arch — высота свода, round — круглое }]
   wall(u0, v0, u1, v1, H, col, n = 0) {
     const b = this.b, vs = [v0, v1]; for (const h of H) vs.push(h.v, h.v + h.h);
+    const s0 = b.s; b.s = this.pat || s0; // узор стены: кирпич, доски, камень (этап 28)
     const V = [...new Set(vs.map(x => +x.toFixed(4)))].filter(x => x >= v0 - 1e-4 && x <= v1 + 1e-4).sort((a, c) => a - c);
     for (let i = 0; i < V.length - 1; i++) {
       const a = V[i], c = V[i + 1], m = (a + c) / 2, cut = H.filter(h => h.v < m && h.v + h.h > m).map(h => [h.u - h.w / 2, h.u + h.w / 2]).sort((p, q) => p[0] - q[0]); let x = u0;
       for (const [p, q] of cut) { if (p > x + 1e-3) b.quad([x, a, n], [p, a, n], [p, c, n], [x, c, n], col); x = Math.max(x, q); }
       if (x < u1 - 1e-3) b.quad([x, a, n], [u1, a, n], [u1, c, n], [x, c, n], col);
     }
-    for (const h of H) this.reveal(h, col, n);
+    b.s = s0; for (const h of H) this.reveal(h, col, n);
     OCEAN_STAT.holes += H.length;
   }
   // откосы проёма: к стеклу темнее; свод и круг — по дуге, углы до прямоугольника заполнены
@@ -52,7 +53,7 @@ export class Kit {
     if (h.round) {
       const r = h.w / 2, cy = h.v + r, N = 20;
       for (let i = 0; i < N; i++) { const a = i / N * 2 * PI, e = (i + 1) / N * 2 * PI, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), ka = r / Math.max(Math.abs(ca), Math.abs(sa)), ke = r / Math.max(Math.abs(ce), Math.abs(se));
-        b.quad([h.u + ca * r, cy + sa * r, n], [h.u + ca * ka, cy + sa * ka, n], [h.u + ce * ke, cy + se * ke, n], [h.u + ce * r, cy + se * r, n], col);
+        b.quad([h.u + ca * r, cy + sa * r, n], [h.u + ca * ka, cy + sa * ka, n], [h.u + ce * ke, cy + se * ke, n], [h.u + ce * r, cy + se * r, n], col, undefined, this.pat || undefined);
         b.quadG([h.u + ca * r, cy + sa * r, z], [h.u + ca * r, cy + sa * r, n], [h.u + ce * r, cy + se * r, n], [h.u + ce * r, cy + se * r, z], B, A, A, B); }
       return;
     }
@@ -61,7 +62,7 @@ export class Kit {
     if (!h.open) b.quadG([p, y0, n], [q, y0, n], [q, y0, z], [p, y0, z], A, A, B, B);
     if (!rise) { b.quadG([p, y1, z], [q, y1, z], [q, y1, n], [p, y1, n], B, B, A, A); return; }
     const N = 14; let u = p, v = ys;
-    for (let i = 1; i <= N; i++) { const a = PI - i / N * PI, u2 = h.u + Math.cos(a) * h.w / 2, v2 = ys + Math.sin(a) * rise; b.quad([u, v, n], [u2, v2, n], [u2, y1, n], [u, y1, n], col); b.quadG([u, v, z], [u2, v2, z], [u2, v2, n], [u, v, n], B, B, A, A); u = u2; v = v2; }
+    for (let i = 1; i <= N; i++) { const a = PI - i / N * PI, u2 = h.u + Math.cos(a) * h.w / 2, v2 = ys + Math.sin(a) * rise; b.quad([u, v, n], [u2, v2, n], [u2, y1, n], [u, y1, n], col, undefined, this.pat || undefined); b.quadG([u, v, z], [u2, v2, z], [u2, v2, n], [u, v, n], B, B, A, A); u = u2; v = v2; }
   }
   bar(b, u0, v0, u1, v1, n0, n1, col, f = FF5) { b.box((u0 + u1) / 2, v0, (n0 + n1) / 2, u1 - u0, v1 - v0, n1 - n0, col, { f }); }
   // рама и стекло в проёме h; o: st — рисунок переплёта, col, room — вид комнаты, lit
@@ -206,8 +207,8 @@ function leafAt(b, x, y, z, dx, dy, dz, len, wid, c0, c1, s = 0.06) {
 function flower(b, x, y, z, nx, ny, nz, r, col) { let tx = nz, tz = -nx; const q = Math.hypot(tx, tz); if (q < 0.05) { tx = 1; tz = 0; } else { tx /= q; tz /= q; } const bx = ny * tz, by = nz * tx - nx * tz, bz = -ny * tx; for (let k = 0; k < 5; k++) { const p = (a, d, o) => [x + (tx * Math.cos(a) + bx * Math.sin(a)) * d + nx * o, y + by * Math.sin(a) * d + ny * o, z + (tz * Math.cos(a) + bz * Math.sin(a)) * d + nz * o], a = k / 5 * 2 * PI; b.leaf([x, y, z], p(a - 0.42, r, r * 0.35), p(a + 0.42, r, r * 0.35), shade(col, 0.75), col, col, 0.05, 0.06, 0.06); } b.ball(x + nx * r * 0.25, y + ny * r * 0.25, z + nz * r * 0.25, r * 0.17, r * 0.17, r * 0.17, 0xffd24a, { ws: 4, hs: 3, s: 0.05 }); }
 // куст: тёмная середина и n листьев по оболочке; flow — цвет цветов, fk — их доля, hang — свисает
 export function leafBall(b, x, y, z, rx, ry, rz, n, R, o = {}) {
-  b.ball(x, y, z, rx * 0.66, ry * 0.62, rz * 0.66, o.core || 0x2c6540, { ws: 8, hs: 5, s: 0.02 }); const len = o.len || 0.17, pal = o.pal || LEAF;
-  for (let i = 0; i < n; i++) { const t = R() * 2 * PI, c = (o.hang ? -0.5 : -0.25) + R() * (o.hang ? 1.5 : 1.25), s = Math.sqrt(Math.max(0, 1 - c * c)), nx = Math.cos(t) * s, nz = Math.sin(t) * s, k = 0.72 + R() * 0.3, px = x + nx * rx * k, py = y + c * ry * k - (o.hang && c < 0 ? R() * o.hang * 0.6 : 0), pz = z + nz * rz * k, c0 = R.pick(pal);
+  const ck = o.ck || 0.66; b.ball(x, y, z, rx * ck, ry * ck * 0.94, rz * ck, o.core || 0x2c6540, { ws: 8, hs: 5, s: 0.02 }); const len = o.len || 0.17, pal = o.pal || LEAF;
+  for (let i = 0; i < n; i++) { const t = R() * 2 * PI, c = (o.hang ? -0.5 : -0.25) + R() * (o.hang ? 1.5 : 1.25), s = Math.sqrt(Math.max(0, 1 - c * c)), nx = Math.cos(t) * s, nz = Math.sin(t) * s, k = o.ck ? o.ck + R() * (1.02 - o.ck) : 0.72 + R() * 0.3, px = x + nx * rx * k, py = y + c * ry * k - (o.hang && c < 0 ? R() * o.hang * 0.6 : 0), pz = z + nz * rz * k, c0 = R.pick(pal);
     if (o.flow && R() < o.fk) flower(b, x + nx * rx * 1.02, y + c * ry * 1.02, z + nz * rz * 1.02, nx, Math.max(0.15, c), nz, 0.055 + R() * 0.03, R() < 0.8 ? o.flow : mixc(o.flow, 0xffffff, 0.35)); else leafAt(b, px, py, pz, nx + (R() - 0.5) * 0.9, c * 0.8 + 0.25 + (R() - 0.5) * 0.5, nz + (R() - 0.5) * 0.9, len * (0.75 + R() * 0.5), len * 0.55, shade(c0, 0.82), shade(c0, 1.12)); }
 }
 // живая изгородь в каменном ящике: x0…x1 × z0…z1
@@ -218,13 +219,13 @@ function hedgeBox(K, x0, z0, x1, z1, o = {}) {
 }
 // пальма вблизи: изогнутый ствол с кольцами, 20 листьев по 2×20 листочков, сухая «юбка», орехи
 export function palmHi(seed, o = {}) {
-  const R = rng(seed), b = new Batch(), h = o.h || 8.2, n = 26, lx = 1.2 * (R() - 0.4), lz = 1.0 * (R() - 0.5), P = []; for (let i = 0; i <= n; i++) { const t = i / n; P.push([lx * t * t, h * t, lz * t * t]); }
+  const R = rng(seed), b = new Batch(), h = o.h || 8.2, n = o.small ? 6 : 26, lx = o.lx === undefined ? 1.2 * (R() - 0.4) : o.lx, lz = o.lz === undefined ? 1.0 * (R() - 0.5) : o.lz, P = []; for (let i = 0; i <= n; i++) { const t = i / n; P.push([lx * t * t, h * t, lz * t * t]); }
   const r0 = o.r || 0.23; b.tube(P, t => { const i = Math.round(t * n); return r0 * (1 - 0.42 * t) * (i % 2 ? 1.0 : 0.88) + (t < 0.1 ? (0.1 - t) * 1.3 * r0 / 0.23 * 0.9 : 0); }, 10, (i) => (i % 2 ? 0xb58d6a : 0x9a7352), { s: t => 0.012 + t * t * 0.1 });
-  const T = P[n], tx = T[0], ty = T[1], tz = T[2]; b.tube([[tx, ty - 0.15, tz], [tx, ty + 0.35, tz], [tx, ty + 0.85, tz]], t => 0.19 * (1 - 0.6 * t), 9, 0x8fae4f, { s: 0.11 });
-  for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283 + R() * 0.3, l = 0.7 + R() * 0.6; leafAt(b, tx + Math.cos(a) * 0.15, ty + 0.05, tz + Math.sin(a) * 0.15, Math.cos(a) * 0.35, -1, Math.sin(a) * 0.35, l, 0.2, 0x8a6238, 0xb98a50, 0.13); } // сухие листья под кроной
-  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + R(); b.ball(tx + Math.cos(a) * 0.27, ty + 0.02 - R() * 0.15, tz + Math.sin(a) * 0.27, 0.12, 0.14, 0.12, R() < 0.5 ? 0x6f8f3a : 0x9a6a3a, { ws: 7, hs: 5, s: 0.11 }); }
+  const T = P[n], tx = T[0], ty = T[1], tz = T[2]; if (!o.small) b.tube([[tx, ty - 0.15, tz], [tx, ty + 0.35, tz], [tx, ty + 0.85, tz]], t => 0.19 * (1 - 0.6 * t), 9, 0x8fae4f, { s: 0.11 });
+  if (!o.small) for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283 + R() * 0.3, l = 0.7 + R() * 0.6; leafAt(b, tx + Math.cos(a) * 0.15, ty + 0.05, tz + Math.sin(a) * 0.15, Math.cos(a) * 0.35, -1, Math.sin(a) * 0.35, l, 0.2, 0x8a6238, 0xb98a50, 0.13); } // сухие листья под кроной
+  if (!o.small) for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + R(); b.ball(tx + Math.cos(a) * 0.27, ty + 0.02 - R() * 0.15, tz + Math.sin(a) * 0.27, 0.12, 0.14, 0.12, R() < 0.5 ? 0x6f8f3a : 0x9a6a3a, { ws: 7, hs: 5, s: 0.11 }); }
   const nf = o.fronds || 20; for (let k = 0; k < nf; k++) {
-    const tier = k / nf, az = k * 2.39996 + R() * 0.25, el = 1.15 - tier * 1.55 + (R() - 0.5) * 0.18, len = (o.len || 3.5) * (0.82 + 0.22 * Math.sin(tier * PI) + R() * 0.1), droop = 1.25 + tier * 0.35, N = 9, Q = [[tx, ty + 0.55 - tier * 0.4, tz]], hx = Math.cos(az), hz = Math.sin(az); let px = 0, py = Q[0][1];
+    const tier = k / nf, az = k * 2.39996 + R() * 0.25, el = 1.15 - tier * 1.55 + (R() - 0.5) * 0.18, len = (o.len || 3.5) * (0.82 + 0.22 * Math.sin(tier * PI) + R() * 0.1), droop = 1.25 + tier * 0.35, N = 9, Q = [[tx, ty + (o.small ? 0.02 : 0.55 - tier * 0.4), tz]], hx = Math.cos(az), hz = Math.sin(az); let px = 0, py = Q[0][1];
     for (let i = 1; i <= N; i++) { const a = el - droop * Math.pow(i / N, 1.45); px += Math.cos(a) * len / N; py += Math.sin(a) * len / N; Q.push([tx + hx * px, py, tz + hz * px]); }
     const cA = tier < 0.35 ? 0x5fae4a : tier < 0.75 ? 0x3f9048 : 0x4a8a44, cT = tier < 0.35 ? 0x9fd25f : 0x6fb850, sw = (t) => 0.11 + 0.62 * t * t; b.tube(Q.filter((q, i) => i % 2 === 0 || i === N), t => 0.032 * (1 - 0.85 * t), 3, shade(cT, 1.05), { s: sw });
     const M = o.pairs || 21; for (let i = 1; i <= M; i++) { const t = 0.1 + 0.9 * (i / M), j = Math.min(N - 1, Math.floor(t * N)), ft = t * N - j, A = Q[j], B = Q[j + 1], x = A[0] + (B[0] - A[0]) * ft, y = A[1] + (B[1] - A[1]) * ft, z = A[2] + (B[2] - A[2]) * ft; let dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2]; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
@@ -232,13 +233,12 @@ export function palmHi(seed, o = {}) {
         b.leaf([x, y, z], [X[0] + dx * w, X[1] + dy * w, X[2] + dz * w], [X[0] - dx * w, X[1] - dy * w, X[2] - dz * w], c0, cA, cA, s0, s1, s1); b.leaf([X[0] + dx * w, X[1] + dy * w, X[2] + dz * w], T2, [X[0] - dx * w, X[1] - dy * w, X[2] - dz * w], cA, cT, cA, s1, s1, s1); } } }
   return b;
 }
-let HI = null; const hi = () => HI || (HI = [palmHi(901), palmHi(902, { h: 7.4, fronds: 22 }), palmHi(903, { h: 9.0, len: 3.3 })]);
 // лунка: клумба с бордюром, трава, цветы, пальма (вблизи — подробная, вдали — прежняя)
 export function oceanPit(world, x, z, R, across = false) { // across — улица идёт с запада на восток: клумба вдоль неё
   const ch = world.at(x, z), b = ch.main, f = ch.fine, wx = across ? 2.7 : 1.35, wz = across ? 1.35 : 2.7; b.box(x, CURB, z, wx, 0.1, wz, 0xffe9d6, { f: 51 }); for (const [px, pz, sx, sz] of [[x - wx / 2 + 0.07, z, 0.14, wz], [x + wx / 2 - 0.07, z, 0.14, wz], [x, z - wz / 2 + 0.07, wx, 0.14], [x, z + wz / 2 - 0.07, wx, 0.14]]) b.box(px, CURB + 0.1, pz, sx, 0.05, sz, 0xfff3e6); b.box(x, CURB + 0.085, z, wx - 0.2, 0.02, wz - 0.2, 0x5a4230, { f: 4 });
   for (let i = 0; i < 230; i++) { const gx = x + (R() - 0.5) * (wx - 0.34), gz = z + (R() - 0.5) * (wz - 0.34), a = R() * 6.283, h = 0.1 + R() * 0.13, w = 0.012 + R() * 0.008, l = (R() - 0.5) * 0.1, c = R.pick([0x4f9a42, 0x3f8238, 0x6cb04c]); f.leaf([gx + Math.cos(a) * w, CURB + 0.1, gz + Math.sin(a) * w], [gx - Math.cos(a) * w, CURB + 0.1, gz - Math.sin(a) * w], [gx + l, CURB + 0.1 + h, gz + l * 0.7], shade(c, 0.7), shade(c, 0.7), shade(c, 1.15), 0.01, 0.01, 0.07); }
   const fl = R.pick([0xff4f8a, 0xffb03f, 0xff6a4a, 0xf6f0ff, 0xb06ae0]); for (const s of [-1, 1]) leafBall(f, x + (across ? s * (wx / 2 - 0.5) : (R() - 0.5) * 0.3), CURB + 0.27, z + (across ? (R() - 0.5) * 0.3 : s * (wz / 2 - 0.5)), across ? 0.36 : 0.3, 0.24, across ? 0.3 : 0.36, 110, R, { flow: fl, fk: 0.2, len: 0.14 });
-  const i = R.int(0, 2), ry = R() * 6.283, sc = R.range(0.92, 1.08); f.stamp(hi()[i], x, CURB + 0.08, z, ry, sc); ch.far.stamp(PROTO.palms[i % PROTO.palms.length], x, CURB + 0.08, z, ry, sc); OCEAN_STAT.palms++;
+  const i = R.int(0, 2), ry = R() * 6.283, sc = R.range(0.92, 1.08); b.stamp(PROTO.palms[i], x, CURB + 0.08, z, ry, sc); OCEAN_STAT.palms++;
   addCircle(x, z, 0.4, 'palm');
 }
 

@@ -158,7 +158,7 @@ function patchCommon(sh, sway) {
   sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uWind = U.uWind; sh.uniforms.uHdr = U.uHdr;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec2 aFx;\nuniform float uTime;\nuniform float uWind;\nvarying float vGlow;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (sway ? 'if(aFx.y>0.0){ vec4 wp0 = modelMatrix * vec4(position,1.0); float ph = uTime*1.7 + wp0.x*0.23 + wp0.z*0.19; transformed.x += (sin(ph)+0.35*sin(ph*2.3+1.0))*aFx.y*0.42*uWind; transformed.z += cos(ph*0.83)*aFx.y*0.30*uWind; transformed.y += sin(ph*1.31)*aFx.y*0.10*uWind; transformed.x += aFx.y*0.32*max(uWind-1.0,0.0); }\n' : ''));
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (sway ? 'if(aFx.y>0.0 && aFx.y<0.9){ vec4 wp0 = vec4(position,1.0);\n#ifdef USE_INSTANCING\n wp0 = instanceMatrix * wp0;\n#endif\n wp0 = modelMatrix * wp0; float ph = uTime*1.7 + wp0.x*0.23 + wp0.z*0.19; transformed.x += (sin(ph)+0.35*sin(ph*2.3+1.0))*aFx.y*0.42*uWind; transformed.z += cos(ph*0.83)*aFx.y*0.30*uWind; transformed.y += sin(ph*1.31)*aFx.y*0.10*uWind; transformed.x += aFx.y*0.32*max(uWind-1.0,0.0); }\n' : ''));
 }
 
 // основной материал: цвет по вершинам (sRGB в байтах), свечение окон/неона, покачивание листвы
@@ -168,9 +168,17 @@ export function makeMain(opts = {}) {
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
     patchCommon(sh, true);
-    sh.vertexShader = 'varying vec3 vWPw;\nvarying float vSwy;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));\n vGlow = aFx.x;\n vSwy = aFx.y;\n vWPw = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.vertexShader = 'varying vec3 vWPw;\nvarying float vSwy;\nvarying float vPat;\n' + sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+ vColor.rgb = pow(vColor.rgb, vec3(2.2));
+ vGlow = aFx.x;
+ vSwy = aFx.y < 0.9 ? aFx.y : 0.0; vPat = aFx.y < 0.9 ? 0.0 : floor((aFx.y * 255.0 - 232.0) / 4.0 + 0.5); // от 0,9 — не качка, а вид стены (этап 28, geom.js: PAT)
+ vWPw = position;
+#ifdef USE_INSTANCING
+ vWPw = (instanceMatrix * vec4(position, 1.0)).xyz;
+#endif
+ vWPw = (modelMatrix * vec4(vWPw, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uHdr;\nuniform float uTime;\nuniform float uBill;\nvarying float vGlow;\nvarying float vSwy;\nvarying vec3 vWPw;\nuniform samplerCube uEnv; uniform vec4 uEnvK; float gWin = 0.0;')
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uHdr;\nuniform float uTime;\nuniform float uBill;\nvarying float vGlow;\nvarying float vSwy;\nvarying float vPat;\nvarying vec3 vWPw;\nuniform samplerCube uEnv; uniform vec4 uEnvK; float gWin = 0.0;')
       // листва вплотную к камере (этап 15, с этапа 21 — только ближе 1,6 м: то, что закрывает героя, тает в seePatch)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   if (vSwy > 0.0 && uBill > 0.5) { float dc = distance(vWPw, cameraPosition), kf = smoothstep(0.9, 1.6, dc);
@@ -202,15 +210,15 @@ export function makeMain(opts = {}) {
   }`);
     sh.uniforms.uEnv = U.uEnv; sh.uniforms.uEnvK = U.uEnvK; sh.uniforms.uBill = U.uBill;
     aoPatch(sh); lightPatch(sh); seePatch(sh, noCut);
-    litPatch(sh, { rough: 0.82, spec: 0.9, sky: 0.7, detail: opts.transparent ? null : 'plaster', k: 1, mask: 'step(vSwy, 0.0001) * step(vGlow, 0.02)', leaf: 'step(0.0001, vSwy)' }); // этап 22
+    litPatch(sh, { rough: 0.82, spec: 0.9, sky: 0.7, detail: opts.transparent ? null : 'plaster', k: 1, mask: 'step(vSwy, 0.0001) * step(vGlow, 0.02)', leaf: 'step(0.0001, vSwy)', pat: true }); // этап 22
   };
-  m.customProgramCacheKey = () => 'main22' + (opts.side || 0) + (opts.transparent ? 't' : '') + (noCut ? 'n' : '');
+  m.customProgramCacheKey = () => 'main28' + (opts.side || 0) + (opts.transparent ? 't' : '') + (noCut ? 'n' : '');
   return m;
 }
 export function makeDepth(noCut = false) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => { patchCommon(sh, true); if (!noCut) cutDepth(sh); };
-  m.customProgramCacheKey = () => 'depthSway' + (noCut ? 'n' : 'c');
+  m.customProgramCacheKey = () => 'depthSway28' + (noCut ? 'n' : 'c');
   return m;
 }
 // срез зала в карте теней: невидимый дом не бросает тень на зал
@@ -232,7 +240,7 @@ export function cutDepth(sh) {
 // wet: 1 — асфальт (в дождь темнеет, блестит, собираются лужи с рябью от капель), 2 — плитка (то же, слабее),
 // 3 — песок, плоские крыши, доски: только темнеют и чуть блестят, луж и зеркала нет
 export function makeTex(map, opts = {}) {
-  const wet = opts.wet || 0, see = opts.see !== false, noCut = !!opts.noCut; opts = { ...opts }; delete opts.wet; delete opts.see; delete opts.noCut; // see — «окно» к герою: плоские крыши и настилы сделаны из тех же материалов, что и земля
+  const wet = opts.wet || 0, see = opts.see !== false, noCut = !!opts.noCut, walk = !!opts.walk; opts = { ...opts }; delete opts.walk; delete opts.wet; delete opts.see; delete opts.noCut; // see — «окно» к герою: плоские крыши и настилы сделаны из тех же материалов, что и земля
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, ...opts });
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
@@ -240,9 +248,9 @@ export function makeTex(map, opts = {}) {
     if (!opts.transparent) aoPatch(sh);
     if (wet && !opts.transparent) wetPatch(sh, wet);
     lightPatch(sh); if (see) seePatch(sh, noCut, !opts.transparent && !opts.alphaTest);
-    if (!opts.transparent) litPatch(sh, { rough: wet === 2 ? 0.55 : wet === 1 ? 0.7 : 0.85, spec: 1, sky: 1, detail: wet === 1 ? 'ground1' : wet === 2 ? 'ground2' : null });
+    if (!opts.transparent) litPatch(sh, { rough: wet === 2 ? 0.55 : wet === 1 ? 0.7 : 0.85, spec: 1, sky: 1, detail: wet === 1 ? 'ground1' : wet === 2 ? 'ground2' : null, walk });
   };
-  m.customProgramCacheKey = () => 'tex27' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '') + (see ? 's' : '') + (noCut ? 'n' : '');
+  m.customProgramCacheKey = () => 'tex28' + (walk ? 'k' : '') + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '') + (see ? 's' : '') + (noCut ? 'n' : '');
   return m;
 }
 // Ореолы лицом к камере (этап 11.1): у вершин квадрата — середина aC и смещение угла aO (TBatch.glow). В классическом виде квадрат

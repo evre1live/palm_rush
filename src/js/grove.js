@@ -25,13 +25,16 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vect
 export class Grove {
   constructor() { this.kinds = new Map(); this.sets = []; this.last = null; this.drawn = [0, 0]; this.n = 0; }
   // hi — подробное дерево, lo — простое (Batch); место, поворот, размер
-  put(key, hi, lo, x, y, z, ry, sc) { let K = this.kinds.get(key); if (!K) this.kinds.set(key, K = { hi, lo, L: [] }); K.L.push([x, y, z, ry, sc]); this.n++; }
+  put(key, hi, lo, x, y, z, ry, sc, o) { this.putM(key, hi, lo, _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(UP, ry), _s.setScalar(sc)), undefined, o); }
+  // то же по готовой матрице (этап 28: детали фасадов, units.js); col — цвет копии (умножается на цвета вершин); o: near — до скольких метров
+  // подробная (доля GROVE.near, если меньше 5, иначе метры), cast — бросает тень, far — до скольких метров видна простая
+  putM(key, hi, lo, M, col, o) { let K = this.kinds.get(key); if (!K) this.kinds.set(key, K = { hi, lo, M: [], C: null, o: o || {} }); const n = K.M.length / 16; for (let i = 0; i < 16; i++) K.M.push(M.elements[i]); if (col !== undefined || K.C) { if (!K.C) K.C = new Array(n * 3).fill(255); const c = col === undefined ? 0xffffff : col; K.C.push(c >> 16 & 255, c >> 8 & 255, c & 255); } this.n++; }
   build(group, mat, depth) {
     for (const [key, K] of this.kinds) {
-      const n = K.L.length, M = new Float32Array(n * 16), X = new Float32Array(n), Z = new Float32Array(n);
-      K.L.forEach(([x, y, z, ry, sc], i) => { _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(UP, ry), _s.setScalar(sc)).toArray(M, i * 16); X[i] = x; Z[i] = z; });
-      const mk = (b, name, cast) => { const m = new THREE.InstancedMesh(b.build(), mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = true; m.customDepthMaterial = depth; m.name = name + key; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.matrixAutoUpdate = false; group.add(m); return m; };
-      this.sets.push({ key, n, M, X, Z, hi: mk(K.hi, 'grove:', true), lo: mk(K.lo, 'groveFar:', false) });
+      const n = K.M.length / 16, M = new Float32Array(K.M), X = new Float32Array(n), Z = new Float32Array(n), C = K.C ? Float32Array.from(K.C, v => v / 255) : null, cast = K.o.cast !== false;
+      for (let i = 0; i < n; i++) { X[i] = M[i * 16 + 12]; Z[i] = M[i * 16 + 14]; }
+      const mk = (b, name, cs) => { if (!b) return null; const m = new THREE.InstancedMesh(b.build(), mat, n); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = cs; m.receiveShadow = true; m.customDepthMaterial = depth; m.name = name + key; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (C) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); } m.matrixAutoUpdate = false; group.add(m); return m; };
+      this.sets.push({ key, n, M, X, Z, C, o: K.o, hi: mk(K.hi, 'grove:', cast), lo: mk(K.lo, 'groveFar:', false) });
     }
     this.kinds.clear();
   }
@@ -39,12 +42,15 @@ export class Grove {
   update(cx, cz, r, cone, far) {
     const ck = cone ? Math.round(Math.atan2(cone.fx, cone.fz) * 24) : 1e9, x = cone ? cone.x : cx, z = cone ? cone.z : cz, L = this.last;
     if (L && Math.hypot(x - L[0], z - L[1]) < GROVE.step && Math.abs(r - L[2]) < 2 && ck === L[3] && far === L[4]) return; this.last = [x, z, r, ck, far];
-    const rn = cone ? Math.max(GROVE.nearMin, far * GROVE.near) : r + 12, n2 = rn * rn, f2 = cone ? (far * GROVE.far) ** 2 : 0, c2 = cone ? cone.cos2 : 0; let a = 0, b = 0;
-    for (const S of this.sets) { const H = S.hi.instanceMatrix.array, F = S.lo.instanceMatrix.array; let h = 0, l = 0;
+    const c2 = cone ? cone.cos2 : 0; let a = 0, b = 0;
+    for (const S of this.sets) {
+      const nr = S.o.near || GROVE.near, rn = cone ? (nr > 5 ? nr * far / 300 : Math.max(GROVE.nearMin, far * nr)) : r + 12, n2 = rn * rn, f2 = cone && S.lo ? ((S.o.far || 300 * GROVE.far) * far / 300) ** 2 : 0, H = S.hi.instanceMatrix.array, F = S.lo ? S.lo.instanceMatrix.array : null, HC = S.C ? S.hi.instanceColor.array : null, FC = S.C && S.lo ? S.lo.instanceColor.array : null; let h = 0, l = 0;
       for (let i = 0; i < S.n; i++) { const dx = S.X[i] - x, dz = S.Z[i] - z, d2 = dx * dx + dz * dz;
-        if (d2 < n2) { if (cone && d2 > 1200) { const t = dx * cone.fx + dz * cone.fz; if (t < -30) continue; } for (let k = 0; k < 16; k++) H[h * 16 + k] = S.M[i * 16 + k]; h++; continue; }
-        if (d2 >= f2) continue; const t = dx * cone.fx + dz * cone.fz; if (t <= 0 || t * t < c2 * d2) continue; for (let k = 0; k < 16; k++) F[l * 16 + k] = S.M[i * 16 + k]; l++; }
-      if (h || S.hi.count) S.hi.instanceMatrix.needsUpdate = true; if (l || S.lo.count) S.lo.instanceMatrix.needsUpdate = true; S.hi.count = h; S.lo.count = l; S.hi.visible = h > 0; S.lo.visible = l > 0; a += h; b += l; }
+        if (d2 < n2) { if (cone && d2 > 1200) { const t = dx * cone.fx + dz * cone.fz; if (t < -30) continue; } for (let k = 0; k < 16; k++) H[h * 16 + k] = S.M[i * 16 + k]; if (HC) { HC[h * 3] = S.C[i * 3]; HC[h * 3 + 1] = S.C[i * 3 + 1]; HC[h * 3 + 2] = S.C[i * 3 + 2]; } h++; continue; }
+        if (d2 >= f2) continue; const t = dx * cone.fx + dz * cone.fz; if (t <= 0 || t * t < c2 * d2) continue; for (let k = 0; k < 16; k++) F[l * 16 + k] = S.M[i * 16 + k]; if (FC) { FC[l * 3] = S.C[i * 3]; FC[l * 3 + 1] = S.C[i * 3 + 1]; FC[l * 3 + 2] = S.C[i * 3 + 2]; } l++; }
+      const up = (m, c) => { if (!m) return; if (c || m.count) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, c * 3); m.instanceColor.needsUpdate = true; } } m.count = c; m.visible = c > 0; };
+      up(S.hi, h); up(S.lo, l); a += h; b += l;
+    }
     this.drawn[0] = a; this.drawn[1] = b;
   }
 }

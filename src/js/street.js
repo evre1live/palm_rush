@@ -1,4 +1,5 @@
 // Улицы: пальмы в лунках, фонари, скамейки, ограждения набережных.
+import { tuftCopy } from './green.js';
 import { nodes, edges, armOffsets, surface, SW, PW, CURB, pois, ISLANDS, BRIDGES, addCircle, addRect, VX, HZ, corners, WATER_Y } from './map.js';
 import { C, CAM, CF, CR } from './config.js';
 import { rng, shade, WET } from './geom.js';
@@ -17,7 +18,7 @@ export function palmPit(world, x, z, R, o = {}) {
   const s = o.size || 1.5;
   b.box(x, CURB, z, s, 0.1, s, C.curb, { f: 55 });
   b.box(x, CURB + 0.1, z, s - 0.3, 0.02, s - 0.3, 0x6f8f4a, { f: 4 });
-  for (let i = 0; i < 4; i++) { const a = R() * 6.28, r = R.range(0.2, 0.42); b.ball(x + Math.cos(a) * r, CURB + 0.22, z + Math.sin(a) * r, 0.24, 0.2, 0.24, R() < 0.25 ? C.boug3 : R() < 0.5 ? C.leaf2 : C.leaf, { ws: 5, hs: 3, s: 0.03 }); }
+  for (let i = 0; i < 4; i++) { const a = R() * 6.28, r = R.range(0.2, 0.42); const q = tuftCopy(R() < 0.25 ? 0 : R() < 0.5 ? 1 : 2); b.stamp({ copy: q }, x + Math.cos(a) * r, CURB + 0.1, z + Math.sin(a) * r, a * 3, 0.9 + (i & 1) * 0.25); }
   const P = o.small ? PROTO.palmSmall : PROTO.palms;
   b.stamp(P[R.int(0, P.length - 1)], x, CURB + 0.08, z, R() * 6.28, R.range(0.9, 1.14));
   addCircle(x, z, 0.4, 'palm');

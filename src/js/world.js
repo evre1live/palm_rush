@@ -4,6 +4,7 @@ import { Batch, TBatch } from './geom.js';
 import { makeMain, makeDepth, makeTex, TEX, U, addKeepA, billPatch, seeWrap } from './gfx.js';
 import { placeholder } from './sites.js';
 import { RoomBatch, roomMat } from './rooms.js';
+import { Grove } from './grove.js';
 
 const CX = 37.5, CZ = 38;
 
@@ -21,6 +22,8 @@ export class World {
     this.boats = [];
     this.sites = [];      // знаковые места моделями (см. sites.js)
     this.caps = [];       // запасные версии из кода для моделей Tripo (см. capture)
+    this.grove = new Grove(); // деревья, пальмы, кусты и горшки — копиями (этапы 27 и 28)
+    this.units = new Grove(); // детали фасадов — копиями (этап 28, units.js)
     this.lod = [];        // куски слоёв города с серединой и радиусом: в видах с перспективой дальние мелочи прячутся (lodPass)
   }
   // Запасная версия из кода, пока модель Tripo в пути или если она не пришла: всё, что строится через возвращённый «мир»,
@@ -38,14 +41,14 @@ export class World {
   at(x, z) {
     const k = this.key(x, z);
     let c = this.chunks.get(k);
-    if (!c) { c = this.mkChunk(k); c.prop = new Batch(); c.main.prop = c.prop; this.chunks.set(k, c); } // prop — мелочи улиц из кода (этап 11.9, streetprops.js)
+    if (!c) { c = this.mkChunk(k); c.prop = new Batch(); c.main.prop = c.prop; c.main.grove = c.fine.grove = this.grove; this.chunks.set(k, c); } // prop — мелочи улиц из кода (этап 11.9, streetprops.js)
     return c;
   }
   makeMaterials() {
     const a = this.atlas.tex;
     this.mats = {
       main: makeMain(), depth: makeDepth(),
-      road: makeTex(TEX.asphalt, { wet: 1 }), hwy: makeTex(TEX.asphalt, { wet: 1 }), tile: makeTex(TEX.tile, { wet: 2 }), pave: makeTex(TEX.pave, { wet: 2 }), grain: makeTex(TEX.grain, { wet: 3 }), grass: makeTex(TEX.grass), roof: makeTex(TEX.roof), wood: makeTex(TEX.wood, { wet: 3 }),
+      road: makeTex(TEX.asphalt, { wet: 1 }), hwy: makeTex(TEX.asphalt, { wet: 1 }), tile: makeTex(TEX.tile, { wet: 2, walk: true }), pave: makeTex(TEX.pave, { wet: 2 }), grain: makeTex(TEX.grain, { wet: 3 }), grass: makeTex(TEX.grass), roof: makeTex(TEX.roof), wood: makeTex(TEX.wood, { wet: 3 }),
       room: roomMat(),
       sign: makeTex(a, { alphaTest: 0.4 }),
       decal: makeTex(a, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -84,7 +87,7 @@ export class World {
       }
     }
     { const by = {}; for (const L of this.lod) if (L.k === 'fine') by[L.m.name.slice(5)] = L; for (const L of this.lod) if (L.k === 'far') { const q = by[L.m.name.slice(4)]; if (q) { L.x = q.x; L.z = q.z; L.r = q.r; } } } // замена вдали меряется той же серединой, что и деталь
-    this.chunks.clear(); if (this.grove) this.grove.build(this.group, M.main, M.depth); // деревья Северного берега — копиями (grove.js)
+    this.chunks.clear(); this.grove.build(this.group, M.main, M.depth); this.units.build(this.group, M.main, M.depth); // копии (grove.js, units.js)
     for (const S of this.sites) if (!S.mesh && !S.ph) { if (S.cap && S.cap.group) { S.ph = S.cap.group; continue; } S.ph = placeholder(S, M.main, M.depth); this.group.add(S.ph); this.stats.meshes++; }
   }
   // сбитый фонарь гаснет (этап 12): его ореол — вершины rec.i0…rec.i1 слоя halo своего куска; цвет в ноль (слой складывает свет), потом — обратно

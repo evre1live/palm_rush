@@ -969,6 +969,236 @@
    "slab": false,
    "whole": true,
    "note": "этап 25"
+  },
+  {
+   "id": "dt-kiosk",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Газетный киоск",
+   "prompt": "a small round art deco newspaper kiosk with a scalloped teal copper dome roof, open front counter with colourful magazines and folded newspapers on shelves, striped cream and coral lower panels, a short striped awning over the counter, brass trim",
+   "h": 2.7,
+   "faces": 9000,
+   "tex": 1024
+  },
+  {
+   "id": "dt-hotdog",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Тележка с хот-догами",
+   "prompt": "a chrome street hot dog cart with two big spoked wheels, a red and yellow striped umbrella, steaming bun trays, mustard and ketchup bottles, a small cooler with soda bottles",
+   "h": 2.3,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "dt-bike",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Велосипеды у стойки",
+   "prompt": "a thick painted steel wave shaped bike rack with three 1980s beach cruiser bicycles parked in it (coral pink, mint, and butter yellow), wide handlebars, chunky white-wall tyres, one with a wicker basket",
+   "h": 1.1,
+   "faces": 9000,
+   "tex": 1024
+  },
+  {
+   "id": "dt-vending",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Автомат с газировкой",
+   "prompt": "a chunky rounded 1980s soda vending machine, cherry red and cream, glowing glass front showing rows of colourful soda bottles, big round buttons, coin slot, chrome trim",
+   "h": 1.85,
+   "faces": 5000,
+   "tex": 1024
+  },
+  {
+   "id": "dt-statue",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Бронзовый фламинго",
+   "prompt": "a bronze statue of two elegant flamingos with crossed necks standing on a stepped round art deco granite pedestal with fluted sides and a ring of small tropical flowers at the base",
+   "h": 3.0,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "mk-domino",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Столик для домино",
+   "prompt": "a square wooden domino table painted turquoise with white domino tiles laid in a line on top, four mismatched wooden chairs in yellow, coral, blue and green around it, two small coffee cups and a cigar in an ashtray",
+   "h": 1.0,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "mk-juice",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Лоток с соком и кокосами",
+   "prompt": "a tropical fruit juice street cart made of painted wood, piled with green coconuts, pineapples, oranges and watermelon slices, a glass juice dispenser with orange juice, a palm thatched roof on four bamboo poles",
+   "h": 2.3,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "mk-barrels",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Бочки рома",
+   "prompt": "three old oak rum barrels with dark iron hoops, two upright and one lying across the top, a wooden tap, a crate of dark rum bottles next to them and a coil of rope",
+   "h": 1.35,
+   "faces": 6000,
+   "tex": 1024
+  },
+  {
+   "id": "mk-spices",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Мешки со специями",
+   "prompt": "a group of five open burlap sacks with rolled edges filled with coloured spices and coffee beans (red paprika, yellow turmeric, green herbs, brown coffee, orange lentils) on a low wooden pallet, a metal scoop and an old brass scale",
+   "h": 0.95,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "mk-parrots",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Клетка с попугаями",
+   "prompt": "a tall ornate brass domed bird cage stand on three curved legs with two colourful macaw parrots (scarlet and blue-gold) sitting on a wooden perch inside, a small seed bowl, a tropical leaf plant at the foot",
+   "h": 2.0,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "dk-forklift",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Погрузчик",
+   "prompt": "a chunky yellow 1980s warehouse forklift with an empty driver seat, black overhead guard frame, two steel forks lowered to the ground, big black rubber tyres, orange beacon light, worn paint",
+   "h": 2.15,
+   "faces": 9000,
+   "tex": 1024
+  },
+  {
+   "id": "dk-pallets",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Поддоны с грузом",
+   "prompt": "a stack of cargo on two wooden pallets: big wooden crates and cardboard boxes tied with straps, half covered by a blue tarpaulin with rope, one crate open with bananas and straw",
+   "h": 1.7,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "dk-drums",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Бочки у стены",
+   "prompt": "a cluster of five steel oil drums, blue, red and rusty teal, one lying on its side with a small dark puddle shape under it, one with a hand pump on top, a coiled hose",
+   "h": 1.3,
+   "faces": 6000,
+   "tex": 1024
+  },
+  {
+   "id": "dk-nets",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Сети, буи и якорь",
+   "prompt": "a pile of green fishing nets draped over wooden lobster traps with orange and white round buoys, a big rusty iron anchor leaning against it and a coil of thick rope",
+   "h": 1.4,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "vl-fountain",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Фонтан",
+   "prompt": "a three tier mediterranean stone garden fountain with shell shaped bowls, clear turquoise water in each bowl, a pink flamingo figure on top, small ferns around the round base",
+   "h": 2.4,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "vl-topiary",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Вазон с фигурной стрижкой",
+   "prompt": "a classic white stone urn with carved swags holding a spiral clipped green topiary tree with small pink bougainvillea flowers trailing over the rim",
+   "h": 1.9,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "vl-pots",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Горшки у крыльца",
+   "prompt": "a group of four terracotta and glazed blue pots of different sizes with a small lemon tree full of lemons, red geraniums, lavender and a big aloe, standing close together",
+   "h": 1.2,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "nb-ropes",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Канаты у входа",
+   "prompt": "two pairs of polished brass stanchion posts with round finials joined by thick crimson velvet ropes, making a short entrance lane, with a small round brass podium and a folded guest book on it",
+   "h": 1.05,
+   "faces": 7000,
+   "tex": 1024
+  },
+  {
+   "id": "nb-photo",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Фотокабина",
+   "prompt": "a retro photo booth cabin with rounded corners in pink and teal, a short red curtain half open showing a stool, round light bulbs around the front panel, a strip of blank photo frames on the side, chrome trim",
+   "h": 2.1,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "sp-rack",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Стойка с досками",
+   "prompt": "a wooden surfboard rental rack holding six colourful surfboards standing upright side by side (stripes, sunburst, floral patterns), a red and white life ring hanging on the post, a pair of flippers and a bucket with sand",
+   "h": 2.2,
+   "faces": 8000,
+   "tex": 1024
+  },
+  {
+   "id": "sp-scope",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Подзорная труба",
+   "prompt": "a coin operated viewing telescope on a thick fluted turquoise iron pedestal with a round step, polished chrome binocular head pointing slightly down",
+   "h": 1.7,
+   "faces": 5000,
+   "tex": 1024
+  },
+  {
+   "id": "nc-camper",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Фургон с кофе",
+   "prompt": "a vintage 1960s style rounded camper van turned into a coffee truck, two-tone cream and turquoise, side hatch open as an awning with string lights, a small counter with cups and a coffee machine, a surfboard on the roof rack, whitewall tyres",
+   "h": 2.5,
+   "faces": 12000,
+   "tex": 1024
+  },
+  {
+   "id": "nc-amps",
+   "group": "prop",
+   "lead": "prop",
+   "name": "Гитара и усилители",
+   "prompt": "a stack of three retro guitar amplifiers in cream, red and black with round speaker grilles, a glossy coral pink electric guitar leaning on them, a microphone stand and a coiled cable",
+   "h": 2.1,
+   "faces": 8000,
+   "tex": 1024
   }
  ]
 }

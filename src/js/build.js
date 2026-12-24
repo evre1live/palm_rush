@@ -21,6 +21,7 @@ import { bakeAO } from './ao.js';
 import { oceanStreet } from './ocean.js';
 import { bakeLights } from './lightmap.js';
 import { buildNorth } from './northland.js';
+import { cityDeco } from './citydeco.js';
 import { NBR, NORTH } from './map.js';
 import { GRID } from './north.js';
 
@@ -39,7 +40,7 @@ export async function buildWorld(engine, step = async () => {}) {
   await step(0.6, 'Сажаем пальмы…');
   buildStreets(world); oceanStreet(world);
   world.dress = dressCity(world, beach); // вазоны, мотороллеры, фрукты, доски, столбики (этап 6)
-  await step(0.66, 'Насыпаем холмы…'); buildNorth(world); // Северный берег (этап 27)
+  await step(0.66, 'Насыпаем холмы…'); buildNorth(world); cityDeco(world); // Северный берег (этап 27), предметы районов (этап 28)
   const signals = new Signals(); signals.build(world);
   // разрывы в ограждении берегов: мосты, выходы на пляж, причал марины, порт вдоль южного берега материка
   const gaps = {};

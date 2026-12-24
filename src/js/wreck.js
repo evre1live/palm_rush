@@ -93,6 +93,10 @@ export const KNOCK = {
   scooter: { k: 'scooter', light: false, hw: 0.36, v0: 2.0, snd: 'clang' },
   // этап 12: фонарь — не летит, а валится вокруг основания (lamp): толчок по ходу машины kv, подскок vy, начальный разгон наклона tv,
   // сдвиг основания push; гаснет (game.knocked), загорается, когда снова встаёт (onBack)
+  // этап 28: предметы районов (citydeco.js). Метка препятствия = вид предмета
+  'mk-parrots': { k: 'mk-parrots', light: true, hw: 0.3, v0: 1.8, snd: 'clang' }, 'mk-barrels': { k: 'mk-barrels', light: false, hw: 0.45, v0: 3.0, snd: 'wood' }, 'mk-spices': { k: 'mk-spices', light: false, hw: 0.4, v0: 2.6, snd: 'wood' }, 'mk-domino': { k: 'mk-domino', light: false, hw: 0.4, v0: 2.4, snd: 'wood' },
+  'dt-hotdog': { k: 'dt-hotdog', light: false, hw: 0.5, v0: 3.0, snd: 'clang' }, 'dt-vending': { k: 'dt-vending', light: false, hw: 0.36, v0: 3.4, snd: 'glass' }, 'dt-bike': { k: 'dt-bike', light: true, hw: 0.3, v0: 2.2, snd: 'clang' }, 'dk-drums': { k: 'dk-drums', light: true, hw: 0.5, v0: 2.6, snd: 'clang' }, 'dk-pallets': { k: 'dk-pallets', light: false, hw: 0.5, v0: 3.4, snd: 'wood' },
+  'vl-topiary': { k: 'vl-topiary', light: false, hw: 0.4, v0: 2.6, snd: 'wood' }, 'vl-pots': { k: 'vl-pots', light: true, hw: 0.35, v0: 2.2, snd: 'clang' }, 'nb-ropes': { k: 'nb-ropes', light: true, hw: 0.4, v0: 1.6, snd: 'clang' }, 'nb-photo': { k: 'nb-photo', light: false, hw: 0.4, v0: 4.0, snd: 'glass' }, 'sp-rack': { k: 'sp-rack', light: false, hw: 0.4, v0: 2.8, snd: 'wood' }, 'sp-scope': { k: 'sp-scope', light: false, hw: 0.3, v0: 4.0, snd: 'clang' }, 'nc-amps': { k: 'nc-amps', light: true, hw: 0.4, v0: 2.4, snd: 'clang' },
   lamp: { k: 'lamp', light: false, hw: 0.14, v0: 6, snd: 'clang', lamp: true, kv: 0.12, vy: 0, tv: 1.1, push: 0.3 },
 };
 // падение фонаря: наклон разгоняется, как у столба на петле (g · sin наклона), удар о землю — подскок на долю скорости

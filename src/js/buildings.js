@@ -1,7 +1,9 @@
 // Дома в стиле ар-деко: фасады с витринами, маркизами, балконами, крыши с черепицей и техникой.
 import * as THREE from 'three';
 import { recordShopWin } from './shopglass.js';
-import { mixc, shade, rng, roundRect } from './geom.js';
+import { faces, crownLine } from './facade.js';
+import { unit } from './units.js';
+import { mixc, shade, rng, roundRect, WXF } from './geom.js';
 import { C } from './config.js';
 import { CURB, addRect } from './map.js';
 import { GW, GN, GL, PROTO, bougainvillea, umbrella } from './props.js';
@@ -69,7 +71,7 @@ export function shopWin(b, u, w, vTop, o = {}) {
   b.box(u, 0, 0.06, w + 0.24, v0, 0.12, o.base || shade(o.wall || C.cream, 0.82), { f: FF });
   const warm = o.warm || C.glassWarm, gl = GN(0.34);
   b.qn([u - w / 2, v0, 0.02], [u + w / 2, v0, 0.02], [u + w / 2, vTop, 0.02], [u - w / 2, vTop, 0.02], 0, 0, 1, warm, gl);
-  recordShopWin(b.m, u, w, v0, vTop); // стекло можно разбить (этап 12, shopglass.js)
+  if (!b.dry) recordShopWin(b.m, u, w, v0, vTop); // стекло можно разбить (этап 12, shopglass.js)
   // интерьер: прилавок, полки, лампы
   if (R) {
     const kind = R.int(0, 2);
@@ -317,7 +319,7 @@ function backWins(b, M, u0, u1, floors, gh, fh, frame, Rb, ground) {
 // железные площадки на каждом этаже с перилами и лестница между ними. Те же пролёты, что у окон (backWins)
 export const BACKKIT = { ac: 0, fire: 0, spots: [] }; // сколько всего; spots — где пожарные лестницы (x, z, нормаль; для проверок и снимков)
 const IRON = 0x2f2a36, ACC = 0xdcd8ce, GRILL = 0x67626e, ALL5 = 31;
-function backKit(b, M, u0, u1, floors, gh, fh, R) {
+function backKit(b, M, u0, u1, floors, gh, fh, R, world) {
   const Wd = u1 - u0; if (Wd < 3 || floors < 2) return;
   const nb = Math.max(1, Math.round(Wd / 4.3)), bw = Wd / nb, fk = floors >= 3 && R() < 0.55 ? (R() * nb) | 0 : -1;
   b.push(M);
@@ -334,18 +336,21 @@ function backKit(b, M, u0, u1, floors, gh, fh, R) {
         if (f === 1) { BACKKIT.fire++; const e = M.elements; if (BACKKIT.spots.length < 40) BACKKIT.spots.push({ x: e[0] * u + e[8] * 1.2 + e[12], z: e[2] * u + e[10] * 1.2 + e[14], nx: e[8], nz: e[10], floors }); }
       } else if (R() < 0.2) {
         const ox = (R() - 0.5) * 0.7, y = wv - 0.66;
-        b.box(u + ox, y, 0.26, 0.8, 0.52, 0.48, ACC, { f: ALL5 }); b.box(u + ox, y + 0.07, 0.505, 0.64, 0.38, 0.012, GRILL, { f: 16 }); // корпус и решётка
-        for (const s of [-0.3, 0.3]) b.box(u + ox + s, y - 0.07, 0.26, 0.05, 0.07, 0.48, IRON, { f: ALL5 }); // кронштейны
+        if (world && !world.cap) unit(world, M, 'ac', u + ox, y + 0.06, 0); // копией (этап 28)
+        else { b.box(u + ox, y, 0.26, 0.8, 0.52, 0.48, ACC, { f: ALL5 }); b.box(u + ox, y + 0.07, 0.505, 0.64, 0.38, 0.012, GRILL, { f: 16 }); } // корпус и решётка
+        if (!world || world.cap) for (const s of [-0.3, 0.3]) b.box(u + ox + s, y - 0.07, 0.26, 0.05, 0.07, 0.48, IRON, { f: ALL5 }); // кронштейны
         BACKKIT.ac++;
       }
     }
   }
   b.pop();
 }
+// «сухой» набор: прежний фасад проходит те же случайные числа (вход, вывеска, маркиза, крыша — как были), но ничего не рисует
+const DRY = new Proxy({ dry: true, m: null }, { get: (t, k) => k in t ? t[k] : () => DRY });
 export function building(world, x0, z0, x1, z1, o = {}) {
   const R = rng(o.seed || 1);
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  const ch = world.at(cx, cz), b = ch.main, tb = ch.sign;
+  const ch = world.at(cx, cz), dry = !world.cap, rec = {}; let b = ch.main, tb = ch.sign; // под моделью Tripo (cap) — прежний простой фасад, иначе — подробный (facade.js)
   const st = o.style || STYLES[R.int(0, STYLES.length - 1)];
   const wall = o.wall || st.wall, trim = o.trim || st.trim, acc = o.acc || st.acc, frame = o.frame || st.frame, awn = o.awn === undefined ? st.awn : o.awn;
   const shopS = o.shopS !== undefined ? o.shopS : true, shopE = o.shopE !== undefined ? o.shopE : true;
@@ -356,7 +361,7 @@ export function building(world, x0, z0, x1, z1, o = {}) {
   const rnd = o.round || 0;
   const roof = o.roof || 'flat';
   const pts = rnd ? roundRect(x0, z0, x1, z1, rnd, 6, 4) : [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-  b.poly(pts, y0 - (o.baseY !== undefined ? 0 : 0.3), H, wall, { smooth: true, cap: false });
+  if (!dry) b.poly(pts, y0 - (o.baseY !== undefined ? 0 : 0.3), H, wall, { smooth: true, cap: false });
   if (o.collide !== false) addRect(x0, z0, x1, z1, 'b').h = H; // высота — чтобы знать, кого дом закрывает от камеры
   const W = x1 - x0 - rnd, D = z1 - z0 - rnd;
   const info = { H, Hw, wall, trim, acc, st, signs: [] };
@@ -364,20 +369,20 @@ export function building(world, x0, z0, x1, z1, o = {}) {
   // --- фасады
   const fac = (M, u0, u1, shop, side) => {
     b.push(M); tb.setM(M);
-    const Wd = u1 - u0;
+    const Wd = u1 - u0; let q = null;
     if (Wd < 1.6) { b.pop(); tb.setM(null); return; }
-    const nb = Math.max(1, Math.round(Wd / (o.bay || 4.3))), bw = Wd / nb, uc = (u0 + u1) / 2;
+    const nb = Math.max(1, Math.round(Wd / (o.bay || 4.3))), bw = Wd / nb, uc = (u0 + u1) / 2; q = rec[side] = { side, u0, u1, nb, bw, shop, awn, doorBay: -1, entry: o.entry !== false };
     b.box(uc, 0, 0.045, Wd, 0.42, 0.09, shade(wall, 0.78), { f: FF });
     const vTop = Math.min(3.05, gh - 0.9);
     const aDep = side === 'S' ? 1.05 : 1.35, aDrop = side === 'S' ? 0.4 : 0.55;
     if (shop) {
-      const doorBay = nb > 1 ? R.int(0, nb - 1) : -1;
+      const doorBay = q.doorBay = nb > 1 ? R.int(0, nb - 1) : -1;
       for (let k = 0; k < nb; k++) {
         const u = u0 + (k + 0.5) * bw;
         if (k === doorBay) { door(b, u, 1.9, 2.5, { frame, double: true, col: R.pick([0x3f8f86, 0x4a2238, 0xfff0d6, acc]) }); glass(b, u - 0.95, 2.66, u + 0.95, vTop + 0.1, 0.02, 0); }
         else shopWin(b, u, bw - 0.9, vTop, { frame, wall, R });
       }
-      const kind = o.awnKind !== undefined ? o.awnKind : (side === 'E' ? R.int(0, 1) : R.int(0, 2));
+      const kind = o.awnKind !== undefined ? o.awnKind : (side === 'E' ? R.int(0, 1) : R.int(0, 2)); q.kind = kind;
       if (awn && kind < 2) {
         if (kind === 0 || nb === 1) awning(b, uc, vTop + 0.3, Wd - 0.5, aDep, aDrop, awn[0], awn[1]);
         else for (let k = 0; k < nb; k++) awning(b, u0 + (k + 0.5) * bw, vTop + 0.3, bw - 0.6, aDep - 0.1, aDrop, awn[0], awn[1]);
@@ -393,12 +398,12 @@ export function building(world, x0, z0, x1, z1, o = {}) {
         const sv = vTop + 0.44;
         const hgt = Math.min(gh - 0.24 - sv, (Wd - 0.6) / r.asp);
         b.box(uc, sv - 0.05, 0.06, hgt * r.asp + 0.16, hgt + 0.1, 0.12, shade(trim, 0.9), { f: FF });
-        signQuad(tb, r, uc, sv, hgt, 0.125);
+        signQuad(tb, r, uc, sv, hgt, 0.125); q.name = name; q.sv = sv; q.sh = hgt; q.sw = hgt * r.asp;
         info.signs.push({ side, u: uc, v: sv, w: hgt * r.asp, h: hgt });
-        { const v = new THREE.Vector3(uc, 0, 2.6), n = new THREE.Vector3(0, 0, 1); if (b.m) { v.applyMatrix4(b.m); n.transformDirection(b.m); } const l = Math.hypot(n.x, n.z) || 1; SIGN_SPOTS.push({ name, x: v.x, z: v.z, nx: n.x / l, nz: n.z / l }); }
+        { const v = new THREE.Vector3(uc, 0, 2.6), n = new THREE.Vector3(0, 0, 1); const Q = b.dry ? (WXF.m ? WXF.m.clone().multiply(M) : M) : b.m; if (Q) { v.applyMatrix4(Q); n.transformDirection(Q); } const l = Math.hypot(n.x, n.z) || 1; SIGN_SPOTS.push({ name, x: v.x, z: v.z, nx: n.x / l, nz: n.z / l }); }
       }
     } else {
-      const doorBay = R.int(0, nb - 1);
+      const doorBay = q.doorBay = R.int(0, nb - 1);
       for (let k = 0; k < nb; k++) {
         const u = u0 + (k + 0.5) * bw;
         if (k === doorBay && o.entry !== false) { door(b, u, 1.2, 2.35, { frame, col: R.pick([0x3f8f86, 0xe35d4f, 0x4a2238, 0xffd98a]), glass: R() < 0.5 }); b.box(u, 2.6, 0.5, 2.1, 0.12, 1.0, trim, { f: 31 }); }
@@ -427,18 +432,20 @@ export function building(world, x0, z0, x1, z1, o = {}) {
       if (f < floors - 1) b.box(uc, vb + fh - 0.1, 0.05, Wd, 0.12, 0.1, trim, { f: FF });
     }
     // «гоночные» полосы под карнизом
-    if (o.stripes !== false && (o.stripes || R() < 0.6)) { const sy = Hw - (roof === 'flat' ? 0.15 : 0.75); for (let i = 0; i < 3; i++) b.box(uc, sy - i * 0.2, 0.03, Wd - 0.5, 0.085, 0.06, i === 1 ? trim : acc, { f: FF }); }
+    if (o.stripes !== false && (o.stripes || R() < 0.6)) { q.stripes = true; const sy = Hw - (roof === 'flat' ? 0.15 : 0.75); for (let i = 0; i < 3; i++) b.box(uc, sy - i * 0.2, 0.03, Wd - 0.5, 0.085, 0.06, i === 1 ? trim : acc, { f: FF }); }
     // плети бугенвиллии
     if (o.boug !== false && R() < (o.boug || 0.3)) {
       const bu = R.range(u0 + 1.2, u1 - 1.2), bwid = R.range(2.2, 4.2);
-      bougainvillea(b, bu, Hw - R.range(1.2, 2.2), 0.35, bwid, R.range(1.6, 2.6), 0.7, R.int(1, 9999), { hang: R.int(2, 5) });
+      const bv = Hw - R.range(1.2, 2.2), bh = R.range(1.6, 2.6), bs = R.int(1, 9999), hang = R.int(2, 5); if (dry) q.boug = [bu, bv, bwid, bh, bs, hang]; else bougainvillea(b, bu, bv, 0.35, bwid, bh, 0.7, bs, { hang });
     }
     b.pop(); tb.setM(null);
   };
+  const b0 = b; if (dry) b = DRY; // прежний фасад — «всухую»
   if (o.facS !== false) fac(frameS(x0, z1, y0), 0.3, W - (rnd ? 0 : 0.3), shopS, 'S');
   if (o.facE !== false) fac(frameE(x1, z1, y0), rnd ? rnd : 0.3, z1 - z0 - 0.3, shopE, 'E');
+  b = b0; let nf = null; if (dry) nf = faces(world, x0, z0, x1, z1, y0, o, { wall, trim, acc, frame }, { ...rec, gh, fh, floors, Hw }, BACKWIN);
   // скруглённый угол: ленточное окно и полосы
-  if (rnd) {
+  if (rnd && !dry) {
     const n = 6, ccx = x1 - rnd, ccz = z1 - rnd;
     for (let f = 0; f < floors; f++) {
       const v0 = y0 + (f === 0 ? 0.6 : gh + (f - 1) * fh + 0.95), v1 = y0 + (f === 0 ? Math.min(3.05, gh - 0.9) : gh + (f - 1) * fh + 2.55);
@@ -456,14 +463,13 @@ export function building(world, x0, z0, x1, z1, o = {}) {
   // окна северной и западной стен (этап 13.3): камера классики смотрит с юго-востока и их не видит, а в видах с перспективой эти стены
   // были гладкими. Окна простые — рамка, подоконник и стекло (ночью часть светится); свой счётчик случайностей: остальной город тот же
   if (o.backWin !== false) { const Rb = rng((o.seed || 1) * 7 + 13), Hf = floors;
-    backWins(b, frameN(x1, z0, y0), 0.3, x1 - x0 - 0.3, Hf, gh, fh, frame, Rb, o.baseY === undefined);
-    backWins(b, frameW(x0, z0, y0), 0.3, z1 - z0 - 0.3, Hf, gh, fh, frame, Rb, o.baseY === undefined);
+    if (!dry) { backWins(b, frameN(x1, z0, y0), 0.3, x1 - x0 - 0.3, Hf, gh, fh, frame, Rb, o.baseY === undefined); backWins(b, frameW(x0, z0, y0), 0.3, z1 - z0 - 0.3, Hf, gh, fh, frame, Rb, o.baseY === undefined); }
     const Rk = rng((o.seed || 1) * 11 + 29); // этап 15: кондиционеры и пожарные лестницы — свой счётчик случайностей
-    backKit(b, frameN(x1, z0, y0), 0.3, x1 - x0 - 0.3, Hf, gh, fh, Rk); backKit(b, frameW(x0, z0, y0), 0.3, z1 - z0 - 0.3, Hf, gh, fh, Rk); }
+    backKit(b, frameN(x1, z0, y0), 0.3, x1 - x0 - 0.3, Hf, gh, fh, Rk, world); backKit(b, frameW(x0, z0, y0), 0.3, z1 - z0 - 0.3, Hf, gh, fh, Rk, world); }
 
   // --- крыша
   if (roof === 'flat') {
-    flatRoof(b, pts, H, { cap: trim, roof: o.roofCol || R.pick(ROOF_TINTS), ph: o.parapet, tb: ch.grain });
+    flatRoof(b, pts, H, { cap: trim, roof: o.roofCol || R.pick(ROOF_TINTS), ph: o.parapet, tb: ch.grain }); if (nf) crownLine(b, nf.B, x0, z0, x1, z1, rnd, H, o.parapet !== undefined ? o.parapet : 0.55);
     // надстройка на большой крыше
     const area = (x1 - x0) * (z1 - z0);
     info.pent = null;

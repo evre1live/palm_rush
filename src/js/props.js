@@ -1,5 +1,7 @@
 // Мелкие объекты города: пальмы, фонари, горшки, зонты, скамейки и прочее.
+import * as THREE from 'three';
 import { Batch, mixc, shade, rng, wetLight } from './geom.js';
+import { greenProtos, bougCopy, hedgeCopy } from './green.js';
 import { C, CAM, CR } from './config.js';
 import { CURB } from './map.js';
 
@@ -120,6 +122,12 @@ export function plantProto(seed, kind = 0, o = {}) {
 // облако бугенвиллии: ширина, высота, глубина
 export function bougainvillea(b, x, y, z, w, h, d, seed, o = {}) {
   const R = rng(seed);
+  if (b.grove && !o.cols) { // листья и прицветники — копиями (этап 28, green.js)
+    const n = Math.max(4, Math.round(w * h * 2.1 * (o.dens || 1))), put = (px, py, pz, r) => b.stamp({ copy: bougCopy(R.int(0, 2)) }, px, py, pz, R() * 6.28, r);
+    for (let i = 0; i < n; i++) put(x + (R() * 2 - 1) * w / 2, y + R() * h, z + (R() * 2 - 1) * d / 2, R.range(0.75, 1.25));
+    for (let i = 0; i < (o.hang || 0); i++) { const px = x + (R() * 2 - 1) * w / 2, pz = z + (R() * 2 - 1) * d / 2, L = R.int(2, 4); for (let j = 0; j < L; j++) put(px + (R() - 0.5) * 0.2, y - j * 0.42, pz + (R() - 0.5) * 0.15, 0.66 - j * 0.07); }
+    return;
+  }
   const n = Math.max(5, Math.round(w * h * 2.4 * (o.dens || 1)));
   const cols = o.cols || [C.boug1, C.boug1, C.boug2, C.boug3];
   for (let i = 0; i < n; i++) {
@@ -136,6 +144,7 @@ export function bougainvillea(b, x, y, z, w, h, d, seed, o = {}) {
 export function hedge(b, x0, z0, x1, z1, h, seed, col = C.leaf) {
   const R = rng(seed);
   const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(len / 0.9));
+  if (b.grove) { for (let i = 0; i <= n; i++) { const t = i / n, q = hedgeCopy(i), S = new THREE.Matrix4().makeRotationY(R() * 6.28).scale(new THREE.Vector3(1, h, 1)).setPosition(x0 + (x1 - x0) * t + (R() - 0.5) * 0.12, h * 0.45, z0 + (z1 - z0) * t + (R() - 0.5) * 0.12); if (b.m) S.premultiply(b.m); b.grove.putM(q.key, q.hi, q.lo, S, undefined, q.o); } return; }
   for (let i = 0; i <= n; i++) { const t = i / n; b.ball(x0 + (x1 - x0) * t + (R() - 0.5) * 0.15, h * 0.45, z0 + (z1 - z0) * t + (R() - 0.5) * 0.15, 0.62, h * 0.6, 0.62, R() < 0.5 ? col : shade(col, 0.88), { ws: 6, hs: 4, s: 0.03, col2: C.leafDark }); }
 }
 
@@ -327,5 +336,6 @@ export function makeProtos() {
   PROTO.ac = acProto(); PROTO.vent = ventProto(); PROTO.tank = tankProto(); PROTO.dish = dishProto();
   PROTO.lounger = [loungerProto(0xfff3dc), loungerProto(0xffb0b8), loungerProto(0x9fe0c0)]; for (const p of PROTO.lounger) p.rec = [];
   PROTO.gull = gullProto(); PROTO.gull.rec = []; PROTO.gull.skip = true; // чайки не впекаются в квартал: их места забирает schedule.js (этап 11.9)
+  greenProtos(PROTO); // подробные версии зелени (этап 28)
   return PROTO;
 }

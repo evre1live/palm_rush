@@ -7,6 +7,13 @@ export const PACKS = {
   dress: ['pp-planter', 'pp-scooter', 'pp-fruit', 'pp-surf', 'pp-trash', 'pp-boxes',
     'oc-trolley', 'oc-menu', 'oc-cafe', 'oc-meter', 'oc-agave', 'oc-cart', 'oc-valet', 'oc-sofa', 'oc-monstera',
     'pp-showcase', 'pp-vault', 'pp-slot', 'pw-cap', 'pw-fedora', 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'],
+  // предметы районов (этап 28, citydeco.js): по набору на район
+  town: ['dt-kiosk', 'dt-hotdog', 'dt-bike', 'dt-vending', 'dt-statue'],
+  market: ['mk-domino', 'mk-juice', 'mk-barrels', 'mk-spices', 'mk-parrots'],
+  docks: ['dk-forklift', 'dk-pallets', 'dk-drums', 'dk-nets'],
+  villas: ['vl-fountain', 'vl-topiary', 'vl-pots'],
+  beach: ['nb-ropes', 'nb-photo', 'sp-rack', 'sp-scope'],
+  north: ['nc-camper', 'nc-amps'],
 };
 const OF = new Map(Object.entries(PACKS).flatMap(([p, ids]) => ids.map(id => [id, p])));
 export const packOf = (id) => OF.get(id) || null;

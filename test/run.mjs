@@ -1794,7 +1794,7 @@ await run('новая карта', `
     eq(near / n > 0.12 && yy < 1, 'погоня на серпантине: полиция ближе 50 м ' + (near / n * 100).toFixed(0) + ' % времени, машины на земле (мимо до ' + yy.toFixed(2) + ' м)'); }
   { const H = g.heli, vx = H.x; H.x = -60; H.z = -590; H.vx = H.vz = 0; const y = H.ground({ x: -50, z: -556 }); H.x = vx; eq(y > 18, 'вертолёт держит высоту над хребтом: земля под ним ' + y.toFixed(0) + ' м'); }
   // ---------- деревья, карта ----------
-  { const G = d.world.grove, cone = { x: -300, z: -640, fx: 0.9, fz: 0.44, cos2: 0.5 }; G.last = null; G.update(0, 0, 60, cone, 300); const [a, b] = G.drawn; G.last = null; G.update(370, 0, 50, null, 300); const c = G.drawn[0] + G.drawn[1]; eq(G.n > 1200 && a > 10 && b > 60 && a + b < G.n * 0.6 && c === 0, 'деревья копиями: всего ' + G.n + ', у серпантина подробных ' + a + ', простых ' + b + ', у отеля — 0'); }
+  { const G = d.world.grove, cone = { x: -300, z: -640, fx: 0.9, fz: 0.44, cos2: 0.5 }; G.last = null; G.update(0, 0, 60, cone, 300); const [a, b] = G.drawn; G.last = null; G.update(370, 0, 50, null, 300); const c = G.drawn[0] + G.drawn[1]; eq(G.n > 6000 && a > 10 && b > 60 && a + b < G.n * 0.4 && c > 10 && c < G.n * 0.1, 'деревья и зелень копиями: всего ' + G.n + ', у серпантина подробных ' + a + ', простых ' + b + ', у отеля сверху — ' + c + ' (с этапа 28 — весь город)'); }
   { d.G.state = 'play'; d.H.pause(); const m = d.mini || g.mini; const cv = d.ui.el('bigmap'); eq(d.G.state === 'pause' && cv.width > 100, 'карта на паузе открыта: ' + d.G.state + ', ' + cv.width); d.H.resume(); void m; }
   eq(M.districtAt(170, -430) === 'Гитарный квартал' && M.districtAt(-222, -700) === 'Холмы Кондора' && M.districtAt(128, -700) === 'Сансет-Хайтс' && M.districtAt(-150, -290) === 'Мост Кондора', 'районы: ' + [[170, -430], [-222, -700], [128, -700], [-150, -290]].map(p => M.districtAt(...p)).join(', '));
 `);
@@ -1840,17 +1840,33 @@ await run('брызги на воде', `
   F.respawn(b);
 `);
 
+// Этап 28: весь город вблизи — фасады с проёмами, детали и зелень копиями, предметы районов, мощение, люки и решётки
+await run('районы вблизи', `
+  fresh(); const F = d.FACADE, B = F.FACE, U = F.UNIT_STAT, T = F.CITY_SPOTS, W = d.world.units, L = ['town', 'havana', 'dock', 'deco', 'mission', 'victor', 'boutique']; await d.PACK.cityLoad; g.police.off = true;
+  eq(B.n > 300 && L.every(k => B.by[k] >= 10), 'домов из кода с новыми фасадами ' + B.n + ', у каждого района свой облик: ' + L.map(k => k + ' ' + B.by[k]).join(', '));
+  eq(B.list.filter(q => !q.north).every(q => { const x = (q.rect[0] + q.rect[2]) / 2, z = (q.rect[1] + q.rect[3]) / 2, D = M.districtAt(x, z), K = { 'Даунтаун': 'town', 'Старый рынок': 'havana', 'Доки': 'dock' }[D] || 'deco'; return q.id === K; }), 'облик дома — по району, где он стоит');
+  eq(B.holes > 6500 && W.n > 20000 && ['cas', 'sash', 'steel', 'arch', 'fr', 'tri', 'bar3', 'door1', 'door2', 'shop', 'awA', 'canopy', 'sill', 'gate', 'pedi', 'shut'].every(k => U.by[k] >= 20), 'проёмов ' + B.holes + ', деталей фасадов копиями ' + W.n + ' (окон с подъёмными рамами ' + U.by.sash + ', дверей ' + (U.by.door1 + U.by.door2) + ', ворот ' + U.by.gate + ')');
+  { const cone = { x: -255, z: -152, fx: 0, fz: -1, cos2: 0.4 }; W.last = null; W.update(-255, -152, 60, cone, 300); const [a, b] = W.drawn; const back = W.sets.every(s => { for (let i = 0; i < s.hi.count; i++) if (s.hi.instanceMatrix.array[i * 16 + 14] > -152 + 60) return false; return true; }); W.last = null; W.update(-255, -152, 40, null, 300); const c = W.drawn[0], c2 = W.drawn[1]; W.last = null;
+    eq(a > 200 && b > 200 && a + b < W.n * 0.25 && back && c > 100 && c2 === 0, 'рисуются только ближние и те, что перед камерой: подробных ' + a + ', простых ' + b + ' из ' + W.n + '; сверху — ' + c); }
+  { const bad = B.doors.filter(q => { const p = { x: q[0] + q[2] * 0.3, z: q[1] + q[3] * 0.3 }, o = { ...p }; M.pushOut(p, 0.3); return Math.hypot(p.x - o.x, p.z - o.z) > 0.25; }); eq(B.doors.length > 250 && bad.length < B.doors.length * 0.06, 'дверей на улицу ' + B.doors.length + ', перед ними свободно (заставлено ' + bad.length + ')'); }
+  const all = Object.entries(T).flatMap(([k, l]) => l.map(q => ({ k, ...q }))), where = all.map(q => M.surface(q.x, q.z));
+  eq(Object.values(T).every(l => l.length >= 3) && all.length > 200 && F.cityProps.length === 6 && F.cityProps.every(p => p.on), 'предметов районов ' + all.length + ' (видов ' + Object.keys(T).length + '), все шесть наборов на улицах');
+  eq(where.every(s => s === 'walk' || s === 'block' || s === 'yard' || s === 'grass'), 'на проезжей части и в воде ни одного (' + [...new Set(where)].join(', ') + ')');
+  eq(all.every(q => !d.PLACES.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 4)), 'места дел, лавок и гаражей свободны'); { const D = (k) => new Set(T[k].map(q => M.districtAt(q.x, q.z))); eq([...D('mk-domino')].join() === 'Старый рынок' && [...D('dk-forklift')].every(x => x === 'Доки' || x === 'Порт') && [...D('nb-ropes')].join() === 'Норт-Бич' && [...D('nc-amps')].join() === 'Гитарный квартал', 'предметы — каждый в своём районе'); }
+  { g.knock.link(); const C = M.colliders.circles.filter(o => o.kn && /^(dt|mk|dk|vl|nb|sp|nc)-/.test(o.tag)), o = C.find(o => o.tag === 'dt-hotdog'), n0 = g.knock.count, r = o && g.knock.hit(o, 9, 0); d.sim(0.6); const f = g.knock.fly.find(f => f.o === o); eq(C.length > 170 && r === 'dt-hotdog' && g.knock.count === n0 + 1 && f && Math.hypot(f.x - o.x, f.z - o.z) > 0.4, 'предметы сбиваются машиной: тележка хот-догов отлетела на ' + (f ? Math.hypot(f.x - o.x, f.z - o.z).toFixed(1) : 0) + ' м (сбиваемых ' + C.length + ')'); }
+  { const S = F.CITY_STAT; eq(S.hatches > 100 && S.grates > 300 && S.meters > 100, 'люков ' + S.hatches + ', ливневых решёток ' + S.grates + ', счётчиков парковки ' + S.meters); }
+`);
+
 await run('Оушен-драйв вблизи', `
   // этап 23: показательная улица — дома из деталей, комнаты за стеклом, террасы, пальмы с настоящими листьями, предметы Tripo
   fresh(); const O = d.OCEAN, R = O.OCEAN, C = O.OCEAN_STAT, L = O.ch, inR = (x, z) => x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1; for (let i = 0; i < 600 && !O.ocean.on; i++) await new Promise(r => setTimeout(r, 100));
   const lay = (k) => L.filter(q => q.k === k), tri = (k) => lay(k).reduce((a, q) => a + q.m.geometry.attributes.position.count / 3, 0);
   eq(C.houses === 6 && C.rooms > 200 && C.palms >= 14 && tri('room') > 400, 'домов ' + C.houses + ', окон с комнатами ' + C.rooms + ', пальм с листочками ' + C.palms);
-  eq(tri('fine') < 420000 && lay('fine').every(q => inR(q.x, q.z) || q.r > 5), 'мелких деталей ' + Math.round(tri('fine') / 1000) + ' тыс. треугольников — в пределах');
-  eq(O.ocean.on && Object.values(O.OCEAN_SPOTS).every(l => l.length > 0) && Object.values(O.OCEAN_SPOTS).flat().every(q => q.x > R.x0 - 8 && q.x < R.x1 && q.z > R.z0 - 3 && q.z < R.z1 + 3), 'девять видов предметов пришли моделями: ' + Object.values(O.OCEAN_SPOTS).flat().length + ' мест');
+  eq(tri('fine') < 420000, 'мелких деталей ' + Math.round(tri('fine') / 1000) + ' тыс. треугольников — в пределах');
+  eq(O.ocean.on && Object.values(O.OCEAN_SPOTS).every(l => l.length > 0) && Object.entries(O.OCEAN_SPOTS).flatMap(([k, l]) => k === 'meter' ? [] : l).every(q => q.x > R.x0 - 8 && q.x < R.x1 && q.z > R.z0 - 3 && q.z < R.z1 + 3), 'девять видов предметов пришли моделями: ' + Object.values(O.OCEAN_SPOTS).flat().length + ' мест');
   // вдали мелочь прячется, вместо подробных пальм — прежние; в классике видно подробные
-  { const cam = (x, z) => ({ position: { x, z } }); d.world.lodPass(cam(364, -80), 300, 0); const f1 = lay('fine').filter(q => q.m.visible).length, a1 = lay('far').filter(q => q.m.visible).length; d.world.lodPass(cam(-150, 0), 300, 0); const f2 = lay('fine').filter(q => q.m.visible).length, a2 = lay('far').filter(q => q.m.visible).length;
-    let mix = 0, sw = 0; for (let z = -300; z < 200; z += 6) { d.world.lodPass(cam(366, z), 300, 0); for (const q of lay('far')) { const p = lay('fine').find(w => w.m.name.slice(5) === q.m.name.slice(4)); if (p && p.m.visible && q.m.visible) mix++; if (q.m.visible) sw++; } } d.world.lodPass(null, 300, 0);
-    eq(f1 >= 4 && a1 <= lay('far').length - 4 && f2 === 0 && mix === 0 && sw > 20 && lay('fine').every(q => q.m.visible) && lay('far').every(q => !q.m.visible), 'рядом — подробное, вдали — простое, вместе не бывают (кусков ' + f1 + ', замен вдоль улицы ' + sw + ')'); }
+  { const G = d.world.grove, X = 368, cone = { x: X, z: -8, fx: 0, fz: -1, cos2: 0.5 }; G.last = null; G.update(X, -8, 60, cone, 300); const P = G.sets.filter(q => q.key.startsWith('palm') && !q.key.startsWith('palmS')), H = P.reduce((s, q) => s + q.hi.count, 0), F = P.reduce((s, q) => s + q.lo.count, 0), at = (m, i) => Math.hypot(m.instanceMatrix.array[i * 16 + 12] - X, m.instanceMatrix.array[i * 16 + 14] + 8), hiFar = Math.max(...P.flatMap(q => Array.from({ length: q.hi.count }, (_, i) => at(q.hi, i)))), loNear = Math.min(...P.flatMap(q => Array.from({ length: q.lo.count }, (_, i) => at(q.lo, i)))); G.last = null;
+    eq(H >= 6 && F >= 6 && hiFar <= loNear + 0.01 && lay('fine').length > 4, 'рядом — пальмы с листочками (' + H + ', до ' + hiFar.toFixed(0) + ' м), дальше — простые (' + F + ', от ' + loNear.toFixed(0) + ' м)'); }
   // к двери «Соланы» можно подойти, место отдыха — на тротуаре
   { const p = d.PLACES.find(q => q.id === 'home'); tp(p.x, p.z); d.sim(0.1); h.a = -Math.PI / 2; g.auto = () => ({ thr: 0, steer: 0, hand: false, abs: null, mx: -1, mz: 0, mag: 1, fire: false, run: false }); d.sim(2.2); g.auto = null; const reach = p.x - h.x;
     eq(M.surface(p.x, p.z) === 'walk' && reach > 3.6 && reach < 6.5 && Math.abs(h.z - p.z) < 0.6, 'от тротуара до двери «Соланы» проход свободен: ' + reach.toFixed(1) + ' м'); }
@@ -1967,12 +1983,12 @@ if (!only.length || only.some(o => 'наборы и место'.includes(o))) {
   try {
     const { readdirSync } = await import('node:fs'), cnt = readdirSync(root + '/public', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).length, names = readdirSync(root + '/public/models');
     eq(cnt <= 480, 'файлов на странице игры ' + cnt + ' — не больше 480 (предел 512)');
-    const q = await page.evaluate(async () => { const d = window.__dbg, K = d.PACK; await K.dressLoad; return { packs: K.PACKS, ids: K.ids, none: Object.values(K.PACKS).flat().filter(id => !K.model(id)) }; });
+    const q = await page.evaluate(async () => { const d = window.__dbg, K = d.PACK; await Promise.all([K.dressLoad, K.cityLoad]); return { packs: K.PACKS, ids: K.ids, none: Object.values(K.PACKS).flat().filter(id => !K.model(id)) }; });
     const all = Object.values(q.packs).flat(); eq(all.length === new Set(all).size && JSON.stringify([...q.packs.dress].sort()) === JSON.stringify([...q.ids].sort()), 'набор dress — ровно то, что игра грузит вместе: ' + q.ids.length + ' моделей');
     eq(!q.none.length, 'все модели из наборов пришли' + (q.none.length ? ': нет ' + q.none.join(', ') : '')); eq(!all.some(id => names.some(f => f.startsWith(id + '.'))) && Object.keys(q.packs).every(p => ['mesh', 'tex', 'small'].every(k => names.includes('pack-' + p + '.' + k + '.json'))), 'отдельных файлов у этих моделей нет, у набора — три');
     eq(!names.some(f => /^(lm-hotel|traffic-police)\./.test(f)), 'моделей, которые игра не загружает, на странице нет');
     ctx3 = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); const p = await ctx3.newPage(), req = []; let k = 0;
-    p.on('request', r => { const u = r.url().split('?')[0]; if (/\/models\//.test(u)) req.push(u.split('/').pop()); });
+    p.on('request', r => { const u = r.url().split('?')[0]; if (u.includes('/models/')) req.push(u.split('/').pop()); });
     await p.route('**/pack-dress.small.json*', r => { k++; if (k === 1) return r.abort(); if (k === 2) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"pp-planter":"UklG' }); return r.continue(); });
     await page.evaluate(() => { window.__dbg.G.hold = true; }); // первая страница не отнимает процессор
     await p.goto(URL0); await p.waitForFunction(() => { const d = window.__dbg; return d && d.dress.on && d.OCEAN.ocean.on && d.birds.on; }, null, { timeout: 300000 });

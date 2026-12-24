@@ -27,6 +27,10 @@ export function rng(seed) {
 
 const _m = new THREE.Matrix4();
 
+// вид стены (этап 28) едет во втором числе aFx: до 0,9 — качка листвы, выше — рисунок (lit.js, WALLS)
+const pat = (i) => (232 + i * 4) / 255;
+export const PAT = { brick: pat(1), board: pat(2), stone: pat(3), metal: pat(4), tile: pat(5) };
+
 // огни, которые вечером отражаются в асфальте и в воде (полосы строит street.js); on — запись включена (город, а не заготовки)
 export const WET = []; WET.on = false;
 // WXF.m — поворот и сдвиг, под которыми сейчас строится дом (Западный берег): огни для отражений — в мировых координатах
@@ -249,6 +253,7 @@ export class Batch {
   // вставить другой Batch с преобразованием (для повторяющихся объектов)
   stamp(src, x = 0, y = 0, z = 0, ry = 0, sc = 1, tint) {
     if (src.trunk && STAMPS.on) STAMPS.list.push({ t: src.trunk, x, y, z, ry, sc, m: this.m ? this.m.clone() : null }); // пальма: её ствол нужен гирляндам (ny.js)
+    if (src.copy && this.grove) { const q = src.copy, S = new THREE.Matrix4().makeRotationY(ry); if (sc !== 1) S.scale(new THREE.Vector3(sc, sc, sc)); S.setPosition(x, y, z); if (this.m) S.premultiply(this.m); this.grove.putM(q.key, q.hi, q.lo, S, undefined, q.o); return this; } // зелень — копиями (этап 28, green.js)
     if (src.rec) { // место записывается (этап 11.9): чайку ставит schedule.js; мелочи улиц — streetprops.js, а образец из кода ложится в слой «prop» квартала
       if (src.skip) { src.rec.push({ x, y, z, ry, sc, m: this.m ? this.m.clone() : null }); return this; }
       if (this.prop) { src.rec.push({ x, y, z, ry, sc, m: this.m ? this.m.clone() : null }); const P = this.prop, pm = P.m; P.m = this.m; P.stamp(src, x, y, z, ry, sc, tint); P.m = pm; return this; }
