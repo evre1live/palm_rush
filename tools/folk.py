@@ -291,8 +291,10 @@ def build(m, spec, mask=False):
         rgba = np.dstack([col, 255 - (hair.astype(np.int32) * 127 // 255).astype(np.uint8)])
         Image.fromarray(rgba, 'RGBA').save(os.path.join(OUT, f'{mid}{suffix}.webp'), quality=88, method=6, exact=True)
         mm = np.dstack([small((masks[k] * 255).astype(np.uint8), size) for k in ('top', 'bottom', 'skin')])
-        Image.fromarray(mm, 'RGB').save(os.path.join(OUT, f'{mid}.m{suffix[1:]}.webp'), quality=88, method=6)
-        sizes[suffix] = os.path.getsize(os.path.join(OUT, f'{mid}{suffix}.webp')) + os.path.getsize(os.path.join(OUT, f'{mid}.m{suffix[1:]}.webp'))
+        mf = os.path.join(OUT, f'{mid}.m{suffix[1:]}.webp'); tinted = any(masks[k].any() for k in ('top', 'bottom', 'skin'))
+        if tinted: Image.fromarray(mm, 'RGB').save(mf, quality=88, method=6)
+        elif os.path.exists(mf): os.remove(mf)  # перекрашивать нечего: чёрную маску игра берёт из кода (folk.js, blackMask)
+        sizes[suffix] = os.path.getsize(os.path.join(OUT, f'{mid}{suffix}.webp')) + (os.path.getsize(mf) if tinted else 0)
     if mask:
         os.makedirs(os.path.join(ROOT, 'shots', 'models'), exist_ok=True)
         vis = (rgb_fill * 0.25).astype(np.uint8)
@@ -326,6 +328,7 @@ def build(m, spec, mask=False):
     print(f"     повёрнут на {np.degrees(-ang):+.0f}°, рост в файле {y1 - y0:.3f}, таз на высоте {at['hips'][1]:.3f} (над стопой {hip_y:.3f}), голова до {head['y']:.3f}, радиус {head['r']:.3f}, глаза на {head['eye']:.3f}, лицо z {head['f']:.3f}, спина z {back:.3f}")
     print('     перекраска: ' + (', '.join(info) or 'нет') + '; родные цвета: ' + json.dumps(native))
     meta = {'id': mid, 'group': m['group'], 'kind': 'folk', 'tris': int(len(idx)), 'verts': int(nv), 'bones': len(order), 'tex': T, 'h': float(m.get('h', 1.75)), 'native': native}
+    if not tinted: meta['mask'] = False
     if 'name' in m: meta['name'] = m['name']
     return meta
 

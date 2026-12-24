@@ -293,10 +293,12 @@ export class FolkType {
 
 // загрузка одного вида человека: сетка со скелетом, цвет и маски. small — телефонам текстуры вдвое меньше
 const texLoad = (url, srgbSpace) => new Promise((res, rej) => new THREE.TextureLoader().load(url, t => { t.colorSpace = srgbSpace ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 2; res(t); }, undefined, () => rej(new Error('текстура ' + url))));
+// у кого не перекрашивается ничего (герои сюжета), маска целиком чёрная: файла нет (mask: false в манифесте), вместо него — одна чёрная точка
+let BLACK = null; const blackMask = () => { if (!BLACK) { BLACK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); BLACK.colorSpace = THREE.NoColorSpace; BLACK.needsUpdate = true; } return BLACK; };
 export async function loadFolk(id, small = false, max = 128, base = 'models/') {
   try {
     const [j, tex, mask] = await Promise.all([fetch(base + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }),
-      texLoad(base + id + (small ? '.s' : '') + '.webp', true), texLoad(base + id + (small ? '.ms' : '.m') + '.webp', false)]);
+      texLoad(base + id + (small ? '.s' : '') + '.webp', true), MODELS[id] && MODELS[id].mask === false ? blackMask() : texLoad(base + id + (small ? '.ms' : '.m') + '.webp', false)]);
     return new FolkType(id, j, tex, mask, max);
   } catch (e) { console.warn('Человек ' + id + ' не загрузился — люди остаются фигурками из частей.', e && e.message); return null; }
 }

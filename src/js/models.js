@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import MAN from '../../assets/models/manifest.json';
 import { U, addKeepA, lightPatch, seePatch } from './gfx.js';
 import { litPatch } from './lit.js';
+import { packOf, packUrl } from './packs.js';
 
 export const MODELS = MAN.models;
 export const TAXI_MODEL = {};   // машина игрока → модель
@@ -395,7 +396,7 @@ export function cutUniforms() {
   return { uBoxMin: { value: V(3, () => new THREE.Vector3()) }, uBoxMax: { value: V(3, () => new THREE.Vector3()) }, uBoxOn: { value: new THREE.Vector3() }, uWheel: { value: V(4, () => new THREE.Vector4(0, -9, 0, 0)) }, uWheelW: { value: new THREE.Vector4(0.14, 0.14, 0.14, 0.14) } };
 }
 function setupTex(t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }
-const loadTex = (url) => new Promise((res, rej) => new THREE.TextureLoader().load(url, t => res(setupTex(t)), undefined, () => rej(new Error('текстура ' + url))));
+const loadTex = (url) => new Promise((res, rej) => new THREE.TextureLoader().load(url, t => res(setupTex(t)), undefined, () => rej(new Error('текстура ' + url.slice(0, 80)))));
 
 // колёса-детали: в сетке их треугольники лежат после кузова (tools/cars.py). У вершин колеса — его номер с единицы (aWheel),
 // чтобы поток крутил колёса в шейдере; bodyTris — сколько треугольников у кузова, wheelGeo(k) — сетка одного колеса
@@ -413,14 +414,30 @@ export function rangeGeo(geo, t0, n) {
   g.setIndex(new THREE.BufferAttribute(ix.slice(t0 * 3, (t0 + n) * 3), 1)); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
   return g;
 }
+// Наборы (packs.js): файл качается один раз на все свои модели; не пришёл или пришёл битым — ещё четыре попытки, с паузами. Взятое из набора
+// удаляется, пустой набор забывается — строки с base64 не лежат в памяти; не вышло совсем — следующий запрос начнёт заново
+export const PACK_RETRY = [1000, 3000, 8000, 20000];
+const files = new Map();
+async function packJson(url) {
+  for (let n = 0; ; n++) {
+    try { const r = await fetch(url, n ? { cache: 'reload' } : {}); if (!r.ok) throw new Error('ответ ' + r.status); return await r.json(); }
+    catch (e) { if (n >= PACK_RETRY.length) throw e; console.info('Набор ' + url + ' не пришёл (' + (e && e.message) + ') — ещё раз через ' + PACK_RETRY[n] / 1000 + ' с'); await new Promise(r => setTimeout(r, PACK_RETRY[n])); }
+  }
+}
+async function fromPack(p, kind, id) {
+  const url = BASE + packUrl(p, kind); if (!files.has(url)) { const q = packJson(url); q.catch(() => files.delete(url)); files.set(url, q); }
+  const J = await files.get(url), v = J[id]; if (v === undefined) throw new Error('в наборе ' + url + ' нет ' + id);
+  delete J[id]; if (!Object.keys(J).length) files.delete(url); return v;
+}
+const meshFile = (id) => fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); });
 // загрузка модели: { id, meta, geo, tex, mat } или null, если не вышло
 export function loadModel(id) {
   if (!MODELS[id]) return Promise.resolve(null);
   if (!cache.has(id)) cache.set(id, (async () => {
     try {
-      const prop = MODELS[id].kind === 'prop';
+      const prop = MODELS[id].kind === 'prop', pack = packOf(id), little = ((prop && MODELS[id].webpS) || MODELS[id].sm) && TEXQ.small;
       let glass = null, lod = null;
-      const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(j => { glass = j.glass || null; lod = j.lod ? { b64: j.lod, err: j.lodErr } : null; return unpack(j); }), loadTex(BASE + id + ((((prop && MODELS[id].webpS) || MODELS[id].sm) && TEXQ.small) ? '.s.webp' : '.webp'))]);
+      const [buf, tex] = await Promise.all([(pack ? fromPack(pack, 'mesh', id) : meshFile(id)).then(j => { glass = j.glass || null; lod = j.lod ? { b64: j.lod, err: j.lodErr } : null; return unpack(j); }), pack ? fromPack(pack, little ? 'small' : 'tex', id).then(b => loadTex('data:image/webp;base64,' + b)) : loadTex(BASE + id + (little ? '.s.webp' : '.webp'))]);
       // карта нормалей машины (этап 12.5): мелкий рельеф Tripo — швы, решётки, фары; не пришла — машина без неё
       if (MODELS[id].nrm) { const nt = await loadTex(BASE + id + (TEXQ.small ? '.ns' : '.n') + '.webp').catch(() => null); if (nt) { nt.colorSpace = THREE.NoColorSpace; tex.userData.nrm = nt; } }
       const m = { id, meta: MODELS[id], geo: parseMesh(buf), tex };

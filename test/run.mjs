@@ -1,6 +1,6 @@
 // Проверки игры: запускает игру в Chrome без видеокарты и ведёт её шагами (sim) — без отрисовки, чтобы было быстро.
 // node test/run.mjs [часть имени проверки…]   — без параметров идут все
-import { launch, open, URL0 } from './lib.mjs';
+import { launch, open, URL0, root } from './lib.mjs';
 const only = process.argv.slice(2);
 const b = await launch();
 const page = await open(b, { w: 1280, h: 720 });
@@ -1931,7 +1931,7 @@ if (!only.length || only.some(o => 'заставка ?intro'.includes(o))) {
     eq(await page.evaluate(() => !window.PR_INTRO && !document.getElementById('pri') && !document.documentElement.classList.contains('pr-intro')), 'обычный заход: заставки нет, экран загрузки прежний');
     ctx2 = await b.newContext({ viewport: { width: 1280, height: 720 } });
     const p = await ctx2.newPage();
-    await p.route('**/app.js*', r => r.abort());
+    await p.route('**/app.js*', r => r.abort()); const introReq = []; p.on('request', r => introReq.push(r.url()));
     await p.clock.install();
     await p.goto(URL0 + '?intro&lang=ru');
     await p.waitForFunction(() => window.PR_INTRO && document.getElementById('pri'), null, { timeout: 20000 });
@@ -1943,7 +1943,8 @@ if (!only.length || only.some(o => 'заставка ?intro'.includes(o))) {
     await p.evaluate(() => { window.__keys = 0; addEventListener('keydown', () => window.__keys++); });
     await p.keyboard.press('KeyW'); await p.mouse.click(640, 360);
     s = await st(); eq(!s.closed && (await p.evaluate(() => window.__keys)) === 0, 'нажатия до игры не доходят, заставка не уходит, пока игра не готова');
-    await p.clock.runFor(13000); s = await st();
+    const bgs = []; for (let i = 0; i < 13; i++) { await p.clock.runFor(1000); bgs.push(...await p.evaluate(() => [...document.querySelectorAll('#pri .pi-bg')].map(e => getComputedStyle(e).backgroundImage))); } s = await st();
+    eq(!introReq.some(u => /blur-/.test(u)) && introReq.some(u => /city-solana/.test(u)) && bgs.length > 0 && bgs.every(u => u.startsWith('url("data:image/webp;base64,')) && await p.evaluate(async (u) => { const im = new Image(); im.src = u.slice(5, -2); await im.decode(); return im.naturalWidth > 100; }, bgs[0]), 'размытые фоны — из самой заставки, отдельно не качаются (на сцене проверено ' + bgs.length + ')');
     eq(s.shot >= 3 && s.n === 1 && !s.prompt, 'кадры сменяются (за 13 с — кадр ' + s.shot + '), старые убираются (на сцене ' + s.n + ')');
     await p.evaluate(() => window.PR_INTRO.ready()); await p.clock.runFor(2000); s = await st();
     eq(s.ready && !s.prompt, 'игра готова, но 24 с ещё не прошло — приглашения нет');
@@ -1956,6 +1957,31 @@ if (!only.length || only.some(o => 'заставка ?intro'.includes(o))) {
     eq(!s.pri && !s.cls && (await p.evaluate(() => window.__keys)) === 1, 'заставка ушла: её нет на странице, нажатия снова у игры');
   } catch (e) { ok.push([false, 'ошибка: ' + String(e.message).split('\n')[0]]); }
   if (ctx2) await ctx2.close().catch(() => {});
+  for (const [c, t] of ok) { if (!c) bad++; console.log((c ? '  ok  ' : '  НЕТ ') + name + ': ' + t); }
+}
+
+// 0.31.1: место на странице игры — файлов меньше 480; предметы приходят наборами; телефон качает только уменьшенные текстуры;
+// набор, который не пришёл с первого раза, запрашивается снова. Отдельная страница «телефона»: первый запрос набора обрывается, второй приходит битым
+if (!only.length || only.some(o => 'наборы и место'.includes(o))) {
+  n++; const name = 'наборы и место', ok = [], eq = (c, t) => ok.push([!!c, t]); let ctx3 = null;
+  try {
+    const { readdirSync } = await import('node:fs'), cnt = readdirSync(root + '/public', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).length, names = readdirSync(root + '/public/models');
+    eq(cnt <= 480, 'файлов на странице игры ' + cnt + ' — не больше 480 (предел 512)');
+    const q = await page.evaluate(async () => { const d = window.__dbg, K = d.PACK; await K.dressLoad; return { packs: K.PACKS, ids: K.ids, none: Object.values(K.PACKS).flat().filter(id => !K.model(id)) }; });
+    const all = Object.values(q.packs).flat(); eq(all.length === new Set(all).size && JSON.stringify([...q.packs.dress].sort()) === JSON.stringify([...q.ids].sort()), 'набор dress — ровно то, что игра грузит вместе: ' + q.ids.length + ' моделей');
+    eq(!q.none.length, 'все модели из наборов пришли' + (q.none.length ? ': нет ' + q.none.join(', ') : '')); eq(!all.some(id => names.some(f => f.startsWith(id + '.'))) && Object.keys(q.packs).every(p => ['mesh', 'tex', 'small'].every(k => names.includes('pack-' + p + '.' + k + '.json'))), 'отдельных файлов у этих моделей нет, у набора — три');
+    eq(!names.some(f => /^(lm-hotel|traffic-police)\./.test(f)), 'моделей, которые игра не загружает, на странице нет');
+    ctx3 = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); const p = await ctx3.newPage(), req = []; let k = 0;
+    p.on('request', r => { const u = r.url().split('?')[0]; if (/\/models\//.test(u)) req.push(u.split('/').pop()); });
+    await p.route('**/pack-dress.small.json*', r => { k++; if (k === 1) return r.abort(); if (k === 2) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"pp-planter":"UklG' }); return r.continue(); });
+    await page.evaluate(() => { window.__dbg.G.hold = true; }); // первая страница не отнимает процессор
+    await p.goto(URL0); await p.waitForFunction(() => { const d = window.__dbg; return d && d.dress.on && d.OCEAN.ocean.on && d.birds.on; }, null, { timeout: 300000 });
+    const s = await p.evaluate(() => { const d = window.__dbg, K = d.PACK; return { small: K.small.small, dress: d.dress.on, ocean: d.OCEAN.ocean.on, birds: d.birds.on, none: K.ids.filter(id => !K.model(id)), size: K.ids.map(id => { const m = K.model(id); return m ? m.tex.image.width : 0; }) }; });
+    eq(s.small && !req.includes('pack-dress.tex.json') && req.includes('pack-dress.small.json') && Math.max(...s.size) <= 512, 'телефон качает только уменьшенные текстуры наборов (сторона до ' + Math.max(...s.size) + ')');
+    eq(k === 3 && !s.none.length && s.dress && s.ocean && s.birds, 'набор не пришёл, потом пришёл битым — с третьей попытки всё на месте (запросов ' + k + ', без модели ' + s.none.length + ')');
+    eq(req.filter(f => f === 'pack-dress.mesh.json').length === 1, 'сетки набора скачаны один раз'); eq(!req.some(f => /^(pd-(burke|cashier|guard|lola|mech|miguel|rosa|teller|thug1|thug2|victor))\.ms?\.webp$/.test(f)) && req.includes('pd-rico2.m.webp'), 'чёрные маски людей не качаются, маска Рико — своя');
+  } catch (e) { ok.push([false, 'ошибка: ' + String(e.message).split('\n')[0]]); }
+  if (ctx3) await ctx3.close().catch(() => {});
   for (const [c, t] of ok) { if (!c) bad++; console.log((c ? '  ok  ' : '  НЕТ ') + name + ': ' + t); }
 }
 

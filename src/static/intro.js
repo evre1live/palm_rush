@@ -36,12 +36,13 @@
   ];
   var ACTION = [{ img: 'fin-1', x: 50 }, { img: 'act3-4', x: 50 }, { img: 'debt-2', x: 50 }, { img: 'coupe', x: 50 }];
   var MOSAIC = ['act1-2', 'act2-1', 'fin-1', 'act3-3', 'act1-3', 'coupe', 'act3-1', 'debt-2', 'act2-2', 'act3-4', 'fin-2', 'act1-1'];
-  var src = function (n) { return (/^(city|blur)-/.test(n) ? I : C) + n + '.webp'; };
-  var blur = function (n) { return src('blur-' + n); };
-  // картинки — заранее, по очереди появления (размытые фоны весят по 1–2 КБ)
+  var src = function (n) { return (/^city-/.test(n) ? I : C) + n + '.webp'; };
+  // размытые фоны кадров (240 px, 18 КБ на все) лежат прямо здесь: сборка вписывает их из assets/intro/blur-*.webp
+  var BLUR = /*BLUR*/{};
+  var blur = function (n) { return BLUR[n] ? 'data:image/webp;base64,' + BLUR[n] : src(n); };
+  // картинки — заранее, по очереди появления; размытые фоны уже в этом файле
   var pics = {};
   var want = MOSAIC.concat(HEROES.map(function (h) { return h.img; }), CITY.map(function (c) { return c.img; }), ACTION.map(function (a) { return a.img; }));
-  want = want.concat(want.slice(MOSAIC.length).map(function (n) { return 'blur-' + n; }));
   want.forEach(function (n) { if (pics[n]) return; var im = new Image(); im.decoding = 'async'; im.src = src(n); pics[n] = im; });
   var ok = function (n) { var im = pics[n]; return im && im.complete && im.naturalWidth > 0; };
 
