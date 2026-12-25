@@ -5,7 +5,7 @@ import { TEX, U, addKeepA } from './gfx.js';
 import { rng, Batch } from './geom.js';
 import { carSolid, TRAFFIC_LOOKS, CARS } from './vehicles.js';
 import { carMaterials, blobGeo, DYN, NIGHT_LIGHT } from './car.js';
-import { model, carMat, repaint, sigUniforms, lampGlow, glassMat, carSeats, lodOf } from './models.js';
+import { model, carMat, repaint, sigUniforms, lampGlow, glassMat, GLASS_TINT, carSeats, lodOf } from './models.js';
 import { C } from './config.js';
 
 // модели из Tripo и цвета, в которые их красим (null — заводской цвет модели: розовый фургон «Flamingo Express», бирюзовый кабриолет…);
@@ -87,15 +87,17 @@ export class Traffic {
     const M = this.M; this.protos = [];
     if (!code) for (const [kind, col] of LOOKS) { const id = CARS[kind].model, m = model(id); if (m) this.protos.push({ kind, paint: col, model: id, geo: m.geo, ...lodOf(m), glass: m.glassGeo, tex: repaint(m.tex, m.meta.paint, col), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0 }); }
     if (this.protos.length < 6) this.protos = TRAFFIC_LOOKS.map(([k, col]) => { const c = carSolid(k, col); return { kind: k === 'conv' ? 'conv' : k === 'van' ? 'van' : 'sedan', paint: col.body, geo: c.b.build(), mat: M.sharedMat, len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1, L0: c.S.L0 }; });
-    // патрульная машина: своя модель в своей окраске; не пришла — седан потока, перекрашенный в белый, или машина из кода
-    { const pm = code ? null : model('traffic-police'), sd = code ? null : model('traffic-sedan');
-      if (pm) this.copProto = { kind: 'police', paint: null, model: 'traffic-police', geo: pm.geo, ...lodOf(pm), glass: pm.glassGeo, tex: pm.tex, meta: pm.meta, len: pm.meta.L1 - pm.meta.L0, wid: pm.meta.W, L1: pm.meta.L1, L0: pm.meta.L0, H: pm.meta.H };
+    // патрульная машина: та же чёрно-белая модель, что и у угнанной (CARS.police); ещё не пришла — седан потока, перекрашенный в белый, или машина из кода
+    { const pid = CARS.police.model, pm = code ? null : model(pid), sd = code ? null : model('traffic-sedan');
+      if (pm) this.copProto = { kind: 'police', paint: null, model: pid, tint: GLASS_TINT[pid] || 0, geo: pm.geo, ...lodOf(pm), glass: pm.glassGeo, tex: pm.tex, meta: pm.meta, len: pm.meta.L1 - pm.meta.L0, wid: pm.meta.W, L1: pm.meta.L1, L0: pm.meta.L0, H: pm.meta.H };
       else if (sd && this.protos[0] && this.protos[0].tex) this.copProto = { kind: 'police', paint: 0xf7f2ea, model: 'traffic-sedan', geo: sd.geo, ...lodOf(sd), glass: sd.glassGeo, tex: repaint(sd.tex, sd.meta.paint, 0xf7f2ea), meta: sd.meta, len: sd.meta.L1 - sd.meta.L0, wid: sd.meta.W, L1: sd.meta.L1, L0: sd.meta.L0, H: sd.meta.H };
       else { const c = carSolid(TRAFFIC_LOOKS[0][0], 0xf7f2ea); this.copProto = { kind: 'police', paint: 0xf7f2ea, geo: c.b.build(), mat: M.sharedMat, len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1, L0: c.S.L0, H: 1.5 }; } }
   }
+  // тёмные стёкла (патрульная): один материал на всех
+  tintGlass(t) { const L = this.GMT || (this.GMT = {}); if (!L[t]) { L[t] = glassMat(null, t); L[t].userData.shared = true; } return L[t]; }
   // кузов машины потока по прото P (модель или машина из кода) и всё, что от него зависит: огни, колёса, места, свет фар, мигалка
   skin(P, cop) {
-    const M = this.M, GM = this.GM, peopleGeo = this.peopleGeo, scene = this.scene;
+    const M = this.M, GM = P.tint ? this.tintGlass(P.tint) : this.GM, peopleGeo = this.peopleGeo, scene = this.scene;
       const sig = P.tex ? sigUniforms(P.meta) : null;
       // колёса-детали модели крутятся и поворачивают прямо в шейдере (сетка у машины одна): центры — у модели, углы — свои у машины
       const spin = P.tex && P.meta && P.meta.wheelTris && P.geo.attributes.aWheel ? { uWheelC: { value: P.wc || (P.wc = P.meta.wheels.map((w, i) => new THREE.Vector4(w[0], w[1], w[2], i < 2 ? 1 : 0))) }, uSpin: { value: new THREE.Vector2() } } : null;
@@ -123,22 +125,30 @@ export class Traffic {
   // человек, как у машин, пришедших моделями сразу. Особые машины (дела, скорая, спецназ, гонка, автопарк) — как были.
   // Поток уже из моделей — машины не трогаем; пришли ещё модели — прото заново (больше видов у новых машин). code — наоборот, всё из кода (проверки)
   useModels(code = false) {
-    if (!code && this.protos.some(p => p.tex)) { if (LOOKS.filter(([kind]) => model(CARS[kind].model)).length > this.protos.length) this.buildProtos(); return 0; }
+    const pm = CARS.police.model;
+    if (!code && this.protos.some(p => p.tex)) {
+      const late = this.copProto.model !== pm && !!model(pm); // модель патрульной пришла последней: белые машины — в чёрно-белые (0.33.2)
+      if (late || LOOKS.filter(([kind]) => model(CARS[kind].model)).length > this.protos.length) this.buildProtos(); if (!late) return 0;
+      let n = 0; this.cars.forEach((c, i) => { if (!c.cop || c.extra || c.job) return; this.reskin(c, this.copProto, i); n++; }); return n;
+    }
     this.buildProtos(code); if (!code && !this.protos.some(p => p.tex)) return 0;
     let n = 0;
     this.cars.forEach((c, i) => {
       if (c.extra || c.job || c.fleet || c.racer) return;
       const P = c.cop ? this.copProto : this.protos[i % this.protos.length];
       if (!!c.sigU === !!P.tex) return; // кузов уже такой
-      const barOn = !!(c.bar && c.bar.visible);
-      if (c.riders && this.people) { for (const p of c.riders) this.people.removeRider ? this.people.removeRider(p) : this.people.remove(p); c.riders = null; }
-      this.dropMesh(c); Object.assign(c, this.skin(P, c.cop));
-      if (c.bar) c.bar.visible = barOn;
-      c.mesh.position.set(c.x, c.y || 0, c.z); c.mesh.rotation.y = c.a;
-      if (this.people && c.seats) { c.riders = [this.people.addRider(c, 0, { seed: 7001 + i * 13, cop: c.cop })]; if (c.conv || i % 3 === 1) c.riders.push(this.people.addRider(c, 1, { seed: 9001 + i * 17 })); }
-      n++;
+      this.reskin(c, P, i); n++;
     });
     return n;
+  }
+  // другой кузов той же машине на ходу: путь, скорость и мигалка — прежние, водитель садится заново
+  reskin(c, P, i = 0) {
+    const barOn = !!(c.bar && c.bar.visible);
+    if (c.riders && this.people) { for (const p of c.riders) this.people.removeRider ? this.people.removeRider(p) : this.people.remove(p); c.riders = null; }
+    this.dropMesh(c); Object.assign(c, this.skin(P, c.cop));
+    if (c.bar) c.bar.visible = barOn;
+    c.mesh.position.set(c.x, c.y || 0, c.z); c.mesh.rotation.y = c.a;
+    if (this.people && c.seats) { c.riders = [this.people.addRider(c, 0, { seed: 7001 + i * 13, cop: c.cop })]; if (c.conv || i % 3 === 1) c.riders.push(this.people.addRider(c, 1, { seed: 9001 + i * 17 })); }
   }
   // машина автопарка водителя (этап 11.7): такси его фирмы среди потока — модель машины из гаража; встаёт подальше от водителя
   addFleet(id, m, player) {
@@ -152,7 +162,7 @@ export class Traffic {
   }
   removeFleet(id) { const c = this.cars.find(q => q.fleet === id); return c ? this.removeCar(c) : false; }
   // кузов машины потока — со сцены (материалы у машины свои; общие — поток, тень, свет фар, стёкла — не трогаем)
-  dropMesh(c) { this.scene.remove(c.mesh); c.mesh.traverse(o => { if (o.material && o.material !== this.M.sharedMat && o.material !== this.M.blobMat && o.material !== this.M.beamMat && o.material !== this.GM && o.material.dispose) o.material.dispose(); }); }
+  dropMesh(c) { this.scene.remove(c.mesh); c.mesh.traverse(o => { if (o.material && o.material !== this.M.sharedMat && o.material !== this.M.blobMat && o.material !== this.M.beamMat && o.material !== this.GM && !o.material.userData.shared && o.material.dispose) o.material.dispose(); }); }
   // убрать машину из потока (автопарк, автобусы и скорая — этап 11.9)
   removeCar(c) {
     const i = this.cars.indexOf(c); if (i < 0) return false;

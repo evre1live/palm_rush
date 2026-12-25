@@ -40,6 +40,7 @@ await run('мир', `
   eq(g.flams.length === 60, 'фламинго ' + g.flams.length);
   eq(g.peds.walkers.length > 150 && d.people.free.length > 60, 'прохожих ' + g.peds.walkers.length + ', свободных мест людей ' + d.people.free.length);
   eq(g.traffic.cars.length === 40 && g.traffic.cars.filter(c => c.cop).length === 3, 'машин потока 40 (этап 26; было 34), патрульных 3');
+  { const T = g.traffic, id = d.CARS.police.model; eq(T.copProto.model === id && T.cars.filter(c => c.cop).every(c => c.sigU && c.paint === null && c.mesh.geometry && (c.mesh.geometry === T.copProto.geo || c.mesh.geometry === T.copProto.geoLo)), 'патруль в потоке — на той же чёрно-белой машине, что и угнанная: ' + T.copProto.model); } // 0.33.2: были белые седаны
 `);
 
 await run('пешком', `
@@ -1612,6 +1613,8 @@ await run('модели позже старта', `
   eq(pc.model === m0 && pc.S && pc.S.L1 > 1, 'машина на стоянке стала моделью (' + pc.model + ')');
   eq(T.cars.filter(c => c.seats && c.riders && c.riders.length).length >= 5, 'в машинах-моделях с местами — водители');
   eq(g.upgradeCars() === 0, 'второй раз — заменять нечего');
+  { const id = C.police.model; C.police.model = 'net-takoy'; T.buildProtos(); const cops = plain().filter(c => c.cop); for (const c of cops) T.reskin(c, T.copProto); C.police.model = id; eq(cops.length && cops.every(c => c.paint !== null), 'модель патрульной ещё не пришла — патруль на белых седанах (' + cops.length + ')');
+    const k = g.upgradeCars(); d.sim(0.1); eq(k >= cops.length && cops.every(c => c.paint === null && c.riders && c.riders.length && c.mesh.parent === d.engine.scene) && T.copProto.model === id, 'пришла — те же машины стали чёрно-белыми, водители на местах: ' + k); eq(g.upgradeCars() === 0, 'и снова заменять нечего'); }
   g.vehicles.remove(pc);
 `);
 
