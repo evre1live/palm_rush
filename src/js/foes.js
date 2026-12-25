@@ -52,6 +52,7 @@ export class Foes {
   }
   // идти к точке с обходом стен: упёрся — шаг вбок
   go(a, tx, tz, v, dt) {
+    if (this.nav) { const q = this.nav(a, tx, tz); if (q) { tx = q.x; tz = q.z; if (Math.hypot(tx - a.p.x, tz - a.p.z) < 0.05) { a.p.moving = false; return; } } } // в помещении — по сетке путей (этап 30)
     let dx = tx - a.p.x, dz = tz - a.p.z;
     if (a.det > 0) { a.det -= dt; const l = Math.hypot(dx, dz) || 1, ex = -dz / l * a.side, ez = dx / l * a.side; dx = ex * 0.85 + dx / l * 0.3; dz = ez * 0.85 + dz / l * 0.3; }
     if (this.step(a, dx, dz, v, dt)) { a.stuck += dt; if (a.stuck > 0.25) { a.stuck = 0; a.det = 0.9; a.side = this.R() < 0.35 ? -a.side : a.side; } } else a.stuck = Math.max(0, a.stuck - dt * 0.5);
@@ -79,6 +80,7 @@ export class Foes {
         }
       }
       const dx = h.x - p.x, dz = h.z - p.z, d = Math.hypot(dx, dz), W = FOE_W[a.gun] || FOE_W.fist;
+      if (a.brain && !a.hostile) { if (a.tac) g.tac.drop(a); a.st = 'idle'; a.brain(a, dt, h); continue; } // охрана налётов ходит и смотрит сама (watch.js)
       if (!a.hostile || h.down) { if (a.tac) g.tac.drop(a);
         if (p.act === 'aim' || p.act === 'punch') { p.act = null; p.gun = 0; }
         p.wpn = a.gun === 'bat' ? 'bat' : null; a.st = 'idle'; // бита и в спокойствии в руке — видно, что за народ

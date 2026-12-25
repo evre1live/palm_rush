@@ -47,7 +47,7 @@ export class Sound {
       return this.gate; }).then(() => { const VM = this.vman(); if (VM && !this.raw.voice) { this.VM = VM; this.raw.voice = get(VM.file); this.raw.voice.then(buf => { if (buf) this.vbank = buf; }); } if (MAN.street && !this.raw.street) { this.raw.street = Promise.resolve(null); get(MAN.street.file).then(buf => { if (buf) this.sbank = buf; }); } }); // голоса не раскодируются заранее — см. clip()
   }
   decode(k) {
-    const c = this.ctx, p = this.raw[k]; if (!c || !p || p.done || k === 'voice' || k === 'street') return; p.done = true;
+    const c = this.ctx, p = this.raw[k]; if (!c || !p || p.done || k === 'voice' || k === 'street' || k === 'heist') return; p.done = true;
     p.then(buf => buf && new Promise((res, rej) => { const r = c.decodeAudioData(buf, res, rej); if (r && r.catch) r.catch(() => {}); })).then(ab => {
       if (!ab) return;
       if (k === 'sfx') { // щелчок-метка в начале дорожки показывает, на сколько раскодировщик сдвинул звук
@@ -442,6 +442,22 @@ export class Sound {
     const M = MAN.street, v = M && M.lines[id]; if (!v) return 0; this.said = (this.said || 0) + 1; this.lastSaid = id; if (!this.ctx || !this.sbank || vol < 0.03 || this.muted) return v[1]; const c = this.ctx, at = c.currentTime + Math.max(0, delay);
     this.sclip(id, v).then(k => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = k.ab; g.gain.value = (v[2] == null ? 0.7 : v[2]) * vol; s.connect(g); if (pan && c.createStereoPanner) { const sp = c.createStereoPanner(); sp.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(sp); sp.connect(this.sfx); } else g.connect(this.sfx); const t = Math.max(c.currentTime, at); if (k.dur) s.start(t, k.off, k.dur); else s.start(t, k.off); this.splayed = (this.splayed || 0) + 1; }).catch(e => console.warn('Реплика ' + id + ' не сыграна.', e && e.message)); return v[1];
   }
+  // ---------- большие налёты (этап 30) ----------
+  // дорожка голосов налётов (около 5 МБ) загружается, только когда налёты открылись
+  needHeist() { if (!MAN.heist || this.hload) return this.hload; return (this.hload = fetch(BASE + MAN.heist.file).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { this.hbank = b; return true; }).catch(e => { console.warn('голоса налётов', e && e.message); this.hload = null; return false; })); }
+  // реплика налёта: lead — говорит герой сцены (прежняя реплика обрывается, по громкости двигаются губы). → сколько длится, с (0 — записи нет)
+  heistSay(id, vol = 1, pan = 0, delay = 0, lead = false) {
+    const M = MAN.heist, v = M && M.lines[id]; this.hsaid = (this.hsaid || 0) + 1; this.lastH = id; if (!v) return 0; if (!this.hbank) this.needHeist(); if (!this.ctx || !this.hbank || vol < 0.03 || this.muted) return v[1]; const c = this.ctx, at = c.currentTime + Math.max(0, delay); if (lead) this.hush(); const tok = this.vtok;
+    this.hclip(id, v).then(k => {
+      if (lead && tok !== this.vtok) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = k.ab; g.gain.value = (v[2] == null ? 0.7 : v[2]) * vol; s.connect(g); if (pan && c.createStereoPanner) { const sp = c.createStereoPanner(); sp.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(sp); sp.connect(this.sfx); } else g.connect(this.sfx);
+      const t = Math.max(c.currentTime, at); if (k.dur) s.start(t, k.off, k.dur); else s.start(t, k.off); this.hplayed = (this.hplayed || 0) + 1; if (lead) { const an = c.createAnalyser(); an.fftSize = 512; s.connect(an); s.onended = () => { if (this.vsrc && this.vsrc.s === s) this.vsrc = null; }; this.vsrc = { s, g, an, t, id }; }
+    }).catch(e => console.warn('Реплика налёта ' + id + ' не сыграна.', e && e.message)); return v[1];
+  }
+  hclip(id, v) {
+    const C = this.hclips || (this.hclips = new Map()), hit = C.get(id); if (hit) { C.delete(id); C.set(id, hit); return hit; } const B = this.hbank, H = MAN.heist.head, whole = () => (this.hwhole || (this.hwhole = this.dec(B.slice(0)))).then(ab => ({ ab, off: v[0], dur: v[1] }));
+    const pr = this.hprobe || (this.hprobe = this.dec(B.slice(H[0], H[1])).then(ab => { const d = ab.getChannelData(0); let mi = 0, mv = 0; for (let i = 0; i < d.length; i++) { const q = Math.abs(d[i]); if (q > mv) { mv = q; mi = i; } } const sh = mi / ab.sampleRate - H[2]; if (mv < 0.08 || Math.abs(sh) > 0.06) throw new Error('метка не на месте'); return sh; }));
+    const p = pr.then(sh => this.dec(B.slice(v[3], v[4])).then(ab => ({ ab, off: Math.max(0, v[5] + sh - 0.05), dur: 0 }))).catch(whole); C.set(id, p); if (C.size > 10) C.delete(C.keys().next().value); return p;
+  }
   // реплика раскодируется отдельным куском, как в clip(); не вышло — вся дорожка (минута)
   sclip(id, v) {
     const C = this.sclips || (this.sclips = new Map()), hit = C.get(id); if (hit) { C.delete(id); C.set(id, hit); return hit; }
@@ -455,6 +471,12 @@ export class Sound {
     if (!B) { if (level <= 0) return; const a = new Audio(); a.preload = 'auto'; a.loop = true; const g = c.createGain(); g.gain.value = 0; try { c.createMediaElementSource(a).connect(g); } catch (e) { return; } B = this.bk = { a, g }; if (c.createStereoPanner) { B.p = c.createStereoPanner(); g.connect(B.p); B.p.connect(this.sfx); } else g.connect(this.sfx); a.src = BASE + m.file; }
     B.g.gain.setTargetAtTime(Math.max(0, level) * (m.gain || 1), c.currentTime, 0.2); if (B.p) B.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)) * 0.7, c.currentTime, 0.1);
     if (level > 0.01) { if (B.a.paused && !this.muted) { const p = B.a.play(); if (p && p.catch) p.catch(() => {}); } } else if (!B.a.paused) { clearTimeout(B.off); B.off = setTimeout(() => { if (!(this.buskK > 0.01)) B.a.pause(); }, 700); }
+  }
+  // тема налёта (этап 30): свой плеер по кругу, level 0…1. Тихо — играет, при тревоге уступает музыке погони
+  tense(level) {
+    const c = this.ctx, m = MAN.music.heist; if (!c || !m) return; if (this.muted || !this.musicOn || this.mv <= 0.001) level = 0; if (this.tenseK === level && !(level > 0.01 && this.tn && this.tn.a.paused)) return; this.tenseK = level; let B = this.tn;
+    if (!B) { if (level <= 0) return; const a = new Audio(); a.preload = 'auto'; a.loop = true; const g = c.createGain(); g.gain.value = 0; try { c.createMediaElementSource(a).connect(g); } catch (e) { return; } g.connect(this.hbus || this.master); B = this.tn = { a, g }; a.src = BASE + m.file; }
+    B.g.gain.setTargetAtTime(level * (m.gain || 1), c.currentTime, level > 0 ? 0.5 : 0.25); if (level > 0.01) { clearTimeout(B.off); if (B.a.paused) { const p = B.a.play(); if (p && p.catch) p.catch(() => {}); } } else if (!B.a.paused) { clearTimeout(B.off); B.off = setTimeout(() => { if (!(this.tenseK > 0.01)) B.a.pause(); }, 1200); }
   }
   // фон магазина: автоматы или посуда и негромкий гул; kind = null — тишина
   shopAmb(kind) { this.loop('amb_arcade', kind === 'arcade' ? 0.9 : 0, 0, 0.4); this.loop('amb_cafe', kind === 'cafe' || kind === 'diner' || kind === 'bar' ? 0.8 : 0, 0, 0.4); }

@@ -20,6 +20,7 @@ export function counters(S, ctx) {
     robs: st.robs || 0, robPlaces: robIds.filter(id => rob[id] || ownAt.has(id)).length, robN: robIds.length, loot: st.loot || 0,
     best: st.best || 0, helis: st.helis || 0, cars: st.cars || 0,
     biz: BIZ.filter(b => biz[b.id]).length, bizDone: BIZ.filter(b => biz[b.id] && biz[b.id].done).length,
+    heists: Object.keys((S.heist && S.heist.done) || {}).length, heistWays: Object.values((S.heist && S.heist.done) || {}).reduce((a, d) => a + Object.keys(d).length, 0), heistClean: (S.heist && S.heist.clean) || 0, // этап 30
     hq: S.hq ? 1 : 0, km: Math.floor((st.dist || 0) / 100) / 10,
   };
 }
@@ -29,7 +30,7 @@ export function percent(c) {
   const of = {
     story: [c.story, MISSIONS.length], races: [c.races, STREET.length], stunts: [c.stunts, RAMP_N], flam: [c.flam, c.flamN || 60],
     taxi: [c.taxi, 30], amb: [c.amb, 20], list: [c.list, LIST.kinds.length], robs: [c.robPlaces, c.robN || 15],
-    biz: [c.biz + c.bizDone, BIZ.length * 2], hq: [c.hq, 1],
+    biz: [c.biz + c.bizDone, BIZ.length * 2], hq: [c.hq, 1], heists: [c.heists, 5],
   };
   let sum = 0;
   const rows = PCT.map(p => { const [h, n] = of[p.id], k = n ? Math.min(1, h / n) : 0; sum += p.w * k; return { id: p.id, name: p.name, have: Math.min(h, n), need: n, w: p.w, k }; });
@@ -58,6 +59,10 @@ export const ACH = [
   { id: 'hq', name: 'Своя крыша', desc: 'Купите гараж «Палм Раш»', need: 1, of: c => c.hq },
   { id: 'biz1', name: 'Делец', desc: 'Купите первое заведение', need: 1, of: c => c.biz },
   { id: 'bizAll', name: 'Хозяин города', desc: 'Все пять заведений и их дела', need: BIZ.length * 2, of: c => c.biz + c.bizDone },
+  { id: 'heist1', name: 'Первая птица', desc: 'Проведите большой налёт', need: 1, of: c => c.heists },
+  { id: 'heistAll', name: 'Кит на берегу', desc: 'Проведите все пять больших налётов', need: 5, of: c => c.heists },
+  { id: 'heistClean', name: 'Тень', desc: 'Три больших налёта без единой тревоги', need: 3, of: c => c.heistClean },
+  { id: 'heistWays', name: 'На все руки', desc: 'Каждый большой налёт — тремя способами', need: 15, of: c => c.heistWays },
   { id: 'km100', name: 'Сто километров', desc: 'Проедьте 100 км', need: 100, of: c => c.km, unit: 'км' },
   { id: 'full', name: 'Сто процентов', desc: 'Пройдите игру на 100 %', need: 100, of: c => c.pct, unit: '%' },
 ];

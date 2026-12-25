@@ -16,9 +16,9 @@ export const BAG_T = 75; // сколько секунд после налёта 
 export const HALL_CLOSE = 16; // на сколько метров отойти от зала, чтобы дом встал на место
 export const ROB = { T: [7, 11, 16], sum: [[180, 420], [700, 1300], [3200, 5400]], stars: [2, 3, 4], cool: 300 };
 export const PRICE = { spray: 120, repair: 80, hq: 15000, heal: 0 };
-const COL = { cloth: 0xff9ad8, home: 0x62f0b4, rob: 0xff4f9a, gun: 0xff8a3c, spray: 0xb48cff, repair: 0x5fd0ff, garage: 0xffd84a, export: 0x62f0e0, job: 0xffe14a, race: 0xf4f0ff, biz: 0x9cff57 };
+const COL = { cloth: 0xff9ad8, home: 0x62f0b4, rob: 0xff4f9a, gun: 0xff8a3c, spray: 0xb48cff, repair: 0x5fd0ff, garage: 0xffd84a, export: 0x62f0e0, job: 0xffe14a, race: 0xf4f0ff, biz: 0x9cff57, heist: 0xff7a3a };
 // что написать в подсказке и на карте
-export const KIND_NAME = { home: 'Убежище', cloth: 'Бутик', rob: 'Налёт', gun: 'Оружие', spray: 'Покраска', repair: 'Ремонт', garage: 'Гараж', export: 'Экспорт машин', job: 'Задание', police: 'Полиция', hospital: 'Клиника', race: 'Уличная гонка', ramp: 'Трамплин' , biz: 'Заведение'};
+export const KIND_NAME = { home: 'Убежище', cloth: 'Бутик', rob: 'Налёт', gun: 'Оружие', spray: 'Покраска', repair: 'Ремонт', garage: 'Гараж', export: 'Экспорт машин', job: 'Задание', police: 'Полиция', hospital: 'Клиника', race: 'Уличная гонка', ramp: 'Трамплин' , biz: 'Заведение', heist: 'Большой налёт'};
 const fmt = n => '$' + Math.round(n).toLocaleString(loc()).replace(/ /g, ' ');
 
 export class Places {
@@ -73,6 +73,7 @@ export class Places {
       case 'job': return g.missions.promptAt(p);
       case 'race': return g.missions.racePrompt(p);
       case 'biz': return this.bizPrompt(p, hero, key);
+      case 'heist': return g.heists.prompt(p, hero, key); // этап 30
     }
     return null;
   }
@@ -95,6 +96,7 @@ export class Places {
       case 'job': return g.missions.useAt(p);
       case 'race': return g.missions.raceUse(p);
       case 'biz': return this.bizUse(p, hero);
+      case 'heist': return g.heists.useAt(p, hero);
     }
     return false;
   }

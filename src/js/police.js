@@ -62,7 +62,7 @@ export class Police {
   starsFor(h) { let s = 0; for (const t of WANTED.heat) if (h >= t) s++; return s; }
   // преступление в точке (x, z); force — свидетели не нужны (сработала сигнализация)
   crime(kind, x, z, force = false) {
-    const C = CRIMES[kind]; if (!C || this.off) return;
+    const C = CRIMES[kind]; if (!C || this.off || this.mute) return; /* mute — герой в помещении налёта: город не видит (этап 30) */
     if (this.hooks.crime) this.hooks.crime(kind, x, z, force); // свидетели достают камеры (этап 9)
     let k = 1;
     if (!force && this.stars === 0) { // пока розыска нет, нужен свидетель: полицейский рядом — наверняка, прохожий — как повезёт
@@ -261,7 +261,7 @@ export class Police {
       else if (!this.met) { this.wait += dt; if (this.wait > WANTED.lost) this.clear(); } // полиция ещё едет: розыск не тает; не нашли за полминуты — отбой
       else if (this.filmed) { this.search = true; } // прохожий снимает на камеру: полиция получает картинку — розыск не тает
       else {
-        this.unseen += dt * (this.cover ? EVADE.coverK : 1) * (this.desc ? 1 : EVADE.descK); this.search = true;
+        this.unseen += dt * (this.loseK || 1) * (this.cover ? EVADE.coverK : 1) * (this.desc ? 1 : EVADE.descK); this.search = true;
         if (!this.lostSaid && this.unseen > 2.5 && st >= 2) { this.lostSaid = true; if (this.hooks.radio) this.hooks.radio('lost'); } // «Потеряли его из виду»
         if (this.unseen > WANTED.evade[st - 1]) this.clear();
       }

@@ -7,9 +7,9 @@ import { tr } from './lang.js';
 
 const BS = 2; // точек на метр на снимке города
 const COL = { water: '#178f8c', land: '#f6c9a6', block: '#e99f8a', road: '#4a2a4a', line: '#7a4f6c', sand: '#f3dca8', yard: '#d8c8c0', wood: '#c08a5e', house: '#c9736f', bridge: '#f2d3bd' };
-export const BLIP = { cloth: '#ff9ad8', home: '#62f0b4', rob: '#ff4f9a', gun: '#ff8a3c', spray: '#b48cff', repair: '#5fd0ff', garage: '#ffd84a', export: '#62f0e0', job: '#ffe14a', police: '#6f9fff', hospital: '#ff6f7f', target: '#ffe14a', car: '#ffffff', race: '#f4f0ff', ramp: '#ffb02a', biz: '#9cff57', wp: '#ff5fd0' };
-const DARK = new Set(['job', 'garage', 'home', 'export', 'target', 'race', 'ramp', 'biz']); // светлые метки — с тёмной буквой
-const LETTER = { home: 'О', rob: '$', gun: 'К', spray: 'П', repair: 'Р', garage: 'Г', export: 'Э', job: '!', police: 'У', hospital: '+', race: 'С', ramp: 'Т', biz: 'З' };
+export const BLIP = { cloth: '#ff9ad8', home: '#62f0b4', rob: '#ff4f9a', gun: '#ff8a3c', spray: '#b48cff', repair: '#5fd0ff', garage: '#ffd84a', export: '#62f0e0', job: '#ffe14a', police: '#6f9fff', hospital: '#ff6f7f', target: '#ffe14a', car: '#ffffff', heist: '#ff7a3a', race: '#f4f0ff', ramp: '#ffb02a', biz: '#9cff57', wp: '#ff5fd0' };
+const DARK = new Set(['job', 'garage', 'home', 'export', 'target', 'race', 'ramp', 'biz', 'heist']); // светлые метки — с тёмной буквой
+const LETTER = { home: 'О', rob: '$', gun: 'К', spray: 'П', repair: 'Р', garage: 'Г', export: 'Э', job: '!', police: 'У', hospital: '+', race: 'С', ramp: 'Т', biz: 'З', heist: 'Н' };
 
 export class Minimap {
   constructor(canvas) {
@@ -44,15 +44,15 @@ export class Minimap {
   }
   resize(px) { const d = Math.min(2, window.devicePixelRatio || 1); this.size = px; this.cv.width = this.cv.height = Math.round(px * d); this.cv.style.width = this.cv.style.height = px + 'px'; this.dpr = d; }
   // hero: { x, z, a }; blips: [{ x, z, kind, col, r, edge (держать на краю, если далеко), blink, arrow }]; route: [[x, z]…]
-  draw(hero, blips, route, t) {
+  draw(hero, blips, route, t, ins = null) {
     if (!this.base) this.bake();
-    const g = this.g, S = this.cv.width, R = S / 2, k = R / this.range, yaw = VIEW.yaw; // вверх радара — вверх экрана в любом виде камеры (этап 13)
+    const g = this.g, S = this.cv.width, R = S / 2, k = R / (ins ? 19 : this.range), yaw = VIEW.yaw; // вверх радара — вверх экрана в любом виде камеры (этап 13)
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S);
     g.save(); g.beginPath(); g.arc(R, R, R - 1, 0, 7); g.clip();
-    g.fillStyle = COL.water; g.fillRect(0, 0, S, S);
+    g.fillStyle = ins ? '#1a1024' : COL.water; g.fillRect(0, 0, S, S);
     g.translate(R, R); g.rotate(yaw); g.scale(k, k); g.translate(-hero.x, -hero.z);
     g.imageSmoothingEnabled = true;
-    g.drawImage(this.base, BOUNDS.x0, BOUNDS.z0, BOUNDS.x1 - BOUNDS.x0, BOUNDS.z1 - BOUNDS.z0);
+    if (ins) this.rooms(g, ins, blips); else g.drawImage(this.base, BOUNDS.x0, BOUNDS.z0, BOUNDS.x1 - BOUNDS.x0, BOUNDS.z1 - BOUNDS.z0);
     if (route && route.length > 1) { g.strokeStyle = '#ffe14a'; g.lineWidth = 5.5; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); g.moveTo(route[0][0], route[0][1]); for (let i = 1; i < route.length; i++) g.lineTo(route[i][0], route[i][1]); g.stroke(); }
     g.restore();
     // метки — в экранных координатах радара
@@ -72,6 +72,12 @@ export class Minimap {
     g.save(); g.translate(R, R); g.rotate(yaw + Math.PI - hero.a); const s = 7.5 * px;
     g.beginPath(); g.moveTo(0, -s * 1.25); g.lineTo(s * 0.85, s); g.lineTo(0, s * 0.45); g.lineTo(-s * 0.85, s); g.closePath();
     g.fillStyle = '#fff'; g.strokeStyle = '#2a1026'; g.lineWidth = 2 * px; g.fill(); g.stroke(); g.restore();
+  }
+  // план помещения (этап 30): комнаты, двери (запертые — красные), куда смотрит охрана
+  rooms(g, I, blips) {
+    const ox = 0, oz = 2400, P = I.P; for (const r of P.rooms) { g.fillStyle = r.open ? '#2f5f7a' : r.staff ? '#5a3f5e' : '#7d5a78'; g.fillRect(ox + r.x0, oz + r.z0, r.x1 - r.x0, r.z1 - r.z0); } g.strokeStyle = '#f0dcec'; g.lineWidth = 0.32; for (const s of P.segs) { if (s.pr && s.nr && s.pr.open && s.nr.open) continue; g.beginPath(); if (s.axis === 'x') { g.moveTo(ox + s.a, oz + s.at); g.lineTo(ox + s.b, oz + s.at); } else { g.moveTo(ox + s.at, oz + s.a); g.lineTo(ox + s.at, oz + s.b); } g.stroke(); }
+    for (const D of P.doors) { g.fillStyle = D.lock ? '#ff5a6a' : '#ffd890'; const w = D.w, e = 0.5; if (D.along === 'x') g.fillRect(ox + D.x - w / 2, oz + D.z - e / 2, w, e); else g.fillRect(ox + D.x - e / 2, oz + D.z - w / 2, e, w); }
+    for (const b of blips) if (b.cone) { g.fillStyle = 'rgba(255,230,170,0.35)'; g.beginPath(); g.moveTo(b.x, b.z); g.arc(b.x, b.z, 5, Math.PI / 2 - b.a - 0.6, Math.PI / 2 - b.a + 0.6); g.fill(); }
   }
   // точка холста карты паузы (в пикселях холста) → место в городе (этап 11: метка)
   // нажали вкладку карты: переключить часть города

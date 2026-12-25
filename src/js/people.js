@@ -438,6 +438,11 @@ export class People {
   // host — машина: host.seat(i) → {x, z, cy, k} (место в осях кузова) и host.seatObj() → её кузов (Object3D)
   addRider(host, i, o = {}) { const R = rng((o.seed || 4242 + this.riders.length * 31) >>> 0), rd = { host, i, look: o.look || randomLook(R, { ...o, hat: null, bag: null, glasses: false }), on: true, ph: R() * 20 }; this.riders.push(rd); return rd; }
   removeRider(rd) { const i = this.riders.indexOf(rd); if (i >= 0) this.riders.splice(i, 1); }
+  // на сколько подвинуть сидящего, чтобы таз пришёлся на середину стула (0.34.0): в движении «сидит» таз на 15–33 см позади точки человека; y — приподнять низкорослых до подушки
+  seatFix(look, top = 0.5) {
+    const T = this.folk && this.typeFor(look), C = clips.list.sit; if (!T || !C || !T.rp) return { k: 0.25, y: 0 };
+    sampleClip(C, 0, _q1, _h1); const sc = T.h * ((look && look.h) || 1); return { k: Math.min(0.4, Math.max(0, -(T.rp[T.hips * 3 + 2] + _h1[2] * T.hipY) * sc)), y: Math.min(0.1, Math.max(0, top + 0.05 - (T.rp[T.hips * 3 + 1] + _h1[1] * T.hipY) * sc)) };
+  }
   // человек сидит в салоне: клип «сидит», таз — на подушке сиденья; водитель (место 0) держит руль
   poseRider(host, i, look, ph, cx, cz, r2) {
     const S = host.seat(i), CL = clips.list; if (!S || !CL.sit || !this.types.length) return false;

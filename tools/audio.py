@@ -279,7 +279,7 @@ def build():
     # ---- голоса пассажиров: своя дорожка (игра качает её после старта), в начале та же метка
     # с этапа 11.3 — и английская дорожка: art/audio/voice-en.json → voice-en.mp3 (записи ve_*), в манифесте voice_en
     vc = cfg.get('voice')
-    for vlist, vfile, vpre, vkey in (('voice.json', 'voice.mp3', 'v_', 'voice'), ('voice-en.json', 'voice-en.mp3', 've_', 'voice_en'), ('street.json', 'street.mp3', 'vs_', 'street')):  # street — голоса улиц и магазинов (этап 29)
+    for vlist, vfile, vpre, vkey in (('voice.json', 'voice.mp3', 'v_', 'voice'), ('voice-en.json', 'voice-en.mp3', 've_', 'voice_en'), ('street.json', 'street.mp3', 'vs_', 'street'), ('heist.json', 'heist.mp3', 'vh_', 'heist')):  # street — голоса улиц и магазинов (этап 29)
       if vc and os.path.exists(os.path.join(A, vlist)):
         lines = json.load(open(os.path.join(A, vlist), encoding='utf8'))['lines']
         vt = [track[0].copy()]; pos = len(vt[0]); vman = {}; rows = []
@@ -438,7 +438,7 @@ def check():
         big = np.percentile(np.abs(np.diff(body)), 99.5)
         ok = jump <= typ * 1.5 and step <= max(big, 3.0)
         print(f"  петля {n:12s} {len(y) / SR:5.2f} с: скачок на шве {jump / max(typ, 1e-9):.2f} от обычного наибольшего, ступенька громкости {step:.1f} дБ (в самой записи обычно до {typ_step:.1f}, изредка до {big:.1f}) — {'норма' if ok else 'ПРОВЕРИТЬ'}"); bad += not ok
-    for vkey in ('voice', 'voice_en', 'street'):
+    for vkey in ('voice', 'voice_en', 'street', 'heist'):
       if man.get(vkey):
         VM = man[vkey]
         v = decode(os.path.join(OUT, VM['file']), 1)[:, 0]

@@ -5,6 +5,7 @@ import { MISSIONS } from './missions.js';
 import { ACTS, keyLabel } from './keys.js';
 import { CAM_MODES, CAM_NAMES } from './config.js';
 import { LANG, LANGS, loc } from './lang.js';
+import { CREW, ROLE, AP, INES_CUT, HEIST } from './heist.js';
 
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
 export const fmt$ = n => '$' + Math.round(n).toLocaleString(loc()).replace(/[  ]/g, ' ');
@@ -17,6 +18,9 @@ export const LOAD_TIPS = ['Вид камеры меняется клавишей
   'Под мостом на катере полиция теряет вас из виду', 'Свои заведения копят выручку, пока вы гуляете по городу',
   'Трамплины: за трюк — $500, а «Повтор прыжка» покажет его ещё раз в замедлении', 'Сорвалось дело — сразу после провала можно «Повторить дело»',
   'Сменить машину без свидетелей — верный способ уйти от погони', 'В отеле «Солана» игра сохраняется, а здоровье восстанавливается'];
+
+// портреты и виды на доске налётов — один лист 4 × 3 (этап 30): пять мест, Инес, шестеро из команды
+const HB = ['h1', 'h2', 'h3', 'h4', 'h5', 'ines', 'spark', 'otto', 'neon', 'tony', 'bruno', 'chico'], hbPos = (id, wide) => { const i = Math.max(0, HB.indexOf(id)), r = Math.floor(i / 4); return `background-position:${(i % 4) * 100 / 3}% ${wide ? [7.4, 50, 92.6][r] : r * 50}%`; }; /* wide — кадр 3 : 2 из квадратной клетки */
 
 export class UI {
   constructor(root, H) {
@@ -43,6 +47,8 @@ export class UI {
         <div class="h-speed" id="h-speed"><b id="h-kmh">0</b><span>км/ч</span></div>
         <div class="h-prog" id="h-prog"><span id="h-progt"></span><div><i id="h-progb"></i></div></div>
         <div class="h-prompt" id="hint"></div><div class="bubble" id="bubble"></div>
+        <div class="eye" id="eye"><svg viewBox="0 0 48 28"><path d="M2 14C9 4 16 1 24 1s15 3 22 13c-7 10-14 13-22 13S9 24 2 14z" fill="rgba(20,8,28,.85)" stroke="currentColor" stroke-width="2.4"/><circle cx="24" cy="14" r="8" fill="currentColor"/><circle cx="24" cy="14" r="3.6" fill="#140820"/></svg><i><b id="eye-b"></b></i><span id="eye-t"></span></div>
+        <div class="askbox" id="askbox"><b id="ask-who"></b><p id="ask-q"></p><div id="ask-a"></div><i><u id="ask-t"></u></i></div>
         <button class="pausebtn" data-a="pause" aria-label="Пауза"><i></i><i></i></button>
         <div class="benchbox" id="benchbox"><b>Проверка скорости</b><span id="bb-v"></span><em>около 50 с, ничего не нажимайте</em><button class="btn" data-a="benchstop">Отмена</button></div>
         <div class="xhair" id="xhair"><i></i><s></s></div><div class="scope" id="scope"><i></i><s></s><u></u></div><div class="wheel" id="wheel"></div><div class="call" id="call"><i>Звонок</i><b id="call-who"></b><span id="call-text"></span></div><div class="lockhint" id="lockhint">Щёлкните по игре — камера пойдёт за мышью</div>
@@ -52,7 +58,7 @@ export class UI {
           <button id="tb-brake" class="tb car">Тормоз</button><button id="tb-hand" class="tb car sm">Ручник</button><button id="tb-horn" class="tb car sm">Сигнал</button><button id="tb-dodge" class="tb sm">Перекат</button><button id="tb-cover" class="tb sm">Укрытие</button><button id="tb-jump" class="tb sm">Прыжок</button><button id="tb-throw" class="tb sm">Бросок</button></div></div>
       </div>`),
       $(`<div id="s-pause" class="scr dim"><div class="panel wide"><h2>Пауза</h2><div class="p-cols"><div class="p-map"><canvas id="bigmap" width="800" height="700"></canvas><div class="legend" id="legend"></div><div class="map-tip" id="map-tip"></div></div>
-        <div class="p-side"><div class="p-stats" id="p-stats"></div><button class="btn pri" data-a="resume">Продолжить</button><div class="p-row"><button class="btn" data-a="stats">Итоги</button><button class="btn" data-a="photo">Фото</button></div><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="menu">В главное меню</button></div></div></div></div>`),
+        <div class="p-side"><div class="p-stats" id="p-stats"></div><button class="btn pri" data-a="resume">Продолжить</button><button class="btn hide" id="p-habort" data-a="habort">Бросить налёт</button><div class="p-row"><button class="btn" data-a="stats">Итоги</button><button class="btn" data-a="photo">Фото</button></div><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="help">Управление</button><button class="btn" data-a="menu">В главное меню</button></div></div></div></div>`),
       $(`<div id="s-stats" class="scr dim"><div class="panel wide sx"><div class="sx-h"><h2>Итоги</h2><div class="sx-pct"><b id="sx-pct">0 %</b><span>игры пройдено</span></div></div>
         <div class="sx-cols"><div class="sx-col"><h3>Прогресс</h3><div class="sx-rows" id="sx-rows"></div><h3>Цифры</h3><div class="sx-nums" id="sx-nums"></div></div>
         <div class="sx-col"><h3>Награды <span id="sx-achn"></span></h3><div class="sx-ach" id="sx-ach"></div></div></div><button class="btn pri" data-a="statsback">Назад</button></div></div>`),
@@ -68,6 +74,9 @@ export class UI {
       $(`<div id="s-garage" class="scr"><div class="gpanel" id="garage-body"></div></div>`),
       $(`<div id="s-style" class="scr"><div class="gpanel" id="style-body"></div></div>`), // бутик (этап 19)
       $(`<div id="s-story" class="scr"><div class="story"><div class="st-sub" id="st-sub"></div><div class="st-who" id="st-who"></div><div class="st-text" id="st-text"></div><div class="st-btns"><button class="btn" data-a="storyno">Позже</button><button class="btn pri" data-a="storyok">За дело</button></div></div></div>`),
+      $(`<div id="s-scene" class="scr" data-a="scenenext"><div class="sc-bar t"></div><div class="sc-bar b"></div><div class="sc-box"><b id="sc-who"></b><p id="sc-text"></p></div><div class="sc-btns"><span id="sc-n"></span><button class="btn" data-a="sceneskip">Пропустить</button><button class="btn pri" data-a="scenenext">Дальше</button></div></div>`), // сцена с речью (этап 30)
+      $(`<div id="s-board" class="scr dim"><div class="panel wide hb" id="board-body"></div></div>`), // доска налётов (этап 30)
+      $(`<div id="s-loot" class="scr dim"><div class="panel hl" id="loot-body"></div></div>`), // делёж (этап 30)
       $(`<div id="s-pass" class="scr"><div class="pass"><div class="ps-top" id="ps-top">Дело сделано</div><div class="ps-title" id="ps-title"></div><div class="ps-sum" id="ps-sum"></div><div class="ps-text" id="ps-text"></div><button class="btn pri" data-a="passok">Дальше</button></div></div>`),
       $(`<div id="s-comic" class="scr" data-a="comicnext"><div class="cm"><div class="cm-title" id="cm-title"></div><div class="cm-frame" id="cm-frame"><img id="cm-img" alt="" draggable="false"><div class="cm-cap" id="cm-cap"></div></div><div class="cm-hint" id="cm-hint">Коснитесь — дальше</div></div></div>`),
       $(`<div id="s-replay" class="scr"><div class="rp-bar t"></div><div class="rp-bar b"></div><div class="rp-tag"><i></i>ПОВТОР</div><button class="rp-x" data-a="replayexit">Выйти<span class="kb"> · Esc</span></button></div>`),
@@ -85,8 +94,8 @@ export class UI {
   show(name) {
     this.state = name; if (this.H.onShow) this.H.onShow(name);
     for (const s of this.root.querySelectorAll('.scr')) s.classList.toggle('on', s.id === 's-' + name);
-    this.el('hud').classList.toggle('off', !(name === 'play' || name === 'pause' || name === 'story' || name === 'pass' || name === 'dead' || name === 'shop' || name === 'arcade' || name === 'comic'));
-    this.el('hud').classList.toggle('quiet', name !== 'play');
+    this.el('hud').classList.toggle('off', !(name === 'play' || name === 'pause' || name === 'story' || name === 'pass' || name === 'dead' || name === 'shop' || name === 'arcade' || name === 'comic' || name === 'scene'));
+    this.el('hud').classList.toggle('quiet', name !== 'play'); this.el('hud').classList.toggle('paused', name === 'pause');
   }
   // проверка скорости (этап 1): окно поверх игры, ход проверки и итог
   benchShow(on) { this.root.classList.toggle('bench', on); }
@@ -151,6 +160,31 @@ export class UI {
   place(text) { const e = this.el('h-place'); if (this._pl !== text) { this._pl = text; e.textContent = text || ''; } }
   // реплика над головой прохожего (этап 29): (x, y) — точка на экране, k — насколько видно; null — убрать
   bubble(text, x = 0, y = 0, k = 1) { const e = this.el('bubble'); if (!text) { if (this._bb) { this._bb = null; e.classList.remove('on'); } return; } if (this._bb !== text) { this._bb = text; e.textContent = text; e.classList.add('on'); } const W = innerWidth, m = Math.min(130, W * 0.3); e.style.transform = `translate(${Math.round(Math.max(m, Math.min(W - m, x)))}px,${Math.round(Math.max(90, y))}px) translate(-50%,-100%)`; e.style.opacity = Math.min(1, 0.35 + k * 1.2).toFixed(2); }
+  // ---- большие налёты (этап 30) ----
+  // видит ли охрана: глаз и шкала; null — убрать
+  eye(w) {
+    const e = this.$eye || (this.$eye = this.el('eye')); if (!w) { if (this._ey) { this._ey = null; e.classList.remove('on'); } return; } const k = Math.min(1, w.max || 0), n = Math.round(k * 25), st = k > 0.6 ? 'hot' : k > 0.02 ? 'warm' : w.outfit ? 'mask' : 'calm', key = st + n; if (this._ey === key) return; this._ey = key; e.className = 'eye on ' + st; this.el('eye-b').style.width = n * 4 + '%'; this.el('eye-t').textContent = st === 'calm' ? 'Вас не видят' : st === 'mask' ? 'Вы свой' : st === 'warm' ? 'Вас заметили' : 'Сейчас поднимут тревогу';
+  }
+  ask(A, col, sel = false) {
+    const e = this.el('askbox'); e.classList.toggle('on', !!A); if (!A) return; if (!sel) { const w = this.el('ask-who'); w.textContent = A.A.who; w.style.color = col || ''; this.el('ask-q').textContent = '«' + A.A.q + '»'; this.el('ask-a').innerHTML = A.o.map((o, i) => `<button data-a="askpick" data-i="${i}"><em>${i + 1}</em><span>${o.t}</span></button>`).join(''); } [...this.el('ask-a').children].forEach((b, i) => b.classList.toggle('sel', i === A.sel));
+  }
+  askTime(k) { this.el('ask-t').style.width = Math.round(k * 100) + '%'; }
+  scene(who, text, col, n) { const w = this.el('sc-who'); w.textContent = who; w.style.color = col || ''; this.el('sc-text').textContent = text; this.el('sc-n').textContent = n || ''; }
+  board(hs) {
+    const L = hs.boardData(), s = hs.sel, q = L.find(o => o.H.id === s.id), H = q.H, C = q.cur, sh = hs.shares(s.crew), got = q.done ? Object.keys(q.done).length : 0;
+    const pol = L.map((o, i) => `<button class="hb-p${o.H.id === s.id ? ' on' : ''}${o.lock ? ' lock' : ''}${o.done ? ' done' : ''}" style="--r:${[-2.2, 1.4, -1, 2, -1.6][i]}deg" data-a="hpick" data-k="id" data-v="${o.H.id}"><i style="${hbPos(o.H.id, true)}"></i><b>${o.H.title}</b>${o.lock ? '<u>Закрыто</u>' : o.cur ? '<u class="go">В работе</u>' : o.done ? '<u class="ok">Сделано</u>' : ''}</button>`).join('');
+    const ap = Object.entries(AP).map(([k, a]) => `<button class="hb-a${s.ap === k ? ' on' : ''}" data-a="hpick" data-k="ap" data-v="${k}"><b>${a.name}</b><span>${H.how[k]}</span><em>${q.done && q.done[k] ? 'уже так делали' : a.note}</em></button>`).join('');
+    const crew = Object.entries(CREW).map(([r, T]) => `<div class="hb-r"><h4>${ROLE[r]}</h4><div>${Object.entries(T).map(([id, m]) => `<button class="hb-c${s.crew[r] === id ? ' on' : ''}" data-a="hpick" data-k="${r}" data-v="${id}"><i style="${hbPos(id)}"></i><div><b>${m.name}</b><em>доля ${m.cut} %</em><span>${m.skill}</span></div></button>`).join('')}</div></div>`).join('');
+    const prep = ['scout', s.ap].map(k => { const ok = C && (k === 'scout' || C.ap === s.ap) && C.prep[k]; return `<li class="${ok ? 'ok' : ''}">${H.prep[k].title}</li>`; }).join(''), same = C && C.ap === s.ap, pay = Math.round(H.prize.val * (q.done ? HEIST.again : 1) * sh.me / 1000) * 10;
+    this.el('board-body').innerHTML = `<div class="hb-h"><h2>Доска налётов</h2><span>${q.n} из ${L.length} сделано</span><button class="btn sm" data-a="hclose">Закрыть</button></div><div class="hb-ps">${pol}</div>
+      <div class="hb-b"><div class="hb-l"><h3>${H.title}</h3><div class="hb-pl">${H.place}</div><p>${H.about}</p><div class="hb-as">${ap}</div></div>
+      <div class="hb-m"><div class="hb-crew">${crew}</div></div></div>
+      <div class="hb-f"><ul>${prep}</ul><div class="hb-s"><span>Ваша доля</span><b>${sh.me} %</b><em>Инес ${INES_CUT} %, команда ${sh.all - INES_CUT} %</em></div><div class="hb-s"><span>Вам не меньше</span><b>${fmt$(pay)}</b><em>${q.best ? `лучший раз: ${fmt$(q.best)}` : 'и всё, что влезет в сумку'}</em></div>
+      <div class="hb-go">${C ? '<button class="btn" data-a="hdrop">Отложить дело</button>' : ''}<button class="btn pri" data-a="htake" ${q.lock || q.cool ? 'disabled' : ''}>${q.lock ? q.lock : q.cool ? 'Место ещё гудит' : same ? 'Обновить команду' : got ? 'Взяться снова' : 'Взяться за дело'}</button></div></div>`; if (this.state !== 'board') this.show('board');
+  }
+  loot(r, done) {
+    this._loot = done; const row = (n, v, c = '') => `<div class="${c}"><span>${n}</span><b>${v < 0 ? '−' : ''}${fmt$(Math.abs(v))}</b></div>`; this.el('loot-body').innerHTML = `<div class="ps-top">${AP[r.ap].name}</div><h2>${r.H.title}</h2><div class="hl-rows">${r.rows.filter(q => q[1]).map(q => row(q[0], q[1])).join('')}${row('Всего', r.total, 'sum')}${r.team.map(t => row(`${t[0]}: ${t[1]} %`, t[2], 'cut')).join('')}${row('Ваша доля', r.me, 'me')}</div><button class="btn pri" data-a="lootok">Забрать</button>`; this.show('loot');
+  }
   prompt(text) { const e = this.el('hint'); if (this._pr !== text) { this._pr = text; e.textContent = text || ''; e.classList.toggle('on', !!text); } }
   progress(label, k) { const e = this.el('h-prog'); e.classList.toggle('on', label != null); if (label != null) { this.el('h-progt').textContent = label; this.el('h-progb').style.width = Math.round(Math.max(0, Math.min(1, k)) * 100) + '%'; } }
   objective(text, flash) { const e = this.el('h-obj'); this.el('h-objt').textContent = text || ''; e.classList.toggle('on', !!text); if (flash && text) { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } }
@@ -207,6 +241,7 @@ export class UI {
     const st = S.stats, m = Math.min(S.mission, MISSIONS.length);
     this.el('p-stats').innerHTML = `<div><span>Пройдено</span><b>${pct} %</b></div><div><span>Наличные</span><b>${fmt$(S.money)}</b></div><div><span>Сюжет</span><b>${m} из ${MISSIONS.length}</b></div><div><span>Налётов</span><b>${st.robs}</b></div><div><span>Добыча</span><b>${fmt$(st.loot)}</b></div><div><span>Угнано машин</span><b>${st.cars}</b></div><div><span>Сдано на экспорт</span><b>${st.exported}</b></div><div><span>Задержан / погиб</span><b>${st.busted} / ${st.wasted}</b></div><div><span>Розыск</span><b>${stars ? '★'.repeat(stars) : 'нет'}</b></div>`;
     this.el('legend').innerHTML = legend.map(([c, l, n]) => `<span><i style="background:${c}">${l}</i>${n}</span>`).join('');
+    this.el('p-habort').classList.toggle('hide', !this.inHeist); // посреди налёта можно уйти: дело останется с последней точки (этап 30)
     this.el('map-tip').textContent = this.touch ? 'Коснитесь карты — метка: к ней лягут стрелки. Ещё раз рядом — убрать' : 'Щёлкните по карте — метка: к ней лягут стрелки. Ещё раз рядом — убрать';
     this.show('pause');
   }

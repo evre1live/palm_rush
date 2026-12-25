@@ -381,7 +381,7 @@ export class Shops {
     H.cols = k.cols.map(c => c[0] === 'seg' ? addSeg(c[1], c[2], c[3], c[4], c[5], c[6]) : c[0] === 'circle' ? addCircle(c[1], c[2], c[3], c[4]) : addRect(c[1], c[2], c[3], c[4], c[5]));
     // люди: продавец и гости; ночью и рано утром гостей меньше
     H.people = []; const night = g.night > 0.6, R = rng(H.seed * 31 + Math.floor(g.S.time / 90)); for (const s of k.staff) {
-      if (s.role === 'guest' && R() < (night ? 0.5 : 0.18)) continue; const p = g.people.add({ x: s.x, z: s.z, a: s.a, y: H.y + FLOOR + (s.y || 0), look: s.look || randomLook(R, { hat: null }), seed: R.int(1, 1e8), pose: s.sit ? 'sit' : 'stand' }); if (!p) continue;
+      if (s.role === 'guest' && R() < (night ? 0.5 : 0.18)) continue; const look = s.look || randomLook(R, { hat: null }), F = s.sit ? g.people.seatFix(look) : { k: 0, y: 0 }, p = g.people.add({ x: s.x + Math.sin(s.a) * F.k, z: s.z + Math.cos(s.a) * F.k, a: s.a, y: H.y + FLOOR + (s.y || 0) + F.y, look, seed: R.int(1, 1e8), pose: s.sit ? 'sit' : 'stand' }); if (!p) continue;
       p.static = true; p.role = s.role; p.home = { x: s.x, z: s.z, a: s.a }; p.acts = s.role === 'seller' ? ['relax', 'look', 'fold', 'relax'] : ['look', 'relax', 'call', 'relax']; p.dirty = true; H.people.push(p);
     }
     this.rob = null; this.foe = null; this.hideSign(H, true); this.see(true); return H;

@@ -165,7 +165,7 @@ export class Engine {
   // молния (этап 11.10): на миг город заливает холодный свет — рассеянный и боковой; ночью вспышка заметнее
   setFlash(f) {
     const k = f * (0.7 + 2.6 * this.night);
-    this.hemi.intensity = PI * (1 + 3.2 * k); this.fill.intensity = PI * (1 + 5.5 * k);
+    const q = 1 - 0.86 * (this.dim || 0); this.hemi.intensity = PI * (1 + 3.2 * k) * q; this.fill.intensity = PI * (1 + 5.5 * k) * q; this.sun.intensity = PI * q; // dim — в помещении налёта погас свет (этап 30)
     this.sky.uni.uFlash.value = f;
   }
   // утренний туман (этап 11.10) в видах с перспективой: туман сцены ближе и светлее; в классике его рисует обработка кадра

@@ -74,9 +74,9 @@ export const bizOf = (id) => BIZ.find(b => b.id === id) || null;
 
 // ---------- итоги: из чего складываются «100 %» (вес — сколько процентов даёт раздел целиком) ----------
 export const PCT = [
-  { id: 'story', name: 'Сюжет', w: 40 }, { id: 'races', name: 'Уличные гонки', w: 6 }, { id: 'stunts', name: 'Трюки', w: 8 },
+  { id: 'story', name: 'Сюжет', w: 32 }, { id: 'races', name: 'Уличные гонки', w: 6 }, { id: 'stunts', name: 'Трюки', w: 8 },
   { id: 'flam', name: 'Фламинго', w: 8 }, { id: 'taxi', name: 'Такси: пассажиры', w: 4, need: 30 }, { id: 'amb', name: 'Скорая: больные', w: 4, need: 20 },
-  { id: 'list', name: 'Угон по списку', w: 6 }, { id: 'robs', name: 'Налёты: все точки', w: 6 }, { id: 'biz', name: 'Заведения и их дела', w: 15 },
+  { id: 'list', name: 'Угон по списку', w: 6 }, { id: 'robs', name: 'Налёты: все точки', w: 6 }, { id: 'biz', name: 'Заведения и их дела', w: 13 }, { id: 'heists', name: 'Большие налёты', w: 10 },
   { id: 'hq', name: 'Гараж «Палм Раш»', w: 3 },
 ];
 export const FULL_PRIZE = 25000; // за «100 %» — один раз

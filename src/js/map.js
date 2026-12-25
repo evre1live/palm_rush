@@ -199,7 +199,7 @@ export function islandAt(x, z) { for (const I of ISLANDS) if (x >= I.x0 && x <= 
 export function landAt(x, z) { for (const L of LANDS) if (x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1) return L; return null; }
 // сухой ли это песок (у пляжа дальний край уходит под воду)
 const landDry = (L, x) => L.surf !== 'sand' || x < L.x0 + L.dry + 3.5;
-export function isLand(x, z) { if (z < NZ) return northCode(x, z) !== 0; if (islandAt(x, z) || onBridge(x, z)) return true; const L = landAt(x, z); return !!L && landDry(L, x); }
+export function isLand(x, z) { if (z > 1500) return inSpace(x, z); if (z < NZ) return northCode(x, z) !== 0; if (islandAt(x, z) || onBridge(x, z)) return true; const L = landAt(x, z); return !!L && landDry(L, x); }
 function islSurface(I, x, z) {
   const zr0 = HZ[I.j0] - hhw(I.j0), zr1 = HZ[I.j1] + hhw(I.j1), xr0 = VX[I.i0] - vhw(I.i0), xr1 = VX[I.i1] + vhw(I.i1);
   if (z > zr0 && z < zr1) for (let i = I.i0; i <= I.i1; i++) if (Math.abs(x - VX[i]) < vhw(i)) return 'road';
@@ -210,7 +210,11 @@ function islSurface(I, x, z) {
   return 'walk';
 }
 // 'road' | 'walk' | 'block' | 'sand' | 'yard' | 'wood' | 'water'
+// отдельные помещения (этап 30, inside.js): стоят далеко за краем карты, z > 1500; пока герой внутри, там ровный пол
+let SPACE = null; export function setSpace(b) { SPACE = b; }
+export const inSpace = (x, z) => z > 1500 && SPACE !== null && x > SPACE.x0 && x < SPACE.x1 && z > SPACE.z0 && z < SPACE.z1;
 export function surface(x, z) {
+  if (z > 1500) return inSpace(x, z) ? 'walk' : 'water';
   if (z < NZ) return NS[northCode(x, z)];
   const I = islandAt(x, z);
   if (I) return islSurface(I, x, z);
@@ -220,6 +224,7 @@ export function surface(x, z) {
 }
 // скруглённые углы тротуаров: точка в угловой клетке ближе к перекрёстку, чем дуга, считается дорогой
 export function surfaceR(x, z) {
+  if (z > 1500) return inSpace(x, z) ? 'walk' : 'water';
   if (z < NZ) return NS[northCode(x, z)];
   const s = surface(x, z);
   if (s !== 'walk') return s;
@@ -250,7 +255,7 @@ export function seabed(x, z) { const L = landAt(x, z); return L && L.surf === 's
 export function floorY(x, z, y) { const s = surface(x, z); if (s !== 'water') return groundY(x, z, y); return seabed(x, z); }
 export function wadable(x, z) { return surface(x, z) !== 'water' || floorY(x, z) > WATER_Y - WADE; }
 // под ногами море — мосты над водой не в счёт (пловец и катер проходят под пролётами)
-export function seaAt(x, z) { if (z < NZ) return !northLand(x, z); if (islandAt(x, z)) return false; const L = landAt(x, z); return !(L && landDry(L, x)); }
+export function seaAt(x, z) { if (z > 1500) return !inSpace(x, z); if (z < NZ) return !northLand(x, z); if (islandAt(x, z)) return false; const L = landAt(x, z); return !(L && landDry(L, x)); }
 // опоры мостов в воде (как их ставит bridges.js: через 30–34 м, шире полотна на полтора метра) — для катеров и пловцов;
 // это не препятствия на суше: машины по мосту едут поверх них
 let _pil = null;
@@ -619,6 +624,7 @@ export function northArea(x, z) {
   return north ? (x < 56 ? 'Холмы Кондора' : 'Сансет-Хайтс') : x < -170 ? 'Пальмера' : x < 48 ? 'Каньон' : 'Гитарный квартал';
 }
 export function districtAt(x, z) {
+  if (z > 1500) return '';
   if (z < NZ) return northArea(x, z);
   const L = landAt(x, z); if (L && !islandAt(x, z)) return L.id === 'port' || L.id === 'dock' ? 'Порт' : L.id === 'beach' ? 'Пляж' : L.id === 'pier' ? 'Пирс' : 'Марина';
   const b = onBridge(x, z); if (b && !islandAt(x, z)) return b.name[0].toUpperCase() + b.name.slice(1);

@@ -1,0 +1,1514 @@
+{
+ "model": "eleven_v4",
+ "note": "Голоса больших налётов (этап 30): только английские, в обеих языковых версиях; ru — подпись. Каждый актёр записан одним-тремя кусками, cut — где в них реплика (с). Холст ElevenLabs «PALM RUSH — большие налёты (этап 30)» KSNdq4WFJ1topPejquSQ.",
+ "lines": [
+  {
+   "id": "i_call",
+   "who": "ines",
+   "src": "vh_ines1-1.mp3",
+   "cut": [
+    0.04,
+    9.44
+   ],
+   "text": "Rico Valdez? My name is Inés Vega. I have five jobs that nobody in this town could pull off. Solana Hotel, room twenty-six. Come alone.",
+   "ru": "Рико Вальдес? Меня зовут Инес Вега. У меня пять дел, которые в этом городе никому не по зубам. Отель «Солана», номер двадцать шесть. Приходи один.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "a_1",
+   "who": "ines",
+   "src": "vh_ines1-1.mp3",
+   "cut": [
+    10.54,
+    20.33
+   ],
+   "text": "Magnus Crowe. His company guards half this city: the gallery, the precinct, the money. His own he keeps under the casino, in a vault called Leviathan.",
+   "ru": "Магнус Кроу. Его фирма охраняет полгорода: галерею, участок, деньги. А своё он держит под казино, в хранилище «Левиафан».",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "a_4",
+   "who": "ines",
+   "src": "vh_ines1-1.mp3",
+   "cut": [
+    21.11,
+    24.87
+   ],
+   "text": "I need someone who walks out alive. I hear you make a habit of it.",
+   "ru": "Мне нужен тот, кто выйдет оттуда живым. Говорят, у тебя это вошло в привычку.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "b1_1",
+   "who": "ines",
+   "src": "vh_ines1-1.mp3",
+   "cut": [
+    25.66,
+    32.58
+   ],
+   "text": "We start with a bird. The Golden Flamingo, Obscura Gallery. Inside it is the key to Leviathan’s service doors.",
+   "ru": "Начнём с птички. «Золотой фламинго», галерея «Обскура». Внутри — ключ от служебных дверей «Левиафана».",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "b1_t",
+   "who": "ines",
+   "src": "vh_ines1-1.mp3",
+   "cut": [
+    33.41,
+    39.08
+   ],
+   "text": "There’s a party tonight. White suit, a few kind words about art, and you swap the bird when the lights go out.",
+   "ru": "Сегодня там приём. Наденешь белый костюм, похвалишь картины и подменишь птицу, когда погаснет свет.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "o1_1",
+   "who": "ines",
+   "src": "vh_ines1-1.mp3",
+   "cut": [
+    39.83,
+    43.62
+   ],
+   "text": "There it is. The key. Crowe thinks some collector robbed him.",
+   "ru": "Вот он, ключ. Кроу думает, что его обокрал какой-то коллекционер.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "o1_3",
+   "who": "ines",
+   "src": "vh_ines1-1.mp3",
+   "cut": [
+    44.4,
+    47.88
+   ],
+   "text": "The bird stays here. It’s the only one who doesn’t ask questions.",
+   "ru": "Птица останется здесь. Она одна не задаёт вопросов.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "b2_1",
+   "who": "ines",
+   "src": "vh_ines1-1.mp3",
+   "cut": [
+    48.27,
+    54.54
+   ],
+   "text": "The Leviathan blueprints are in an evidence room. Inside a police station. I know. I know.",
+   "ru": "Чертежи «Левиафана» лежат в хранилище вещдоков. В полицейском участке. Знаю, знаю.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "b2_t",
+   "who": "ines",
+   "src": "vh_ines1-1.mp3",
+   "cut": [
+    55.2,
+    61.85
+   ],
+   "text": "The uniform will suit you. Tony plays your prisoner. His name is Johnny Doe. Remember it, they will ask.",
+   "ru": "Форма тебе пойдёт. Тони сыграет задержанного: его зовут Джонни Доу. Запомни — спросят.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "b3_1",
+   "who": "ines",
+   "src": "vh_ines1-1.mp3",
+   "cut": [
+    62.38,
+    66.73
+   ],
+   "text": "Only Crowe’s own armored trucks get near Leviathan. So we need one.",
+   "ru": "К «Левиафану» подпускают только броневики самого Кроу. Значит, нам нужен один.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "b3_t",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    0.03,
+    6.73
+   ],
+   "text": "You’re a pickup crew. The password today is Pelican. Three stops, on schedule. Then don’t come back.",
+   "ru": "Вы — экипаж инкассаторов. Пароль дня — «пеликан». Три точки по расписанию, и не возвращайтесь.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "o3_2",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    7.74,
+    12.19
+   ],
+   "text": "Don’t get attached. We’re taking it back to the owner. Right to his door.",
+   "ru": "Не привязывайся. Мы вернём его хозяину — прямо к дверям.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "b4_1",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    13.0,
+    19.88
+   ],
+   "text": "One last thing: Crowe’s ring. Its seal opens Leviathan. He only takes it off on his yacht, in his cabin.",
+   "ru": "Последнее — перстень Кроу. Его печать открывает «Левиафан». Снимает он его только на яхте, в своей каюте.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "b4_t",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    20.64,
+    26.72
+   ],
+   "text": "You’re a waiter. If Crowe asks about the wine, it’s a seventy-eight. Not an eighty. A seventy-eight.",
+   "ru": "Ты официант. Если Кроу спросит про вино — семьдесят восьмой год. Не восьмидесятый. Семьдесят восьмой.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "o4_3",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    27.47,
+    31.41
+   ],
+   "text": "He knows. Good. Now he’s the one in a hurry, not us.",
+   "ru": "Он знает. Тем лучше: торопиться будет он, а не мы.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "b5_1",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    32.04,
+    40.07
+   ],
+   "text": "The key. The plans. The truck. The seal. All that’s left is to walk in and take what Crowe stole from this whole city.",
+   "ru": "Ключ. Чертежи. Броневик. Печать. Осталось войти и забрать то, что Кроу украл у всего города.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "z_4",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    40.9,
+    43.04
+   ],
+   "text": "That’s it, then. What now, Valdez?",
+   "ru": "Вот и всё. Что теперь, Вальдес?",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_in",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    43.55,
+    45.65
+   ],
+   "text": "I’m on the line. No heroics.",
+   "ru": "Я на связи. Не геройствуй.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_walk",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    46.19,
+    49.35
+   ],
+   "text": "Walk. Don’t run. Guests don’t run.",
+   "ru": "Иди спокойно. Гости не бегают.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_got",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    49.9,
+    51.86
+   ],
+   "text": "You’ve got it! Now get out.",
+   "ru": "Есть! Теперь на выход.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_calm",
+   "who": "ines",
+   "src": "vh_ines2-1.mp3",
+   "cut": [
+    52.36,
+    56.08
+   ],
+   "text": "Beautiful. Now walk, slowly, to the door.",
+   "ru": "Отлично. А теперь — медленно — к двери.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_loud",
+   "who": "ines",
+   "src": "vh_ines3-1.mp3",
+   "cut": [
+    0.03,
+    3.34
+   ],
+   "text": "You’ve been made! Plan B: fast and loud!",
+   "ru": "Тебя заметили! План «Б»: быстро и громко!",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_min",
+   "who": "ines",
+   "src": "vh_ines3-1.mp3",
+   "cut": [
+    4.84,
+    6.39
+   ],
+   "text": "Police in one minute!",
+   "ru": "Полиция будет через минуту!",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_swat",
+   "who": "ines",
+   "src": "vh_ines3-1.mp3",
+   "cut": [
+    7.19,
+    8.83
+   ],
+   "text": "SWAT is coming! Move!",
+   "ru": "Спецназ на подходе! Уходите!",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_swat2",
+   "who": "ines",
+   "src": "vh_ines3-1.mp3",
+   "cut": [
+    10.13,
+    12.61
+   ],
+   "text": "Boats inbound! Get off that yacht!",
+   "ru": "К яхте идут катера! Уходите!",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_keys",
+   "who": "ines",
+   "src": "vh_ines3-1.mp3",
+   "cut": [
+    13.51,
+    16.13
+   ],
+   "text": "You have the keys. The truck is in the garage.",
+   "ru": "Ключи у тебя. Броневик — в гараже.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_near",
+   "who": "ines",
+   "src": "vh_ines3-1.mp3",
+   "cut": [
+    16.87,
+    18.63
+   ],
+   "text": "Careful. He’s close.",
+   "ru": "Осторожно, он рядом.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_time",
+   "who": "ines",
+   "src": "vh_ines3-1.mp3",
+   "cut": [
+    19.52,
+    21.03
+   ],
+   "text": "You’re running out of time!",
+   "ru": "Время выходит!",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_clean",
+   "who": "ines",
+   "src": "vh_ines3-1.mp3",
+   "cut": [
+    21.79,
+    25.18
+   ],
+   "text": "Not a single shot fired. Now that’s what I like.",
+   "ru": "Ни одного выстрела. Вот это я понимаю.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "i_retry",
+   "who": "ines",
+   "src": "vh_ines3-1.mp3",
+   "cut": [
+    26.08,
+    28.28
+   ],
+   "text": "Breathe. We go again from here.",
+   "ru": "Дыши. Начнём отсюда ещё раз.",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "g_go",
+   "who": "ines",
+   "src": "vh_ines3-1.mp3",
+   "cut": [
+    28.97,
+    30.34
+   ],
+   "text": "Go, go, go!",
+   "ru": "Пошли, пошли, пошли!",
+   "voice": "Olivia - English Latino",
+   "voice_id": "DFsSziEcElk6CchtHxRP"
+  },
+  {
+   "id": "a_2",
+   "who": "otto",
+   "src": "vh_otto-1.mp3",
+   "cut": [
+    0.07,
+    5.13
+   ],
+   "text": "I built the lock for it. And I promised myself I would open it one day.",
+   "ru": "Я делал для него замок. И пообещал себе однажды его открыть.",
+   "voice": "Beezle Wheezelby",
+   "voice_id": "BBfN7Spa3cqLPH1xAS22"
+  },
+  {
+   "id": "b2_2",
+   "who": "otto",
+   "src": "vh_otto-1.mp3",
+   "cut": [
+    5.75,
+    11.38
+   ],
+   "text": "They took them from me twenty-two years ago. Along with my best thermos.",
+   "ru": "Их забрали у меня двадцать два года назад. Вместе с моим лучшим термосом.",
+   "voice": "Beezle Wheezelby",
+   "voice_id": "BBfN7Spa3cqLPH1xAS22"
+  },
+  {
+   "id": "o2_1",
+   "who": "otto",
+   "src": "vh_otto-1.mp3",
+   "cut": [
+    11.81,
+    16.67
+   ],
+   "text": "My blueprints! Even the coffee stain is still here. And my thermos?",
+   "ru": "Мои чертежи! Даже пятно от кофе на месте. А термос?",
+   "voice": "Beezle Wheezelby",
+   "voice_id": "BBfN7Spa3cqLPH1xAS22"
+  },
+  {
+   "id": "b5_2",
+   "who": "otto",
+   "src": "vh_otto-1.mp3",
+   "cut": [
+    17.22,
+    22.44
+   ],
+   "text": "It’s a time lock. It stays open for two minutes. After that, not until morning.",
+   "ru": "Замок с часами. Он откроется на две минуты. Потом — только утром.",
+   "voice": "Beezle Wheezelby",
+   "voice_id": "BBfN7Spa3cqLPH1xAS22"
+  },
+  {
+   "id": "b5_q",
+   "who": "otto",
+   "src": "vh_otto-1.mp3",
+   "cut": [
+    23.0,
+    30.83
+   ],
+   "text": "Through the laundry, past the count room. Quietly. I waited thirty years for her. Don’t scare her off.",
+   "ru": "Через прачечную, мимо пересчёта. Тихо. Я тридцать лет жду, не спугни мне её.",
+   "voice": "Beezle Wheezelby",
+   "voice_id": "BBfN7Spa3cqLPH1xAS22"
+  },
+  {
+   "id": "o_open",
+   "who": "otto",
+   "src": "vh_otto-1.mp3",
+   "cut": [
+    31.23,
+    35.37
+   ],
+   "text": "Easy… easy… there! She’s open.",
+   "ru": "Тише… тише… Есть! Открыто.",
+   "voice": "Beezle Wheezelby",
+   "voice_id": "BBfN7Spa3cqLPH1xAS22"
+  },
+  {
+   "id": "o_work",
+   "who": "otto",
+   "src": "vh_otto-1.mp3",
+   "cut": [
+    35.7,
+    39.84
+   ],
+   "text": "Locks don’t like noise. And this, I must say, is noisy.",
+   "ru": "Замки не любят шум. А тут, прямо скажем, шумно.",
+   "voice": "Beezle Wheezelby",
+   "voice_id": "BBfN7Spa3cqLPH1xAS22"
+  },
+  {
+   "id": "o_lev",
+   "who": "otto",
+   "src": "vh_otto-1.mp3",
+   "cut": [
+    40.28,
+    43.95
+   ],
+   "text": "Leviathan is open. Hello, beautiful.",
+   "ru": "«Левиафан» открыт. Здравствуй, моя красавица.",
+   "voice": "Beezle Wheezelby",
+   "voice_id": "BBfN7Spa3cqLPH1xAS22"
+  },
+  {
+   "id": "o_stuck",
+   "who": "otto",
+   "src": "vh_otto-1.mp3",
+   "cut": [
+    44.56,
+    46.87
+   ],
+   "text": "It’s jammed! Cover me, one moment!",
+   "ru": "Заклинило! Прикройте, я сейчас!",
+   "voice": "Beezle Wheezelby",
+   "voice_id": "BBfN7Spa3cqLPH1xAS22"
+  },
+  {
+   "id": "a_3",
+   "who": "rico",
+   "src": "vh_rico-1.mp3",
+   "cut": [
+    0.13,
+    2.18
+   ],
+   "text": "So what do you need me for?",
+   "ru": "И зачем вам я?",
+   "voice": "Cesar - Natural",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl"
+  },
+  {
+   "id": "b1_2",
+   "who": "rico",
+   "src": "vh_rico-1.mp3",
+   "cut": [
+    3.09,
+    6.89
+   ],
+   "text": "A key inside a bird. He couldn’t just use a doormat?",
+   "ru": "Ключ в птице. А просто под коврик положить нельзя было?",
+   "voice": "Cesar - Natural",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl"
+  },
+  {
+   "id": "o1_2",
+   "who": "rico",
+   "src": "vh_rico-1.mp3",
+   "cut": [
+    7.76,
+    8.62
+   ],
+   "text": "And the bird?",
+   "ru": "А птицу куда?",
+   "voice": "Cesar - Natural",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl"
+  },
+  {
+   "id": "o4_2",
+   "who": "rico",
+   "src": "vh_rico-1.mp3",
+   "cut": [
+    9.39,
+    11.36
+   ],
+   "text": "Get in line, Mister Crowe.",
+   "ru": "Встаньте в очередь, мистер Кроу.",
+   "voice": "Cesar - Natural",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl"
+  },
+  {
+   "id": "b5_3",
+   "who": "rico",
+   "src": "vh_rico-1.mp3",
+   "cut": [
+    12.1,
+    15.07
+   ],
+   "text": "Two minutes? Last time I only needed one.",
+   "ru": "Две минуты? В прошлый раз мне хватило одной.",
+   "voice": "Cesar - Natural",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl"
+  },
+  {
+   "id": "z_5",
+   "who": "rico",
+   "src": "vh_rico-1.mp3",
+   "cut": [
+    15.86,
+    19.96
+   ],
+   "text": "Now? Breakfast. Mister Crowe is paying.",
+   "ru": "Теперь завтрак. Платит мистер Кроу.",
+   "voice": "Cesar - Natural",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl"
+  },
+  {
+   "id": "r_in",
+   "who": "rico",
+   "src": "vh_rico-1.mp3",
+   "cut": [
+    20.91,
+    23.39
+   ],
+   "text": "I’m in. Quiet as a library.",
+   "ru": "Я внутри. Тихо, как в библиотеке.",
+   "voice": "Cesar - Natural",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl"
+  },
+  {
+   "id": "r_in2",
+   "who": "rico",
+   "src": "vh_rico-1.mp3",
+   "cut": [
+    24.28,
+    27.88
+   ],
+   "text": "I’m in the police garage. My mother would never believe it.",
+   "ru": "Я в полицейском гараже. Мама бы не поверила.",
+   "voice": "Cesar - Natural",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl"
+  },
+  {
+   "id": "r_in4",
+   "who": "rico",
+   "src": "vh_rico-1.mp3",
+   "cut": [
+    28.68,
+    31.16
+   ],
+   "text": "I’m on board. My shoes are squeaking.",
+   "ru": "Поднялся на борт. Ботинки хлюпают.",
+   "voice": "Cesar - Natural",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl"
+  },
+  {
+   "id": "r_in5",
+   "who": "rico",
+   "src": "vh_rico-1.mp3",
+   "cut": [
+    32.13,
+    34.66
+   ],
+   "text": "Smells like detergent and big money.",
+   "ru": "Пахнет порошком и большими деньгами.",
+   "voice": "Cesar - Natural",
+   "voice_id": "YYLNrMI7rzncoqV0oSMl"
+  },
+  {
+   "id": "b1_q",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    0.07,
+    7.13
+   ],
+   "text": "At night it’s cameras, lasers and five bored guards. I’ll put the cameras to sleep. The guards are all yours.",
+   "ru": "Ночью там камеры, лазеры и пятеро скучающих охранников. Камеры усыплю я. Охранники — твои.",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "o2_2",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    7.77,
+    12.87
+   ],
+   "text": "Ten feet of steel and a time lock. Otto, you old romantic.",
+   "ru": "Три метра стали и замок с часами. Отто, да ты романтик.",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "b3_q",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    13.53,
+    18.63
+   ],
+   "text": "The keys are in dispatch, hanging on a nail. Eight locks, four cameras, and a nail.",
+   "ru": "Ключи висят в диспетчерской, на гвоздике. Восемь замков, три камеры — и гвоздик.",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "b4_q",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    19.31,
+    25.34
+   ],
+   "text": "The water’s warm, the sharks are full. Up the stern, along the side deck. And don’t clink.",
+   "ru": "Вода тёплая, акулы сытые. С кормы — по боковой палубе, и не звякай.",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "b5_t",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    26.06,
+    31.94
+   ],
+   "text": "We’re Crowe’s own technicians. Surprise alarm test. Everybody’s annoyed, nobody makes the call.",
+   "ru": "Мы — техники Кроу. Внезапная проверка тревоги. Все злятся, все терпят, никто не звонит.",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "s_cams",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    32.58,
+    34.64
+   ],
+   "text": "Cameras are asleep. Not for long!",
+   "ru": "Камеры спят. Ненадолго!",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "s_lasers",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    35.31,
+    38.3
+   ],
+   "text": "The panel is ours. No more lasers.",
+   "ru": "Щит наш. Лазеров больше нет.",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "s_dark",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    38.8,
+    41.62
+   ],
+   "text": "Lights out in three, two… now!",
+   "ru": "Свет гаснет… сейчас!",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "s_done",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    42.28,
+    45.17
+   ],
+   "text": "Done. Door’s open, and nobody knows.",
+   "ru": "Готово. Дверь открыта, никто не знает.",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "s_test",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    45.8,
+    51.69
+   ],
+   "text": "Attention, alarm test. All posts, report to assembly. I love this job.",
+   "ru": "Внимание, проверка тревоги. Всем постам — на построение. Обожаю эту работу.",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "s_wake",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    52.28,
+    53.57
+   ],
+   "text": "Cameras are back up!",
+   "ru": "Камеры проснулись!",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "s_work",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    54.1,
+    56.22
+   ],
+   "text": "Almost there! Keep them off me!",
+   "ru": "Ещё чуть-чуть! Не пускайте их!",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "s_stuck",
+   "who": "spark",
+   "src": "vh_spark-1.mp3",
+   "cut": [
+    56.82,
+    58.84
+   ],
+   "text": "It’s stuck! Give me a second!",
+   "ru": "Заело! Дайте мне секунду!",
+   "voice": "Caty - Droll, Wry and Dry",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc"
+  },
+  {
+   "id": "b3_2",
+   "who": "neon",
+   "src": "vh_neon-1.mp3",
+   "cut": [
+    0.03,
+    6.66
+   ],
+   "text": "An armored truck? It takes a week to hit fifty! Fine. I’ll take it.",
+   "ru": "Броневик? Он же разгоняется неделю! Ладно. Беру.",
+   "voice": "Lisa - Sassy & Southern",
+   "voice_id": "0Dvipv2dq3aPxwjmdIBO"
+  },
+  {
+   "id": "o3_1",
+   "who": "neon",
+   "src": "vh_neon-1.mp3",
+   "cut": [
+    7.66,
+    13.57
+   ],
+   "text": "It’s ugly, it’s slow, and it smells like money. I think I’m in love.",
+   "ru": "Он уродливый, медленный и пахнет деньгами. Кажется, я влюбилась.",
+   "voice": "Lisa - Sassy & Southern",
+   "voice_id": "0Dvipv2dq3aPxwjmdIBO"
+  },
+  {
+   "id": "n_go",
+   "who": "neon",
+   "src": "vh_neon-1.mp3",
+   "cut": [
+    14.44,
+    17.1
+   ],
+   "text": "Get in, handsome. And hold on tight.",
+   "ru": "Садись, красавчик. И держись крепче.",
+   "voice": "Lisa - Sassy & Southern",
+   "voice_id": "0Dvipv2dq3aPxwjmdIBO"
+  },
+  {
+   "id": "n_swap",
+   "who": "neon",
+   "src": "vh_neon-1.mp3",
+   "cut": [
+    17.81,
+    20.22
+   ],
+   "text": "New car, new life. Let’s go.",
+   "ru": "Новая машина, новая жизнь. Поехали.",
+   "voice": "Lisa - Sassy & Southern",
+   "voice_id": "0Dvipv2dq3aPxwjmdIBO"
+  },
+  {
+   "id": "n_good",
+   "who": "neon",
+   "src": "vh_neon-1.mp3",
+   "cut": [
+    20.97,
+    23.74
+   ],
+   "text": "Nobody in the mirror. I’m almost disappointed.",
+   "ru": "Никого в зеркале. Я даже разочарована.",
+   "voice": "Lisa - Sassy & Southern",
+   "voice_id": "0Dvipv2dq3aPxwjmdIBO"
+  },
+  {
+   "id": "w_keys",
+   "who": "neon",
+   "src": "vh_neon-1.mp3",
+   "cut": [
+    24.34,
+    26.27
+   ],
+   "text": "Got the keys? I’m warming up the engine.",
+   "ru": "Ключи у тебя? Я уже грею мотор.",
+   "voice": "Lisa - Sassy & Southern",
+   "voice_id": "0Dvipv2dq3aPxwjmdIBO"
+  },
+  {
+   "id": "t_go",
+   "who": "tony",
+   "src": "vh_tony-1.mp3",
+   "cut": [
+    0.02,
+    2.13
+   ],
+   "text": "Jump in before I change my mind!",
+   "ru": "Прыгайте, пока я не передумал!",
+   "voice": "Valf - Young & Energetic",
+   "voice_id": "nNXPmxHfg9PtGzFxr9Zd"
+  },
+  {
+   "id": "t_swap",
+   "who": "tony",
+   "src": "vh_tony-1.mp3",
+   "cut": [
+    2.94,
+    6.38
+   ],
+   "text": "Switch cars! And please, somebody else drive.",
+   "ru": "Пересаживаемся! Только чур, веду не я.",
+   "voice": "Valf - Young & Energetic",
+   "voice_id": "nNXPmxHfg9PtGzFxr9Zd"
+  },
+  {
+   "id": "t_good",
+   "who": "tony",
+   "src": "vh_tony-1.mp3",
+   "cut": [
+    7.02,
+    10.81
+   ],
+   "text": "We lost them? We actually lost them? Ha!",
+   "ru": "Мы оторвались? Мы правда оторвались? Ха!",
+   "voice": "Valf - Young & Energetic",
+   "voice_id": "nNXPmxHfg9PtGzFxr9Zd"
+  },
+  {
+   "id": "t_jail",
+   "who": "tony",
+   "src": "vh_tony-1.mp3",
+   "cut": [
+    11.3,
+    14.08
+   ],
+   "text": "Officer, I’m innocent! Mostly.",
+   "ru": "Начальник, я невиновен! Почти.",
+   "voice": "Valf - Young & Energetic",
+   "voice_id": "nNXPmxHfg9PtGzFxr9Zd"
+  },
+  {
+   "id": "b1_f",
+   "who": "bruno",
+   "src": "vh_bruno-1.mp3",
+   "cut": [
+    0.12,
+    5.66
+   ],
+   "text": "We go in through the front. Loud. Ninety seconds, and we were never there.",
+   "ru": "Входим с улицы. Громко. Полторы минуты — и нас там нет.",
+   "voice": "Adam - American, Dark and Tough",
+   "voice_id": "IRHApOXLvnW57QJPQH2P"
+  },
+  {
+   "id": "b3_f",
+   "who": "bruno",
+   "src": "vh_bruno-1.mp3",
+   "cut": [
+    6.64,
+    10.17
+   ],
+   "text": "We crack their vault and leave in their truck. Seems fair.",
+   "ru": "Вскроем их хранилище и уедем на их машине. Будет справедливо.",
+   "voice": "Adam - American, Dark and Tough",
+   "voice_id": "IRHApOXLvnW57QJPQH2P"
+  },
+  {
+   "id": "b5_f",
+   "who": "bruno",
+   "src": "vh_bruno-1.mp3",
+   "cut": [
+    10.87,
+    14.6
+   ],
+   "text": "Enough sneaking around. Tonight, we knock.",
+   "ru": "Хватит красться. Сегодня постучим.",
+   "voice": "Adam - American, Dark and Tough",
+   "voice_id": "IRHApOXLvnW57QJPQH2P"
+  },
+  {
+   "id": "br_1",
+   "who": "bruno",
+   "src": "vh_bruno-1.mp3",
+   "cut": [
+    15.24,
+    16.36
+   ],
+   "text": "I’ve got you covered.",
+   "ru": "Прикрываю.",
+   "voice": "Adam - American, Dark and Tough",
+   "voice_id": "IRHApOXLvnW57QJPQH2P"
+  },
+  {
+   "id": "br_2",
+   "who": "bruno",
+   "src": "vh_bruno-1.mp3",
+   "cut": [
+    17.03,
+    17.62
+   ],
+   "text": "Clear.",
+   "ru": "Чисто.",
+   "voice": "Adam - American, Dark and Tough",
+   "voice_id": "IRHApOXLvnW57QJPQH2P"
+  },
+  {
+   "id": "br_3",
+   "who": "bruno",
+   "src": "vh_bruno-1.mp3",
+   "cut": [
+    18.28,
+    20.91
+   ],
+   "text": "I’m hit. It’s nothing.",
+   "ru": "Меня задело. Ерунда.",
+   "voice": "Adam - American, Dark and Tough",
+   "voice_id": "IRHApOXLvnW57QJPQH2P"
+  },
+  {
+   "id": "br_4",
+   "who": "bruno",
+   "src": "vh_bruno-1.mp3",
+   "cut": [
+    21.56,
+    22.34
+   ],
+   "text": "More of them.",
+   "ru": "Ещё идут.",
+   "voice": "Adam - American, Dark and Tough",
+   "voice_id": "IRHApOXLvnW57QJPQH2P"
+  },
+  {
+   "id": "b2_f",
+   "who": "chico",
+   "src": "vh_chico-1.mp3",
+   "cut": [
+    0.03,
+    3.82
+   ],
+   "text": "Truck. Gate. Boom! I love this plan!",
+   "ru": "Грузовик. Ворота. Бум! Мне нравится этот план!",
+   "voice": "Jose Reyes - Electric and Outgoing",
+   "voice_id": "Lrd8QHYUxHOQgV6Kbgy4"
+  },
+  {
+   "id": "b4_f",
+   "who": "chico",
+   "src": "vh_chico-1.mp3",
+   "cut": [
+    4.6,
+    9.94
+   ],
+   "text": "Boarding party! I always wanted to yell that. Boarding party!",
+   "ru": "Абордаж! Я всегда хотел это крикнуть. Абордаж!",
+   "voice": "Jose Reyes - Electric and Outgoing",
+   "voice_id": "Lrd8QHYUxHOQgV6Kbgy4"
+  },
+  {
+   "id": "ch_1",
+   "who": "chico",
+   "src": "vh_chico-1.mp3",
+   "cut": [
+    10.57,
+    11.51
+   ],
+   "text": "Who’s next?",
+   "ru": "Кто следующий?",
+   "voice": "Jose Reyes - Electric and Outgoing",
+   "voice_id": "Lrd8QHYUxHOQgV6Kbgy4"
+  },
+  {
+   "id": "ch_2",
+   "who": "chico",
+   "src": "vh_chico-1.mp3",
+   "cut": [
+    12.33,
+    14.87
+   ],
+   "text": "Clear! Did you see that? Clear!",
+   "ru": "Чисто! Вы видели? Чисто!",
+   "voice": "Jose Reyes - Electric and Outgoing",
+   "voice_id": "Lrd8QHYUxHOQgV6Kbgy4"
+  },
+  {
+   "id": "ch_3",
+   "who": "chico",
+   "src": "vh_chico-1.mp3",
+   "cut": [
+    15.64,
+    18.07
+   ],
+   "text": "Ow! That’s my favorite shirt!",
+   "ru": "Ай! Моя любимая рубашка!",
+   "voice": "Jose Reyes - Electric and Outgoing",
+   "voice_id": "Lrd8QHYUxHOQgV6Kbgy4"
+  },
+  {
+   "id": "ch_4",
+   "who": "chico",
+   "src": "vh_chico-1.mp3",
+   "cut": [
+    18.73,
+    20.43
+   ],
+   "text": "More of them! Great!",
+   "ru": "Ещё идут! Отлично!",
+   "voice": "Jose Reyes - Electric and Outgoing",
+   "voice_id": "Lrd8QHYUxHOQgV6Kbgy4"
+  },
+  {
+   "id": "o4_1",
+   "who": "crowe",
+   "src": "vh_crowe-1.mp3",
+   "cut": [
+    0.05,
+    8.37
+   ],
+   "text": "Mister Valdez. You have taken four things from me. I will take only one from you. This city.",
+   "ru": "Мистер Вальдес. Вы взяли у меня четыре вещи. Я возьму у вас одну — город.",
+   "voice": "Lance Blackwood - Sinister, Posh & British",
+   "voice_id": "agL69Vji082CshT65Tcy"
+  },
+  {
+   "id": "z_2",
+   "who": "crowe",
+   "src": "vh_crowe-1.mp3",
+   "cut": [
+    9.6,
+    12.99
+   ],
+   "text": "Do you have any idea who was paying you, Captain?",
+   "ru": "Вы хоть понимаете, кто вам платил, капитан?",
+   "voice": "Lance Blackwood - Sinister, Posh & British",
+   "voice_id": "agL69Vji082CshT65Tcy"
+  },
+  {
+   "id": "c_bravo",
+   "who": "crowe",
+   "src": "vh_crowe-1.mp3",
+   "cut": [
+    13.9,
+    20.3
+   ],
+   "text": "Bravo. But there is only one way out, Mister Valdez. And my men are there.",
+   "ru": "Браво. Только выход отсюда один, мистер Вальдес. И там мои люди.",
+   "voice": "Lance Blackwood - Sinister, Posh & British",
+   "voice_id": "agL69Vji082CshT65Tcy"
+  },
+  {
+   "id": "q_crowe",
+   "who": "crowe",
+   "src": "vh_crowe-1.mp3",
+   "cut": [
+    21.15,
+    23.42
+   ],
+   "text": "Waiter. What year is this wine?",
+   "ru": "Любезный, какого года это вино?",
+   "voice": "Lance Blackwood - Sinister, Posh & British",
+   "voice_id": "agL69Vji082CshT65Tcy"
+  },
+  {
+   "id": "a_crowe",
+   "who": "crowe",
+   "src": "vh_crowe-1.mp3",
+   "cut": [
+    24.17,
+    27.6
+   ],
+   "text": "Seventy-eight. At last, a competent waiter.",
+   "ru": "Семьдесят восьмой. Наконец-то приличный официант.",
+   "voice": "Lance Blackwood - Sinister, Posh & British",
+   "voice_id": "agL69Vji082CshT65Tcy"
+  },
+  {
+   "id": "q_chief",
+   "who": "drake",
+   "src": "vh_drake-1.mp3",
+   "cut": [
+    0.06,
+    3.08
+   ],
+   "text": "An alarm test? Nobody called me.",
+   "ru": "Проверка сигнализации? Мне никто не звонил.",
+   "voice": "Rob - Tough & Calloused",
+   "voice_id": "2ajXGJNYBR0iNHpS4VZb"
+  },
+  {
+   "id": "a_chief",
+   "who": "drake",
+   "src": "vh_drake-1.mp3",
+   "cut": [
+    3.59,
+    9.33
+   ],
+   "text": "A surprise test. I hate surprises. Go ahead.",
+   "ru": "Внезапная… Терпеть не могу внезапные. Проходите.",
+   "voice": "Rob - Tough & Calloused",
+   "voice_id": "2ajXGJNYBR0iNHpS4VZb"
+  },
+  {
+   "id": "d_boss",
+   "who": "drake",
+   "src": "vh_drake-1.mp3",
+   "cut": [
+    10.03,
+    12.83
+   ],
+   "text": "Valdez! This is as far as you go!",
+   "ru": "Вальдес! Дальше ты не пройдёшь!",
+   "voice": "Rob - Tough & Calloused",
+   "voice_id": "2ajXGJNYBR0iNHpS4VZb"
+  },
+  {
+   "id": "gd_who",
+   "who": "guard1",
+   "src": "vh_guard1-1.mp3",
+   "cut": [
+    0.06,
+    1.38
+   ],
+   "text": "Hey! Who’s there?",
+   "ru": "Эй, кто здесь?",
+   "voice": "Leonard - Authentic New York Accent",
+   "voice_id": "CrnAdewtA3fMpomW673f"
+  },
+  {
+   "id": "gd_nah",
+   "who": "guard1",
+   "src": "vh_guard1-1.mp3",
+   "cut": [
+    2.63,
+    4.28
+   ],
+   "text": "Must be nothing.",
+   "ru": "Показалось…",
+   "voice": "Leonard - Authentic New York Accent",
+   "voice_id": "CrnAdewtA3fMpomW673f"
+  },
+  {
+   "id": "gd_alarm",
+   "who": "guard1",
+   "src": "vh_guard1-1.mp3",
+   "cut": [
+    5.26,
+    7.4
+   ],
+   "text": "Intruder! Sound the alarm!",
+   "ru": "Тревога! Здесь чужой!",
+   "voice": "Leonard - Authentic New York Accent",
+   "voice_id": "CrnAdewtA3fMpomW673f"
+  },
+  {
+   "id": "gd_no",
+   "who": "guard1",
+   "src": "vh_guard1-1.mp3",
+   "cut": [
+    8.27,
+    11.46
+   ],
+   "text": "You can’t be back here. Return to the others, please.",
+   "ru": "Сюда нельзя. Вернитесь к гостям.",
+   "voice": "Leonard - Authentic New York Accent",
+   "voice_id": "CrnAdewtA3fMpomW673f"
+  },
+  {
+   "id": "q_disp",
+   "who": "guard1",
+   "src": "vh_guard1-1.mp3",
+   "cut": [
+    12.37,
+    15.08
+   ],
+   "text": "New guys, huh? What’s the password today?",
+   "ru": "Новенькие? Пароль дня?",
+   "voice": "Leonard - Authentic New York Accent",
+   "voice_id": "CrnAdewtA3fMpomW673f"
+  },
+  {
+   "id": "a_disp",
+   "who": "guard1",
+   "src": "vh_guard1-1.mp3",
+   "cut": [
+    15.96,
+    20.06
+   ],
+   "text": "That’s right. Keys on the board, truck’s in the garage. Don’t be late.",
+   "ru": "Верно. Ключи на доске, машина в гараже. Не опаздывайте.",
+   "voice": "Leonard - Authentic New York Accent",
+   "voice_id": "CrnAdewtA3fMpomW673f"
+  },
+  {
+   "id": "gd_what",
+   "who": "guard2",
+   "src": "vh_guard2-1.mp3",
+   "cut": [
+    0.05,
+    1.01
+   ],
+   "text": "What was that?",
+   "ru": "Что это было?",
+   "voice": "Chris - Tough, Sarcastic and Brash",
+   "voice_id": "2vubyVoGjNJ5HPga4SkV"
+  },
+  {
+   "id": "gd_rat",
+   "who": "guard2",
+   "src": "vh_guard2-1.mp3",
+   "cut": [
+    2.09,
+    4.05
+   ],
+   "text": "Rats again.",
+   "ru": "Опять крысы.",
+   "voice": "Chris - Tough, Sarcastic and Brash",
+   "voice_id": "2vubyVoGjNJ5HPga4SkV"
+  },
+  {
+   "id": "gd_alarm2",
+   "who": "guard2",
+   "src": "vh_guard2-1.mp3",
+   "cut": [
+    4.79,
+    6.97
+   ],
+   "text": "Freeze! Alarm! Alarm!",
+   "ru": "Стоять! Тревога!",
+   "voice": "Chris - Tough, Sarcastic and Brash",
+   "voice_id": "2vubyVoGjNJ5HPga4SkV"
+  },
+  {
+   "id": "gd_no2",
+   "who": "guard2",
+   "src": "vh_guard2-1.mp3",
+   "cut": [
+    7.72,
+    9.52
+   ],
+   "text": "Hey! Staff only!",
+   "ru": "Эй! Служебное помещение!",
+   "voice": "Chris - Tough, Sarcastic and Brash",
+   "voice_id": "2vubyVoGjNJ5HPga4SkV"
+  },
+  {
+   "id": "gd_run",
+   "who": "guard2",
+   "src": "vh_guard2-1.mp3",
+   "cut": [
+    10.25,
+    11.46
+   ],
+   "text": "No running!",
+   "ru": "Не бегать!",
+   "voice": "Chris - Tough, Sarcastic and Brash",
+   "voice_id": "2vubyVoGjNJ5HPga4SkV"
+  },
+  {
+   "id": "q_serg",
+   "who": "guard2",
+   "src": "vh_guard2-1.mp3",
+   "cut": [
+    12.41,
+    14.52
+   ],
+   "text": "Who’ve you got there? Prisoner’s name?",
+   "ru": "Кого ведёшь? Фамилия задержанного?",
+   "voice": "Chris - Tough, Sarcastic and Brash",
+   "voice_id": "2vubyVoGjNJ5HPga4SkV"
+  },
+  {
+   "id": "a_serg",
+   "who": "guard2",
+   "src": "vh_guard2-1.mp3",
+   "cut": [
+    15.38,
+    19.5
+   ],
+   "text": "Doe again. Put him in a cell. His box is in evidence.",
+   "ru": "Опять этот Доу. Веди в камеру. Коробку с его делом возьмёшь в хранилище.",
+   "voice": "Chris - Tough, Sarcastic and Brash",
+   "voice_id": "2vubyVoGjNJ5HPga4SkV"
+  },
+  {
+   "id": "c_sign",
+   "who": "guard2",
+   "src": "vh_guard2-1.mp3",
+   "cut": [
+    20.34,
+    24.02
+   ],
+   "text": "Sign here. And here. And give me back my pen.",
+   "ru": "Распишись здесь. И здесь. И верни ручку.",
+   "voice": "Chris - Tough, Sarcastic and Brash",
+   "voice_id": "2vubyVoGjNJ5HPga4SkV"
+  },
+  {
+   "id": "q_critic",
+   "who": "critic",
+   "src": "vh_critic-1.mp3",
+   "cut": [
+    0.01,
+    3.63
+   ],
+   "text": "Tell me, what do you feel when you look at this canvas?",
+   "ru": "Скажите, что вы чувствуете, глядя на это полотно?",
+   "voice": "Charlie - Pompous, Theatrical, Baritone",
+   "voice_id": "V1ThYH2bR7pWHIpXpKPj"
+  },
+  {
+   "id": "a_critic",
+   "who": "critic",
+   "src": "vh_critic-1.mp3",
+   "cut": [
+    4.57,
+    8.35
+   ],
+   "text": "Genius! Finally, somebody understands!",
+   "ru": "Гениально! Наконец-то хоть кто-то понимает!",
+   "voice": "Charlie - Pompous, Theatrical, Baritone",
+   "voice_id": "V1ThYH2bR7pWHIpXpKPj"
+  },
+  {
+   "id": "b4_2",
+   "who": "lola",
+   "src": "vh_lola-1.mp3",
+   "cut": [
+    0.04,
+    6.3
+   ],
+   "text": "I’ll be in the salon, darling. I can keep him busy for one dance. Maybe two.",
+   "ru": "Я буду в салоне, дорогой. Отвлеку его на один танец. Может, на два.",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94"
+  },
+  {
+   "id": "l_wine",
+   "who": "lola",
+   "src": "vh_lola-1.mp3",
+   "cut": [
+    7.64,
+    11.75
+   ],
+   "text": "The tray suits you, darling. Crowe is by the east wall.",
+   "ru": "Тебе идёт поднос, дорогой. Кроу — у восточной стены.",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94"
+  },
+  {
+   "id": "l_dance",
+   "who": "lola",
+   "src": "vh_lola-1.mp3",
+   "cut": [
+    12.95,
+    15.98
+   ],
+   "text": "Mister Crowe! You promised me a dance.",
+   "ru": "Мистер Кроу! Вы обещали мне танец.",
+   "voice": "Monica - Sultry Latina Storyteller",
+   "voice_id": "0aLkhNYQFqOzWIqVTl94"
+  },
+  {
+   "id": "b2_q",
+   "who": "burke",
+   "src": "vh_burke-1.mp3",
+   "cut": [
+    0.04,
+    5.81
+   ],
+   "text": "I know nothing, Valdez. And I know nothing about a garage key under a flower pot.",
+   "ru": "Я ничего не знаю, Вальдес. И про ключ от гаража под цветочным горшком — тоже.",
+   "voice": "Dale Brinley",
+   "voice_id": "NzL0Nzp5JruPWxWAtLx8"
+  },
+  {
+   "id": "z_1",
+   "who": "burke",
+   "src": "vh_burke-1.mp3",
+   "cut": [
+    6.54,
+    14.07
+   ],
+   "text": "Magnus Crowe, you are under arrest. Thirty years I’ve dreamed of saying that to somebody rich.",
+   "ru": "Магнус Кроу, вы арестованы. Тридцать лет мечтал сказать это кому-нибудь богатому.",
+   "voice": "Dale Brinley",
+   "voice_id": "NzL0Nzp5JruPWxWAtLx8"
+  },
+  {
+   "id": "z_3",
+   "who": "burke",
+   "src": "vh_burke-1.mp3",
+   "cut": [
+    14.8,
+    18.94
+   ],
+   "text": "I do. It’s all in your archive. Very tidy archive.",
+   "ru": "Понимаю. В архиве всё записано. Очень аккуратный архив.",
+   "voice": "Dale Brinley",
+   "voice_id": "NzL0Nzp5JruPWxWAtLx8"
+  }
+ ]
+}

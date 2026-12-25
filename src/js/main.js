@@ -44,6 +44,10 @@ import { Car } from './cars.js';
 import { CARS } from './vehicles.js';
 import { GarageHall } from './garage.js';
 import { Sound, HEATM, BRIDGE } from './audio.js';
+import { HEISTS, LINES, CREW, ASKS } from './heist.js';
+import { ENTRY, WAVE } from './heists.js';
+import { EYE } from './watch.js';
+import { MAPS } from './heistmaps.js';
 import { Input } from './input.js';
 import { UI, LOAD_TIPS } from './ui.js';
 import { Minimap } from './minimap.js';
@@ -127,6 +131,11 @@ async function boot() {
     storyok: () => { const f = ui._ok; ui._ok = null; ui.show('play'); if (f) f(); },
     storyno: () => { sound.play('click'); sound.hush(); const f = ui._no; ui._no = null; ui.show('play'); if (f) f(); },
     passok: () => { sound.play('click'); ui.show('play'); },
+    // большие налёты (этап 30): сцена, доска, разговор, делёж
+    habort: () => { if (G.state !== 'pause') return; H.resume(); if (game.heists.abort()) ui.toast('Вы ушли. Вернуться можно с последней точки', 3); },
+    scenenext: () => { if (G.state === 'scene') { sound.play('click', 0.6); game.scene.next(); } }, sceneskip: () => { if (G.state === 'scene') game.scene.skip(); },
+    hpick: (d) => { if (G.state === 'board') game.heists.pick(d.k, d.v); }, htake: () => { if (G.state === 'board') game.heists.take(); }, hdrop: () => { if (G.state === 'board') { sound.play('click'); game.heists.drop(); } }, hclose: () => { if (G.state === 'board') { sound.play('click'); ui.show('play'); } },
+    askpick: (d) => { if (G.state === 'play') game.heists.answer(+d.i); }, lootok: () => { if (G.state !== 'loot') return; sound.play('cash'); ui.show('play'); const f = ui._loot; ui._loot = null; if (f) f(); },
     comicnext: () => { sound.play('click'); ui.comicNext(); },
     // повтор прыжка (этап 10.2): мир стоит, машина и поток ездят по записи
     replay: () => { const car = game.hero.car; if (G.state !== 'play' || !replay.offer || !car || game.time > replay.offer.until) return; if (replay.start(car, replay.offer.at)) { replay.apply(car, replay.cur); game.cam.x = car.x; game.cam.z = car.z; game.zoom = S.set.zoom * replay.zoomK(); ui.replayOffer(false); sound.play('click'); ui.show('replay'); } }, // повтор — сразу склейкой к началу разгона
@@ -160,8 +169,8 @@ async function boot() {
   };
   const back = (to) => { if (to === 'menu') ui.menu(hasSave() || !!G.started); else if (to === 'pause') showPause(); else ui.show('play'); };
   // метка на карте паузы (этап 11): щелчок или касание; рядом с меткой — убрать
-  const mapTap = (e) => { if (G.state !== 'pause') return; const cv = ui.el('bigmap'), r = cv.getBoundingClientRect(); if (mini.tab((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height)) { sound.play('click'); mini.drawFull(cv, game.hero, game.blips(), game.time); return; } const w = mini.unproject((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height); if (!w) return;
-    const wp = game.setWaypoint(w.x, w.z); sound.play('click'); mini.drawFull(cv, game.hero, game.blips(), game.time); ui.toast(wp ? 'Метка поставлена: стрелки поведут к ней, когда вы в машине' : 'Метка убрана', 2.2, 'good'); };
+  const mapTap = (e) => { if (G.state !== 'pause') return; const cv = ui.el('bigmap'), r = cv.getBoundingClientRect(); if (mini.tab((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height)) { sound.play('click'); mini.drawFull(cv, game.mapHero(), game.blips(true), game.time); return; } const w = mini.unproject((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height); if (!w) return;
+    const wp = game.setWaypoint(w.x, w.z); sound.play('click'); mini.drawFull(cv, game.mapHero(), game.blips(true), game.time); ui.toast(wp ? 'Метка поставлена: стрелки поведут к ней, когда вы в машине' : 'Метка убрана', 2.2, 'good'); };
   // цель фоторежима: машина или катер героя, иначе он сам (a — куда смотрит)
   const photoTarget = () => { const h = game.hero, v = h.car || h.boat; return v ? { x: v.x, z: v.z, y: (v.el || 0) + (v.air || 0), a: v.a, car: true } : { x: h.x, z: h.z, y: h.p.y || 0, a: h.a || 0, car: false }; };
   { const P = new Map(); let pd = 0; // фоторежим: тянуть — повернуть, два пальца — ближе и дальше, колесо — тоже
@@ -171,20 +180,20 @@ async function boot() {
       P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd > 0 && d > 0) photo.zoom(pd / d); pd = d; } });
     const up = (e) => { P.delete(e.pointerId); pd = 0; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
     addEventListener('wheel', (e) => { if (G.state === 'photo') photo.zoom(e.deltaY > 0 ? 1.1 : 1 / 1.1); }, { passive: true }); }
-  const showPause = () => { ui.pause(S, game.legend(), game.police.stars, game.progress().P.total); const cv = ui.el('bigmap'); mini.drawFull(cv, game.hero, game.blips(), game.time); };
+  const showPause = () => { ui.inHeist = !!game.heists.run; ui.pause(S, game.legend(), game.police.stars, game.progress().P.total); const cv = ui.el('bigmap'); mini.drawFull(cv, game.mapHero(), game.blips(true), game.time); };
   const ui = new UI(root, H); watch(root); // английский: интерфейс переводится на лету (этап 11.3)
   ui.el('bigmap').addEventListener('pointerdown', mapTap); // метка на карте (этап 11)
   input.on = {
-    enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'comic') H.comicnext(); else if (G.state === 'help') H.helpok(); },
-    use: () => { if (G.state === 'play') game.use(); },
-    pause: () => { if (G.state === 'pause' && performance.now() - (G.unlockAt || -1e9) < 400) return; if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'arcade') H.arcclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'style') H.sclose(); else if (G.state === 'set') H.back(); else if (G.state === 'keys') H.kback(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } else if (G.state === 'replay') H.replayexit(); else if (G.state === 'stats') H.statsback(); else if (G.state === 'photo') { if (!ui.el('ph-prev').classList.contains('hide')) H.photoBack(); else H.photoExit(); } },
+    enter: () => { if (G.state === 'play') game.enter(); else if (G.state === 'story') H.storyok(); else if (G.state === 'pass') H.passok(); else if (G.state === 'comic') H.comicnext(); else if (G.state === 'help') H.helpok(); else if (G.state === 'scene') H.scenenext(); else if (G.state === 'loot') H.lootok(); },
+    use: () => { if (G.state === 'play') game.use(); else if (G.state === 'scene') H.scenenext(); },
+    pause: () => { if (G.state === 'pause' && performance.now() - (G.unlockAt || -1e9) < 400) return; if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); else if (G.state === 'scene') H.sceneskip(); else if (G.state === 'board') H.hclose(); else if (G.state === 'loot') H.lootok(); else if (G.state === 'shop') H.shopclose(); else if (G.state === 'arcade') H.arcclose(); else if (G.state === 'garage') H.gclose(); else if (G.state === 'style') H.sclose(); else if (G.state === 'set') H.back(); else if (G.state === 'keys') H.kback(); else if (G.state === 'help') H.helpok(); else if (G.state === 'story') H.storyno(); else if (G.state === 'comic') { sound.play('click'); ui.comicSkip(); } else if (G.state === 'replay') H.replayexit(); else if (G.state === 'stats') H.statsback(); else if (G.state === 'photo') { if (!ui.el('ph-prev').classList.contains('hide')) H.photoBack(); else H.photoExit(); } },
     map: () => { if (G.state === 'play') H.pause(); else if (G.state === 'pause') H.resume(); },
     horn: () => { if (G.state === 'play') game.horn(); },
     mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); },
     radio: () => { if (G.state !== 'play') return; if (game.hero.mode === 'car') { sound.nextTrack(); ui.toast('Радио: следующая песня', 1.4); } else if (!bench.on) game.reloadKey(); }, // пешком — перезарядка (этап 25)
     throw: () => { if (G.state === 'play' && !bench.on) game.toss(); }, // граната или бутылка (этап 25)
-    next: () => { if (G.state === 'play') game.cycle(1); }, prev: () => { if (G.state === 'play') game.cycle(-1); },
-    slot: () => { if (G.state === 'play') game.cycle(1, WORDER[input.slot - 1]); },
+    next: () => { if (G.state === 'play') { if (game.heists.askOn) game.heists.moveAsk(1); else game.cycle(1); } }, prev: () => { if (G.state === 'play') { if (game.heists.askOn) game.heists.moveAsk(-1); else game.cycle(-1); } },
+    slot: () => { if (G.state === 'play' && game.heists.askOn) game.heists.answer(input.slot - 1); else if (G.state === 'play') game.cycle(1, WORDER[input.slot - 1]); },
     cam: () => H.cam(),
     dodge: () => { if (G.state === 'play' && !bench.on) game.dodge(); }, // перекат (этап 14)
     cover: () => { if (G.state === 'play' && !bench.on) game.toggleCover(); }, // укрытие (этап 14.3)
@@ -336,13 +345,14 @@ async function boot() {
     ui.tick(dt);
     const gdt = live ? game.warp(dt) : dt; // остановка кадра на ударе и замедление на трюке: игра идёт медленнее настоящего времени
     if (live) { const n = G.steps || 1; for (let i = 0; i < n; i++) game.step(gdt); } else if (st === 'menu') game.idle(dt);
+    sound.tense(live || st === 'scene' || st === 'board' ? game.heists.mood : 0); // тема налётов (этап 30)
     if (!live) sound.heat(0, 'off'); // меню, сцена, гараж — музыка погони уходит (этап 18)
     if (st === 'replay') { if (!car || !replay.step(dt, car)) H.replayexit(); else { const k = 1 - Math.exp(-dt * 6); game.cam.x += (car.x - game.cam.x) * k; game.cam.z += (car.z - game.cam.z) * k; game.zoom += (S.set.zoom * replay.zoomK() - game.zoom) * k; } }
     { const rt = st === 'play' && game.missions.canRetry(); ui.retryOffer(rt); ui.replayOffer(!rt && st === 'play' && !!car && !!replay.offer && game.time < replay.offer.until); }
     U.uTime.value = game.time;
     if (st === 'garage' && game.hall) { sound.ambient(game.night, 0, 'garage', 0); sound.space('hall'); game.hall.update(dt); hallMech(true); game.hall.render(); window.__frames = (window.__frames || 0) + 1; return; } // зал гаража (этап 4): свой гул и отзвук (этап 5)
     hallMech(false); // механик вернулся к воротам гаража (этап 16)
-    sound.space(st === 'play' && game.underBridge() ? 'bridge' : 'open'); // под мостом звук глуше (этап 18)
+    sound.space(game.inside.cur ? 'hall' : st === 'play' && game.underBridge() ? 'bridge' : 'open'); // под мостом звук глуше (этап 18)
     const ng = game.night, wx = game.weather, at = game.atmos;
     // звук: мотор, море, дождь
     sound.wind(st === 'play' && !game.hero.down ? (car ? Math.max(0, (car.speed - 9) / 19) ** 1.4 : game.hero.boat ? Math.max(0, (game.hero.boat.speed - 9) / 18) ** 1.4 * 0.8 : 0) : 0); // ветер на скорости (этап 26)
@@ -351,17 +361,17 @@ async function boot() {
     else { sound.engine(0, 0, 0, false); sound.boat(0, 0, false); }
     if (st !== 'load') sound.tick();
     G.seaT = (G.seaT || 0) - dt;
-    if (G.seaT <= 0) { G.seaT = 0.33; let w = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, cx = Math.cos(a), sz = Math.sin(a); if (surfaceR(h.x + cx * 15, h.z + sz * 15) === 'water') w += 1.5; if (surfaceR(h.x + cx * 30, h.z + sz * 30) === 'water') w += 1; } G.seaK = Math.min(1, w / 8); G.zone = zonesAt(h.x, h.z, G.zone || {}); }
-    sound.ambient(ng, G.seaK || 0, 'city', wx.rain, G.zone);
+    if (G.seaT <= 0) { G.seaT = 0.33; let w = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, cx = Math.cos(a), sz = Math.sin(a); if (surfaceR(h.x + cx * 15, h.z + sz * 15) === 'water') w += 1.5; if (surfaceR(h.x + cx * 30, h.z + sz * 30) === 'water') w += 1; } G.seaK = Math.min(1, w / 8); G.zone = zonesAt(h.x, h.z, G.zone || {}); if (game.inside.cur) { G.seaK = game.inside.cur.o.sea ? 0.7 : 0; for (const k in G.zone) G.zone[k] = 0; } }
+    sound.ambient(ng, G.seaK || 0, game.inside.cur && !game.inside.cur.o.sea ? 'shop' : 'city', wx.rain, G.zone);
     sound.wetRoad(st === 'play' && car ? wx.wet * clamp((car.speed - 2) / 11, 0, 1) : 0);
     // свет: время суток и дождь
     if (Math.abs(ng - engine.night) > 0.002 || !G.nightInit) { G.nightInit = true; engine.setNight(ng); world.setNight(ng); Car.prototype.setNight(ng); signals.setNight(ng); }
     if (engine.setWeather(wx.rain) || Math.abs(wx.wet - (G.wetShown || 0)) > 0.01) { G.wetShown = wx.wet; world.setNight(engine.night); }
-    const rf = game.rainFx; rf.visible = wx.rain > 0.02; if (rf.visible) { const u = rf.material.uniforms; u.uAspect.value = engine.aspect; u.uLayers.value = engine.quality === 'min' ? 1 : engine.quality === 'low' ? 2 : 3; }
-    U.uWetQ.value = engine.quality === 'min' || engine.quality === 'low' ? 0 : !(engine.post.on && engine.post.depthOk) ? 1 : engine.quality === 'high' ? 3 : 2;
+    const rf = game.rainFx; rf.visible = wx.rain > 0.02 && !(game.inside.cur && !(game.inside.cur.o.sea && (game.inside.roomAt(h.x, h.z) || {}).open)); if (rf.visible) { const u = rf.material.uniforms; u.uAspect.value = engine.aspect; u.uLayers.value = engine.quality === 'min' ? 1 : engine.quality === 'low' ? 2 : 3; }
+    U.uWetQ.value = game.inside.cur || engine.quality === 'min' || engine.quality === 'low' ? 0 : !(engine.post.on && engine.post.depthOk) ? 1 : engine.quality === 'high' ? 3 : 2;
     for (const e of wx.events) { if (e === 'thunder') { if (live) at.strike(null); } else if (st === 'play') ui.toast(e === 'start' ? 'Пошёл дождь: дорога скользкая' : 'Дождь кончился', 2.6); } wx.events.length = 0;
     for (const e of at.events) if (e.t === 'thunder' && live) sound.play('thunder', 0.3 + 0.7 * e.k, Math.random() * 1.4 - 0.7); at.events.length = 0;
-    engine.setFlash(at.flash); engine.sky.bolt(at.bolt);
+    engine.dim = game.inside.cur ? game.inside.dark : 0; engine.setFlash(at.flash); engine.sky.bolt(at.bolt);
     engine.post.rush = st === 'play' && camv.mode === 'chase' && game.hero.mode === 'car' && engine.quality !== 'min' && engine.quality !== 'low' ? Math.max(0, Math.min(1, (game.hero.car.speed - 13) / 15)) : 0; // смаз по краям на скорости (этап 26)
     { const F = engine.post.fx, n = engine.night; F.flash = at.flash; F.mist = at.mist; F.rays = at.rays; F.sun.copy(engine.sunDir);
       F.mistCol.setRGB(0.82 + (0.1 - 0.82) * n, 0.74 + (0.09 - 0.74) * n, 0.75 + (0.15 - 0.75) * n); F.rayCol.setRGB(0.98, 0.5, 0.36).multiplyScalar(0.34 * (1 - 0.6 * n)); }
@@ -369,13 +379,14 @@ async function boot() {
     const shx = game.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * game.shake * 0.5 : 0;
     if (st === 'story' && game.cine) game.cineTick(dt); else if (game.cine && st !== 'story' && st !== 'comic') game.cineEnd(); // сцена перед делом (этап 17)
     if (st === 'style' && game.styleOn) game.people.update(dt); else if (game.styleOn && st !== 'style') game.styleOn = null; // бутик (этап 19): Рико перед камерой
-    const ct = st === 'story' && game.cine ? game.cineCam(CINEV) : st === 'style' && game.styleOn ? game.styleCam(CINEV) : null;
+    if (st === 'scene') { if (game.scene.on) game.scene.tick(dt); else ui.show('play'); } // сцена с речью (этап 30)
+    const ct = st === 'scene' && game.scene.on ? game.scene.cam(CINEV) : st === 'story' && game.cine ? game.cineCam(CINEV) : st === 'style' && game.styleOn ? game.styleCam(CINEV) : null;
     const pt = st === 'photo' ? photoTarget() : ct ? { x: game.hero.x, z: game.hero.z } : null; // фоторежим (этап 11.2): камера с перспективой облетает героя
     if (pt && !ct) { const kd = dt * 0.35; if (input.held('left')) photo.drag(-kd, 0); if (input.held('right')) photo.drag(kd, 0); if (input.held('up')) photo.drag(0, kd * 0.6); if (input.held('down')) photo.drag(0, -kd * 0.6);
       photo.eye(pt, _pe, _pt); _ps.set(_pt.x, 0, _pt.z); engine.lookPersp(_pe, _pt, _up, photo.fov, _ps, 90); }
     if (ct) { if (engine.mode !== 'chase') { engine.setView('chase', 220); camv.mode = 'cine'; } _ps.set(ct.target.x, 0, ct.target.z); engine.lookPersp(ct.eye, ct.target, _up, ct.fov, _ps, 60); }
     wheelTick(dt, st); camLook(st);
-    if (pt) { const T = U.uTpH.value, H = game.hero; T.set(H.x, (H.p.y || 0) + 1.2, H.z, ct ? 1 : 0); U.uTpN.value.set(0, H.p.y || 0, 0.7, 1.2); U.uTpM.value = 0.6; } // сцена перед делом: ствол или столб перед Рико тает; фоторежим — всё как есть
+    if (pt) { const T = U.uTpH.value, H = game.hero, Q = st === 'scene' ? game.scene.face : null; if (Q) T.set(Q.x, (Q.y || 0) + 1.2, Q.z, 1); else T.set(H.x, (H.p.y || 0) + 1.2, H.z, ct && st !== 'scene' ? 1 : 0); /* сцена этапа 30: тает то, что между камерой и говорящим, а не Рико */ U.uTpN.value.set(0, H.p.y || 0, 0.7, 1.2); U.uTpM.value = 0.6; } // сцена перед делом: ствол или столб перед Рико тает; фоторежим — всё как есть
     const cv = pt ? null : camv.aim(st, game, shx, dt); // виды камеры (этап 13): классика, следом, от третьего лица, сверху
     camXhair(st);
     const vx = pt ? pt.x : cv.x, vz = pt ? pt.z : cv.z, vr = pt ? 70 : cv.r;
@@ -385,7 +396,7 @@ async function boot() {
     game.fx.update(play ? gdt : 0, engine, ng);
     game.routeFx.update(st === 'pause' ? 0 : dt, play ? game.route : null, play && !!game.route, game.time);
     if (st !== 'pause' && st !== 'photo') spinSites(world, dt, game.cam.x, game.cam.z);
-    if (st === 'play' || st === 'dead' || st === 'story' || st === 'pass' || st === 'shop') game.hud(st === 'play' || st === 'dead' ? dt : 0, st === 'play' || st === 'dead' ? mini : null);
+    if (st === 'play' || st === 'dead' || st === 'story' || st === 'pass' || st === 'shop' || st === 'scene') game.hud(st === 'play' || st === 'dead' ? dt : 0, st === 'play' || st === 'dead' ? mini : null);
     ui.root.classList.toggle('driveby', !!car && h.armed && h.gun.gun === 1);
     people.draw(vx, vz, pt ? 80 : cv.pr);
     // отражения на машинах: панорама города вокруг героя — по грани за кадр
@@ -401,7 +412,7 @@ async function boot() {
   }
   // для проверок: шаги игры без отрисовки
   const sim = (sec, dt = 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) game.step(dt); return game.time; };
-  window.__dbg = { SHOP_KIND, GOODS: { GOODS, lottoRoll }, FACADE: { FACE: FACADE, UNIT_STAT, CITY_SPOTS, CITY_STAT, cityProps }, PACK: { PACKS, model, small: TEXQ, dressLoad, cityLoad, shopLoad, ids: [...DRESS_IDS, ...OCEAN_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'] }, NORTHLAND: { gridY: (x, z) => gridY(MAP.NORTH.H, x, z), NSTAT, LETTERS, DOME, MAST, TUN, BULBS }, NADE, TAC, WEAPONS, WORDER, keyFixed: (k) => FIXED.test(k), CLIPS: clips.list, FACE: { FACE, blinkAt, mouthAt }, OCEAN: { OCEAN, OCEAN_SPOTS, OCEAN_STAT, ocean, ch: world.lod }, G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, TUNEA: (c) => tuneAnchors(model(c.model)), FOLKP: { CAST, castOf, randomLook, rng, KEYS }, MELEE_HIT, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
+  window.__dbg = { HEIST: { HEISTS, ENTRY, WAVE, EYE, LINES, CREW, ASKS, MAPS }, SHOP_KIND, GOODS: { GOODS, lottoRoll }, FACADE: { FACE: FACADE, UNIT_STAT, CITY_SPOTS, CITY_STAT, cityProps }, PACK: { PACKS, model, small: TEXQ, dressLoad, cityLoad, shopLoad, ids: [...DRESS_IDS, ...OCEAN_IDS, ...HALL_MODELS, ...WEAR_IDS, 'fa-gull', 'fa-gull-fly', 'fa-pelican', 'fa-pelican-fly'] }, NORTHLAND: { gridY: (x, z) => gridY(MAP.NORTH.H, x, z), NSTAT, LETTERS, DOME, MAST, TUN, BULBS }, NADE, TAC, WEAPONS, WORDER, keyFixed: (k) => FIXED.test(k), CLIPS: clips.list, FACE: { FACE, blinkAt, mouthAt }, OCEAN: { OCEAN, OCEAN_SPOTS, OCEAN_STAT, ocean, ch: world.lod }, G, H, game, engine, world, S, MAP, PLACES, U, WATER: { swellAt, openAt, SWELL }, WALL: { wallHit, WALLBEAM }, SHOP: { SHOP_WINS, SHOPGLASS }, CAMVIEW: { VIEW, CAMV, CAM_MODES, camLook, camXhair, BACKWIN, BACKKIT }, WHEEL: { WHEEL, WH, wheelTick }, HEAT: { HEATM, HEATG, BRIDGE }, TUNEA: (c) => tuneAnchors(model(c.model)), FOLKP: { CAST, castOf, randomLook, rng, KEYS }, MELEE_HIT, DRESS, BENCH: { bench, BENCH, gpuName }, LOAD_TIPS, people, ui, input, sound, sprops, dress, birds, mini, MODELS, THREE, W, sim, save, start, CARS, PROPS3D, STREET_IDS, FOLK_IDS, zonesAt, STORY, SIDE, RAMPS, photo, PHOTO, lang: { tr, untr, dict, set: setLang, watch, pickLang, get LANG() { return LANG; } } };
   ui.loading(1, 'Готово'); await frame(); G.loadT = performance.now(); // для проверки скорости (этап 1): от начала загрузки страницы до меню
   sound.setScene('menu');
   ui.menu(hasSave() || !!G.started);

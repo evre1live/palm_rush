@@ -42,7 +42,7 @@ export class CamView {
     const want = CAM_MODES.includes(game.S.set.cam) ? game.S.set.cam : 'iso', h = game.hero;
     if (!(st === 'play' || st === 'pause' || st === 'dead' || st === 'story' || st === 'pass' || st === 'shop' || st === 'arcade' || st === 'comic')) return 'iso';
     if (game.camAt || (game.halls.cur && game.halls.inside(h.x, h.z))) return 'iso';
-    if (game.shops && game.shops.cur && want === 'follow') return 'iso'; // магазин (этап 29): «Следом» смотрел бы в крышу
+    if (((game.shops && game.shops.cur) || (game.inside && game.inside.cur)) && want === 'follow') return 'iso'; // магазин (этап 29): «Следом» смотрел бы в крышу
     return want;
   }
   basis(yaw, pitch) { VIEW.yaw = yaw; VIEW.pitch = pitch; VIEW.f.x = -Math.sin(yaw); VIEW.f.z = -Math.cos(yaw); VIEW.r.x = Math.cos(yaw); VIEW.r.z = -Math.sin(yaw); }
@@ -103,7 +103,7 @@ export class CamView {
   aim(st, game, shx, dt) {
     const e = this.e, mode = this.pick(st, game), O = this.out, q = e.quality; O.cone = null;
     U.uTpH.value.w = 0; O.eye = null;
-    const far = mode === 'chase' ? (game.shops && game.shops.cur ? 120 : CAMV.far[q] || CAMV.far.mid) : 320; // из магазина видна только улица за витриной (этап 29)
+    const ins = !!(game.inside && game.inside.cur), far = mode === 'chase' ? ((game.shops && game.shops.cur) || ins ? 120 : CAMV.far[q] || CAMV.far.mid) : 320; // из магазина видна только улица за витриной (этап 29)
     if (mode !== e.mode || e.persp.far !== far) { e.setView(mode, far); this.signals.faceCam(mode === 'iso' ? null : e.camera); if (mode !== this.mode) { this.snap = true; if (mode === 'iso') for (const c of this.traffic.cars) if (c.mesh) c.mesh.visible = true; } }
     this.mode = VIEW.mode = mode;
     const cx = game.cam.x + shx + game.camK.x, cz = game.cam.z + shx * 0.6 + game.camK.z;
@@ -138,15 +138,15 @@ export class CamView {
       { const c = v && h.mode === 'car' ? v : null, sl = c && c.z < NZ ? clamp(c.slF || 0, -0.3, 0.3) * Math.cos(yaw + Math.PI - c.a) : 0; this.tilt = (this.tilt || 0) + (sl - (this.tilt || 0)) * (1 - Math.exp(-dt * 3)); } // на подъёме камера ниже и смотрит в гору, на спуске — выше
       const th = clamp(Math.atan2(dh - ah, dist) + this.pitch - this.kick - Math.atan(this.tilt) * 0.8, CAMV.look.th[0], CAMV.look.th[1]), cth = Math.cos(th), sth = Math.sin(th), hor = R0 * cth;
       // сколько места за спиной до стены; меньше near — камера остаётся на near, а стена перед ней не рисуется
-      const far0 = hor + CAMV.gap, room = game.shops && game.shops.cur ? game.shops.room(px, pz, ox - Fx * far0, oz - Fz * far0) : 1, free = (room < 1 ? Math.min(room * far0, this.ray(px, pz, ox - Fx * far0, oz - Fz * far0) * far0) : this.ray(px, pz, ox - Fx * far0, oz - Fz * far0) * far0) - CAMV.gap, near = Math.min(hor, room < 1 ? 1.15 : foot ? CAMV.near.foot : v === h.boat ? CAMV.near.boat : CAMV.near.car);
+      const far0 = hor + CAMV.gap, room = game.shops && game.shops.cur ? game.shops.room(px, pz, ox - Fx * far0, oz - Fz * far0) : ins ? Math.min(0.999, this.ray(px, pz, ox - Fx * far0, oz - Fz * far0)) : 1, free = (room < 1 ? Math.min(room * far0, this.ray(px, pz, ox - Fx * far0, oz - Fz * far0) * far0) : this.ray(px, pz, ox - Fx * far0, oz - Fz * far0) * far0) - CAMV.gap, near = Math.min(hor, room < 1 ? 1.15 : foot ? CAMV.near.foot : v === h.boat ? CAMV.near.boat : CAMV.near.car);
       const want = Math.max(near, Math.min(hor, free)) / hor;
       this.camD += (want - this.camD) * (1 - Math.exp(-dt * (want < this.camD ? 30 : 2.5))); this.free = free;
       const kd = this.camD, dd = hor * kd;
       _e.set(ox - Fx * dd + shx, Math.max(py + 0.35, cy + R0 * sth * kd + (1 - kd) * (foot ? 0.6 : 1.6)), oz - Fz * dd + shx * 0.6);
-      { const T = U.uTpH.value, N = U.uTpN.value; T.set(px, py + (foot ? 1.0 : 0.8), pz, 1); N.set(dd > free + 0.05 ? 1 : 0, py, foot ? 0.6 : 1.3, foot ? 1.15 : 2.1); U.uTpM.value = foot ? 0.5 : (v.len || 4.4) * 0.5 + 0.3; }
+      { const T = U.uTpH.value, N = U.uTpN.value; T.set(px, py + (foot ? 1.0 : 0.8), pz, 1); N.set(dd > free + 0.05 ? (ins ? 2 : 1) : ins ? -1 : 0, py, foot ? 0.6 : 1.3, foot ? 1.15 : 2.1); U.uTpM.value = foot ? 0.5 : (v.len || 4.4) * 0.5 + 0.3; }
       if (v && h.mode === 'car' && sf > 0.45 && !(v.fly)) { const t = game.time, a = (sf - 0.45) * 0.05; _e.y += Math.sin(t * 47) * a * 0.5 + Math.sin(t * 31.7) * a * 0.4; _e.x += Math.sin(t * 38.3) * a * 0.4; } // на большой скорости камеру потряхивает
       if (_e.z < NZ) { const g = levelY(_e.x, _e.z, py + 0.6), m = levelY((_e.x + px) / 2, (_e.z + pz) / 2, py + 0.6), t = tunnelAt(px, pz); _e.y = Math.max(_e.y, g + 0.5, 2 * (m + 0.35) - py - 1.2); if (t) _e.y = Math.min(_e.y, t.y + TUNNEL.h - 0.55); } // не под землю и не сквозь свод туннеля
-      if (game.shops && game.shops.cur) _e.y = Math.min(_e.y, py + 2.95); // под потолком магазина (этап 29)
+      if ((game.shops && game.shops.cur) || (ins && !(game.inside.roomAt(px, pz) || {}).open)) _e.y = Math.min(_e.y, py + 2.95); // под потолком магазина (этап 29)
       O.eye = _e;
       _t.set(ox + Fx * LK * cth + game.camK.x * 0.5, cy - LK * sth, oz + Fz * LK * cth + game.camK.z * 0.5);
       // тень (этап 13.3): коробка тени — квадрат вокруг точки впереди; солнце видит её по диагонали, поэтому 120 м давали 188 м на 188 —

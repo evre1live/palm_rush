@@ -13,6 +13,7 @@ import { rng } from './geom.js';
 import { MISSIONS, CAST, COMICS, actOf, lineIds, LAGOON, PORT_DROP, PHONE } from './story.js';
 import { ROUTES, STREET, STREET_AGAIN, FARE, fareOf, plu, bizOf, BIZ_UP } from './side.js';
 import { fmt$ } from './ui.js';
+import { faceLook } from './heistmaps.js';
 import { loc } from './lang.js';
 export { MISSIONS, LAGOON, PORT_DROP, ROUTES };
 
@@ -167,7 +168,7 @@ export class Missions {
       const a = this.pos(s.at), p = a.p, nx = p ? p.nx : 0, nz = p ? p.nz : 1;
       // машина стоит перед входом, вдоль фасада
       const x = a.x + nx * 0.4 + nz * 5.5, z = a.z + nz * 0.4 - nx * 5.5;
-      c.car = g.vehicles.spawn(s.kind, s.paint, x, z, Math.atan2(-nz, nx) + Math.PI / 2, { tag: 'job' }); c.car.keep = 1e9; c.car.alarmed = true;
+      if (m30(c)) c.car = g.spawnJobCar(s.kind, s.paint, a); else c.car = g.vehicles.spawn(s.kind, s.paint, x, z, Math.atan2(-nz, nx) + Math.PI / 2, { tag: 'job' }); c.car.keep = 1e9; c.car.alarmed = true;
     }
     if (s.type === 'evade' && g.police.stars === 0) return this.advance();
     if (s.type === 'comic') { g.ui.comic(COMICS[s.id], null); return this.advance(); } // сценка поверх игры; дело идёт дальше, пока её смотрят (игра стоит)
@@ -177,8 +178,30 @@ export class Missions {
     if (s.type === 'tail') this.tailStart(s);
     if (s.type === 'wreck') this.wreckStart(s);
     if (s.type === 'rescue') this.rescueStart(s);
+    if (s.type === 'scout') this.scoutStart(s);
+    if (s.type === 'ride') this.rideStart(s);
+    if (s.type === 'jump' && s.wanted === undefined && c.m.side === 'haway') g.police.atLeast(3);
     if (s.type === 'fare') { this.fareStart(s); return; }
     g.ui.objective(s.text, true); g.sound.play('offer');
+  }
+  // ---------- большие налёты (этап 30) ----------
+  // осмотр: точки у здания — [вперёд от фасада, вдоль фасада]; постоять у каждой
+  scoutStart(s) {
+    const c = this.cur, a = this.pos(s.at), p = a.p || a, nx = p.nx !== undefined ? p.nx : 0, nz = p.nz !== undefined ? p.nz : 1; c.scout = s.pts.map(([o, t]) => { let b = null; for (const k of [1, 0.8, 1.25, 0.6, 1.5]) for (const f of [1, 1.4, 0.6, 2]) { const q = { x: a.x + nx * (o - 4) * f - nz * t * k, z: a.z + nz * (o - 4) * f + nx * t * k }; if (surface(q.x, q.z) !== 'water' && this.freeSpot(q.x, q.z)) { b = b || q; } } return b || { x: a.x + nx * 2, z: a.z + nz * 2 }; }); c.scoutI = 0; c.scoutT = 0; c.scoutN = s.nm;
+  }
+  scoutUpdate(dt, hero) {
+    const g = this.g, c = this.cur, q = c.scout[c.scoutI], n = c.scout.length; if (Math.hypot(hero.x - q.x, hero.z - q.z) < 4.2 && hero.speed < 5) { c.scoutT += dt; g.ui.progress('Осматриваемся…', c.scoutT / 1.6); if (c.scoutT >= 1.6) { g.ui.progress(null); c.scoutT = 0; c.scoutI++; g.sound.play('shop_bell', 0.6); if (c.scoutI >= n) { g.ui.goal(null); return this.advance(); } } } else { if (c.scoutT > 0) g.ui.progress(null); c.scoutT = 0; } g.ui.goal(`Осмотрено: ${c.scoutI} из ${n}`);
+  }
+  // машина команды ждёт у места: напарники сидят внутри
+  rideStart(s) {
+    const g = this.g, c = this.cur, a = this.pos(s.at) || { x: g.hero.x, z: g.hero.z }; const car = c.car = g.spawnJobCar(s.kind, s.paint === undefined ? null : s.paint, a.p ? a : { ...a, p: null }); car.keep = 1e9; car.alarmed = false; car.mine = true; if (s.armor) { car.maxHp = car.hp = 520; car.armored = true; }
+    c.crew = s.crew || []; c.rideLine = s.line; if (s.wanted) { g.police.crime('alarm', car.x, car.z, true); g.police.atLeast(s.wanted); }
+  }
+  crewIn(car) { const g = this.g, c = this.cur; c.mates = c.mates || []; for (const r of c.mates) g.people.removeRider(r); c.mates = []; (c.crew || []).forEach((id, i) => { if (car.seats && car.seats[i + 1]) c.mates.push(g.people.addRider(car, i + 1, { look: faceLook(id) })); }); if (c.rideLine) { g.heists.voice(c.rideLine, 0.6); c.rideLine = null; } }
+  // смена машины: подальше от глаз полиции; keep — машину спрятать и закончить пешком
+  swapNow(s, hero) {
+    const g = this.g, c = this.cur, a = this.pos(s.at), old = hero.car; g.fade(0.7); g.police.clear(true); g.leaveCar(true); if (old) g.vehicles.remove(old); if (s.keep) { g.ui.toast('Броневик спрятан', 2.4, 'good'); return this.advance(); }
+    const K = [['coupe', 0xfff0d6], ['sedan', 0x4f8fd0], ['hatch', 0xf5a8c8], ['suv', 0x322c38]], [k, col] = K[Math.floor(this.R() * K.length)], car = c.car = g.vehicles.spawn(k, col, a.x + (a.p ? a.p.nx * 1.5 : 0), a.z + (a.p ? a.p.nz * 1.5 : 0), old ? old.a : 0, { tag: 'job' }); car.keep = 1e9; car.mine = true; hero.place(car.x + Math.cos(car.a) * 1.7, car.z - Math.sin(car.a) * 1.7, car.a); g.enter(); if (hero.car === car) g.board.clear(); this.crewIn(car); g.heists.voice((c.crew || [])[0] === 'neon' ? 'n_swap' : 't_swap', 0.8); g.sound.play('repair'); this.advance();
   }
   // ---------- банды ----------
   gangStart(s) {
@@ -291,7 +314,7 @@ export class Missions {
   }
   // ---------- слежка ----------
   tailStart(s) {
-    const c = this.cur, car = this.jobCar(s.kind, s.paint, s.from, s.to, { k: TAIL.k, name: 'Фургон «Акул»' });
+    const c = this.cur, car = this.jobCar(s.kind, s.paint, s.from, s.to, { k: TAIL.k, name: s.name || 'Фургон «Акул»' });
     c.tail = car; c.go = false; if (car) { car.tail = true; car.halt = true; } // грузится: тронется, когда герой подъедет
   }
   tailUpdate(dt, hero) {
@@ -299,18 +322,18 @@ export class Missions {
     if (!car || !T.cars.includes(car)) return this.fail('Фургон потерян');
     if (car.hp < (CARS[s.kind] || CARS.van).hp - 1) return this.fail('Вы спугнули водителя');
     const d = Math.hypot(hero.x - car.x, hero.z - car.z);
-    if (!c.go) { if (d > TAIL.start) { g.ui.goal(`Фургон грузится в Доках: ${Math.round(d)} м`); return; } c.go = true; car.halt = false; c.t = 0; g.ui.toast('Фургон тронулся — держитесь позади, но не вплотную', 2.6); }
+    if (!c.go) { if (d > TAIL.start) { g.ui.goal(s.name ? `${s.name} стоит у банка: ${Math.round(d)} м` : `Фургон грузится в Доках: ${Math.round(d)} м`); return; } c.go = true; car.halt = false; c.t = 0; g.ui.toast('Фургон тронулся — держитесь позади, но не вплотную', 2.6); }
     if (d < TAIL.near) { c.spot += dt; if (c.spot > TAIL.spotT) return this.fail('Водитель заметил хвост'); if (!c.warned) { c.warned = true; g.ui.toast('Слишком близко — отстаньте!', 2, 'bad'); } }
     else { c.spot = Math.max(0, c.spot - dt * 0.5); if (d > TAIL.near + 6) c.warned = false; }
     if (d > TAIL.far) return this.fail('Фургон ушёл');
     if (d > TAIL.far - TAIL.warn && c.t > 2) g.ui.goal('Фургон уходит — не отставайте'); else g.ui.goal(`Слежка: ${Math.round(d)} м`);
-    if (T.goalLeft(car) < 8 && car.v < 1.5) { car.halt = true; g.ui.goal(null); g.ui.toast('Фургон приехал на склад «Акул»', 2.4, 'good'); this.advance(); }
+    if (T.goalLeft(car) < 8 && car.v < 1.5) { car.halt = true; g.ui.goal(null); g.ui.toast(s.name ? 'Броневик приехал в депо: маршрут записан' : 'Фургон приехал на склад «Акул»', 2.4, 'good'); this.advance(); }
   }
   // ---------- разбить машину ----------
   wreckStart(s) {
     const c = this.cur;
     if (s.car === 'tail') { c.target = c.tail; return; }
-    const sp = s.spawn; c.target = this.jobCar(sp.kind, sp.paint, sp.from, sp.to, { k: sp.armored ? 0.95 : 1.15, hp: sp.hp, name: sp.armored ? 'Броневик' : 'Машина детектива' });
+    const sp = s.spawn; c.target = this.jobCar(sp.kind, sp.paint, sp.from, sp.to, { k: sp.armored ? 0.95 : 1.15, hp: sp.hp, name: sp.name || (sp.armored ? 'Броневик' : 'Машина детектива') });
     if (c.target) c.target.armored = !!sp.armored;
   }
   // машина потока разбита (game.wreck): она стала настоящей и горит
@@ -441,6 +464,9 @@ export class Missions {
     if (s.type === 'take') return c.item && !c.item.gone ? { x: c.item.x, z: c.item.z, name: c.item.kind === 'case' ? 'Кейс' : 'Добыча' } : null;
     if (s.type === 'steal') return c.car ? { x: c.car.x, z: c.car.z, name: 'Машина' } : null;
     if (s.type === 'rob') return this.pos(s.place);
+    if (s.type === 'scout') { const q = c.scout && c.scout[c.scoutI]; return q ? { x: q.x, z: q.z, name: c.scoutN || 'Точка осмотра' } : null; }
+    if (s.type === 'ride') return c.car ? { x: c.car.x, z: c.car.z, name: 'Машина команды' } : null;
+    if (s.type === 'cool' || s.type === 'swap') { if (c.car && g.hero.car !== c.car && !c.car.dead) return { x: c.car.x, z: c.car.z, name: 'Машина команды' }; return this.pos(s.at); }
     if (s.type === 'jump') return this.pos('ramp');
     if (s.type === 'boat') { const b = g.fleet.list.find(o => o.kind === 'speed' && o.home.place === 'marina' && !o.dead && !o.driver) || g.fleet.list.find(o => !o.dead && !o.driver); return b ? { x: b.x, z: b.z, name: 'Катер' } : null; }
     if (s.type === 'gang') { let best = null, bd = 1e9; for (const grp of c.groups || []) for (const a of grp.members) if (a.st !== 'down') { const d = Math.hypot(a.p.x - g.hero.x, a.p.z - g.hero.z); if (d < bd) { bd = d; best = a; } } return best ? { x: best.p.x, z: best.p.z, name: `«${c.gang.name}»` } : null; }
@@ -459,12 +485,15 @@ export class Missions {
     if (name === 'wasted' || name === 'busted') return this.fail(name === 'wasted' ? 'Вы погибли' : 'Вас задержали');
     if (name === 'wrecked') return this.wrecked(d.from, d.car);
     if (name === 'carlost' && c.aboard && d === c.aboard) return this.fail('Машина с Мигелем потеряна');
+    if (s.type === 'ride' && name === 'incar' && d === c.car) { this.crewIn(d); return this.advance(); }
+    if (name === 'carlost' && c.m.side === 'haway' && c.car && d === c.car) return this.fail('Машина с добычей потеряна');
     if (name === 'carlost' && c.car && d === c.car && (s.type === 'bring' || s.type === 'steal')) return this.fail('Машина потеряна');
     if (s.type === 'car' && name === 'incar') return this.advance();
     if (s.type === 'boat' && name === 'inboat') return this.advance();
-    if (s.type === 'steal' && name === 'incar' && d === c.car) { if (s.wanted) { g.police.crime('alarm', d.x, d.z, true); g.police.atLeast(s.wanted); g.sound.play('alarm', 1); g.ui.toast('Сигнализация! Полиция уже едет', 2.4, 'bad'); } return this.advance(); }
+    if (s.type === 'steal' && name === 'incar' && d === c.car) { d.alarmed = false; if (s.wanted) { g.police.crime('alarm', d.x, d.z, true); g.police.atLeast(s.wanted); g.sound.play('alarm', 1); g.ui.toast('Сигнализация! Полиция уже едет', 2.4, 'bad'); } return this.advance(); }
     if (s.type === 'take' && name === 'pickup' && d === c.item) { if (s.wanted) { g.police.crime('alarm', d.x, d.z, true); g.police.atLeast(s.wanted); g.ui.toast(s.say || 'Курьер поднял шум — полиция рядом!', 2.4, 'bad'); } return this.advance(); }
     if (s.type === 'rob' && name === 'rob' && d.p.id === s.place) { if (d.sum > 0) return this.advance(); return this.fail('Налёт сорвался'); }
+    if (s.type === 'jump' && s.opt && name === 'jump' && d.id === s.id && d.ok) { g.police.clear(true); g.ui.toast('Полиция осталась за каналом', 2.6, 'good'); return this.advance(); }
     if (s.type === 'jump' && name === 'jump' && d.id === s.id) { if (d.ok) return this.advance(); g.ui.toast('Не долетели! Разгонитесь сильнее', 2.4, 'bad'); }
     if (s.type === 'evade' && name === 'cleared') return this.advance();
   }
@@ -476,10 +505,15 @@ export class Missions {
     this.phoneTick(dt, hero);
     const s = this.step(); if (!s) return; c.t += dt;
     if (s.limit) { c.left -= dt; g.ui.timer(Math.max(0, c.left)); if (c.left <= 0) return this.fail('Время вышло'); }
-    if (s.type === 'goto') { const a = this.pos(s.at), d = Math.hypot(hero.x - a.x, hero.z - a.z); if (s.boat && g.police.stars) g.police.pinT = g.police.time + 0.5; if (d < (s.r || 7) && (!s.car || !hero.foot) && (!s.boat || hero.mode === 'boat') && (!s.foot || hero.foot) && (!c.aboard || hero.car === c.aboard)) { if (c.aboard) this.dropVip(); this.advance(); } else if (c.aboard && d < (s.r || 7) && hero.car !== c.aboard && !c.warned) { c.warned = true; g.ui.toast('Мигель остался в другой машине', 2.6, 'bad'); } else if (s.foot && d < (s.r || 7) && !hero.foot && !c.warned) { c.warned = true; g.ui.toast('Выйдите из машины: Соль ждёт гостя пешком', 2.6); } } // с грузом на борту береговая охрана не теряет катер из виду
+    if (s.type === 'goto') { const a = this.pos(s.at), d = Math.hypot(hero.x - a.x, hero.z - a.z); if (s.boat && g.police.stars) g.police.pinT = g.police.time + 0.5; if (d < (s.r || 7) && (!s.car || !hero.foot) && (!s.boat || hero.mode === 'boat') && (!s.foot || hero.foot) && (!c.aboard || hero.car === c.aboard) && (!s.stopK || hero.speed < 4)) { if (c.aboard) this.dropVip(); if (s.bag) { c.bagAdd = (c.bagAdd || 0) + s.bag; g.sound.play('cash'); g.ui.toast(`Мешки погружены: +${fmt$(s.bag)}`, 2.6, 'good'); } this.advance(); } else if (c.aboard && d < (s.r || 7) && hero.car !== c.aboard && !c.warned) { c.warned = true; g.ui.toast('Мигель остался в другой машине', 2.6, 'bad'); } else if (s.foot && d < (s.r || 7) && !hero.foot && !c.warned) { c.warned = true; g.ui.toast('Выйдите из машины: Соль ждёт гостя пешком', 2.6); } } // с грузом на борту береговая охрана не теряет катер из виду
     else if (s.type === 'bring') { const a = this.pos(s.at); if (c.car && hero.car === c.car && Math.hypot(hero.x - a.x, hero.z - a.z) < (s.r || 7) && hero.speed < 4) { g.ui.timer(null); this.advance(); } if (c.car && (c.car.dead || c.car.gone)) this.fail('Машина потеряна'); }
     else if (s.type === 'steal') { if (c.car && (c.car.dead || c.car.gone)) this.fail('Машина потеряна'); }
     else if (s.type === 'evade') { if (g.police.stars === 0) this.advance(); }
+    else if (s.type === 'jump' && s.opt && g.police.stars === 0) this.advance(); // оторвались и без трамплина
+    else if (s.type === 'scout') this.scoutUpdate(dt, hero);
+    else if (s.type === 'ride') { if (c.car && (c.car.dead || c.car.gone)) this.fail('Машина с добычей потеряна'); }
+    else if (s.type === 'cool') { const a = this.pos(s.at), d = Math.hypot(hero.x - a.x, hero.z - a.z), hot = g.police.stars > 0; if (hot !== c.hot) { c.hot = hot; g.ui.goal(hot ? 'Полиция на хвосте: сначала оторвитесь' : null); if (!hot && c.hotWas) g.heists.voice((c.crew || [])[0] === 'neon' ? 'n_good' : 't_good'); if (hot) c.hotWas = true; } if (d < (s.r || 13) && !hot && hero.car === c.car && hero.speed < 7) { g.ui.goal(null); g.ui.timer(null); this.advance(); } }
+    else if (s.type === 'swap') { const a = this.pos(s.at), d = Math.hypot(hero.x - a.x, hero.z - a.z), P = g.police, eye = P.stars > 0 && P.seen; if (d < 11 && hero.car === c.car && hero.speed < 5) { if (eye) { if (!c.warned) { c.warned = true; g.ui.toast('Полиция вас видит — сначала скройтесь из виду', 2.6, 'bad'); } } else this.swapNow(s, hero); } else if (d > 24) c.warned = false; }
     else if (s.type === 'gang') {
       if (!c.groups || !c.groups.length) return this.advance();
       for (const grp of c.groups) if (grp.members.some(a => a.st !== 'down' && Math.hypot(a.p.x - hero.x, a.p.z - hero.z) < 30)) { g.gangs.provoke(c.gang, 'close'); break; }
@@ -536,6 +570,9 @@ export class Missions {
   finishSide(c) {
     const g = this.g, m = c.m, S = g.S;
     this.cleanup(c); this.cur = null; g.ui.timer(null); g.ui.objective(null);
+    if (c.mates) for (const r of c.mates) g.people.removeRider(r);
+    if (m.side === 'hprep') { if (c.car && !c.car.gone) c.car.keep = g.vehicles.time + 20; g.heists.prepDone(m); g.placeJobs = 0; this.placeJob(); g.heists.goalUI(); return; }
+    if (m.side === 'haway') { this.placeJob(); if (c.car && !c.car.gone) c.car.keep = g.vehicles.time + 12; g.heists.awayDone(c); return; }
     if (m.side === 'race') {
       const T = c.raceT || 0, best = S.races[m.race.id], rec = !best || T < best;
       if (rec) S.races[m.race.id] = +T.toFixed(1); S.stats.races = (S.stats.races || 0) + 1;
@@ -550,6 +587,7 @@ export class Missions {
   }
   fail(why) {
     const c = this.cur, g = this.g; if (!c) return;
+    if (c.mates) { for (const r of c.mates) g.people.removeRider(r); c.mates = null; }
     if (c.fare) return this.shiftEnd(why); // подработка: срыв — это конец смены
     if (c.item && !c.item.gone) g.pickups.remove(c.item);
     if (c.car && !c.car.gone && g.hero.car !== c.car) g.vehicles.remove(c.car); else if (c.car) c.car.keep = 0;
@@ -557,9 +595,11 @@ export class Missions {
     this.cleanup(c);
     this.cur = null; g.ui.timer(null); g.ui.objective(null);
     if (!c.m.side) this.retryOf = { until: g.time + 25 }; // дело сюжета (этап 11): 25 секунд можно начать заново сразу
-    g.ui.toast(c.m.side === 'race' ? `Гонка проиграна: ${why.toLowerCase()}` : c.m.side === 'biz' ? `Дело заведения сорвано: ${why.toLowerCase()}. Начните его заново у круга заведения` : `Дело сорвано: ${why.toLowerCase()}. Можно начать заново сразу — или у жёлтого круга`, 4.5, 'bad'); g.sound.play('deny');
-    this.placeJob();
+    g.ui.toast(c.m.side === 'race' ? `Гонка проиграна: ${why.toLowerCase()}` : c.m.side === 'biz' ? `Дело заведения сорвано: ${why.toLowerCase()}. Начните его заново у круга заведения` : c.m.side === 'hprep' ? `Подготовка сорвана: ${why.toLowerCase()}. Начните её заново у круга` : c.m.side === 'haway' ? `Уход сорван: ${why.toLowerCase()}. Часть добычи потеряна — начните уход заново у места налёта` : `Дело сорвано: ${why.toLowerCase()}. Можно начать заново сразу — или у жёлтого круга`, 4.5, 'bad'); g.sound.play('deny');
+    this.placeJob(); if (c.m.side === 'haway') g.heists.awayFail(); else if (c.m.side === 'hprep') g.heists.goalUI();
   }
 }
+// машина для подготовки налёта (этап 30) встаёт у бордюра, а не вдоль стены
+const m30 = (c) => c.m.side === 'hprep';
 // машина соперника стоит у старта: цель сброшена, пока не дан старт
 function T_clear(T, car) { T.clearGoal(car); }

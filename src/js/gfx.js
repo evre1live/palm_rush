@@ -80,7 +80,7 @@ const CUT_GLSL = 'if (uCutB.z > uCutB.x && vSeeP.y > uCutY) { vec2 cq = cutQ(vSe
 // uTpN = (1 — камера стоит в стене: герой прижат к ней спиной, стена перед ним не рисуется; уровень земли; радиусы, где ещё пусто и где уже целое)
 U.uTpH = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uTpN = { value: new THREE.Vector4(0, 0, 0.6, 1.15) }; U.uTpM = { value: 0.5 }; // uTpM — запас перед героем, м
 const TP_GLSL = `
-  if (uTpH.w > 0.5 && vSeeP.y > uTpN.y + 0.35) {
+  if (uTpH.w > 0.5 && vSeeP.y > uTpN.y + 0.35 && !((uTpN.x > 1.5 || uTpN.x < -0.5) && vSeeP.y > uTpN.y + 3.15)) { // в помещении налёта (x = 2 или −1) потолок не тает: над ним небо
     vec3 tA = vSeeP - cameraPosition, tD = uTpH.xyz - cameraPosition; float tL = length(tD); tD /= tL; float tT = dot(tA, tD);
     if (tT < tL - uTpM) {
       float tR = length(tA - tD * tT), tK = uTpN.x > 0.5 ? smoothstep(3.2, 4.2, tR) : smoothstep(uTpN.z, uTpN.w, tR);
